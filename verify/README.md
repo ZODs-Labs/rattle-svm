@@ -7,6 +7,7 @@ code from the rest of the repository.
 |---|---|
 | `runner` | The Runner port and the trace format (`docs/seams/trace.md`): what a run is given, what it returns, and how both are written and read |
 | `litesvm-runner` | The first adapter of the port: runs programs in LiteSVM, as ADR-0006 decides, and the `simulate` command |
+| `vectors` | The port through which `verify/` reads the conformance vectors of the `vm_serialization` harness, decoded by hand as ADR-0007 decides, and the `read-vectors` command. `vectors/fetch` fetches the vectors (`docs/vectors.md`) |
 
 ## The `simulate` command
 
@@ -53,3 +54,16 @@ account, and when a state has 0 lamports but any other field set, since the runt
 ```
 {"kind":"input","program":"TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA","data":"","compute_unit_limit":"200000","accounts":[]}
 ```
+
+## The `read-vectors` command
+
+```
+cargo run --locked -p vectors --bin read-vectors -- "$RATTLE_SVM_VECTORS/test-vectors/stable/vm_serialization/fixtures"
+```
+
+It reads every entry of the folder, in name order. For each entry it refuses, it prints one line that says why.
+Then it prints the counts: what it read and refused, which loader owns each program, which serialization features
+are on, and how many expected layouts match the layout that Agave's source gives, with and without each of the two
+flag rules in `docs/vectors.md`. It exits with status 1 only when it cannot list the folder.
+`vectors/tests/golden/stable-vm-serialization.txt` holds its output for the pinned vectors. The test that compares
+the two needs `RATTLE_SVM_VECTORS`, so it is marked ignored and runs with `cargo test -p vectors -- --include-ignored`.

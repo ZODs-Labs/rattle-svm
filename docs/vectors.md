@@ -189,9 +189,12 @@ Two rules decide the flags that get serialized, and neither is in `serialization
   (SHA-256 `e850dc12128011de32eaee7628faf59d94d6366ffa25a986714d8449eed65ac5`), makes an account writable only if
   `is_program_id_write_demoted` is false, that is, unless it is called as a program and no account is the
   upgradeable loader (`src/lib.rs`, lines 225 to 251 and 258 to 268). It also demotes reserved
-  addresses (`is_account_maybe_reserved`, line 214); whether any vector needs that is not known. That the 324 vectors that pass the program
-  writable agree with the hash only with this rule was found by a script outside this repository (T0). A model
-  that copies the instruction's flag would be wrong here.
+  addresses (`is_account_maybe_reserved`, line 214); whether any vector needs that is not known. Without this
+  rule, the 324 vectors that pass the program writable no longer lay out as Agave's source says (T1, by the
+  reader below). A model that copies the instruction's flag would be wrong here.
+
+No vector at the pin needs the first rule: with or without it, all 1,000 lay out the same, because no vector
+passes one account twice with different flags (T1, by the reader below).
 
 ### Three vectors checked by hand
 
@@ -268,8 +271,17 @@ account), 110 bytes of instruction data, and account pointers on (`direct_accoun
 
 In all three, the buffer built this way, all 188, 722 and 384 bytes of it, has the XXH64 the vector records
 (0x6c061e8c2dde5136, 0x21c5f5afedae1d5e and 0x8b85c54d1405ed3c), so the field values match too, not only the
-addresses. That the same construction agrees with the regions, addresses and hash of all 1,000 vectors once the
-two flag rules above are applied was found by a script outside this repository, so it is a T0 claim.
+addresses. The reader in `verify/vectors` builds the same layout from Agave's source for every vector, and with both
+flag rules all 1,000 agree with their regions, addresses and hash (T1):
+
+```sh
+cd verify && cargo run --locked -p vectors --bin read-vectors -- \
+  "$RATTLE_SVM_VECTORS/test-vectors/stable/vm_serialization/fixtures"
+```
+
+It prints `laid out as Agave's source says, with both flag rules: 1000`, `… without ORing a repeated account's
+flags: 1000`, `… without demoting the program's own account: 676` and `… with neither flag rule: 676`, and the
+counts of the table above, which agree with the commands there.
 
 ## What we will need
 
@@ -285,5 +297,5 @@ two flag rules above are applied was found by a script outside this repository, 
   (`system`, `vote`, `precompile`, `compute-budget`, `zk_sdk`). `txn` may be needed later, for rules that hold
   across transactions.
 
-The reader for serialization vectors, which reads or refuses each vector with a reason and prints these counts
-(RQ-VER-025), is not written yet.
+`read-vectors`, in `verify/vectors`, reads every serialization vector, or refuses it with a stated reason, and prints
+these counts (RQ-VER-025). At the pin it reads all 1,000 and refuses none.
