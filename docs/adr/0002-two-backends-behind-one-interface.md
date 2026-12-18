@@ -1,6 +1,6 @@
 # ADR-0002: Two backends, a proved reference and a fast one, sit behind one interface
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 

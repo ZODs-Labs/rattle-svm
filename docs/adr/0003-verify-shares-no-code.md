@@ -1,6 +1,6 @@
 # ADR-0003: `verify/` shares no code with the code it judges
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 

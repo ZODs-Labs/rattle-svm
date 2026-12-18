@@ -1,6 +1,6 @@
 # ADR-0001: Solana is a platform of Rattle, as Linux is
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 
