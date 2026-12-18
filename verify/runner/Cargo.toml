@@ -1,0 +1,10 @@
+[package]
+name = "runner"
+description = "The Runner port: what a run is given, and the trace it prints."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
