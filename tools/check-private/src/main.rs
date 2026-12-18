@@ -8,7 +8,7 @@ use std::process::ExitCode;
 
 use check::git::Repository;
 use check::{CannotRun, Conclusion, Finding, conclude, emit};
-use check_private::{CHECK, LIST_VARIABLE, WordList, judge_file};
+use check_private::{CHECK, LIST_VARIABLE, WordList, judge_commit, judge_file};
 
 fn main() -> ExitCode {
     let conclusion = match env::var_os(LIST_VARIABLE) {
@@ -27,6 +27,9 @@ fn judge_repository(list_path: &Path) -> Result<Vec<Finding>, CannotRun> {
     for file in repository.tracked_files()? {
         let contents = repository.read(&file)?;
         findings.extend(judge_file(&file.path, &contents, &list));
+    }
+    for commit in repository.commits()? {
+        findings.extend(judge_commit(&commit, &list));
     }
     Ok(findings)
 }

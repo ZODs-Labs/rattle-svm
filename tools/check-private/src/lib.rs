@@ -1,5 +1,5 @@
-//! Refuses any word of the private-word list in a tracked file's path or content, and any tracked
-//! `*.local.md` file.
+//! Refuses any word of the private-word list in a tracked file's path or content, or in a commit's
+//! message, author or committer, and any tracked `*.local.md` file.
 //!
 //! Matching ignores case and counts only where the character before and after is not a letter or
 //! digit. A finding names the place and the word's line in the list, never the word, so that a log
@@ -7,6 +7,7 @@
 
 mod words;
 
+use check::git::{Commit, CommitId, Identity};
 use check::{Finding, LineNumber, Location};
 
 pub use words::{NoWords, WordList};
@@ -51,6 +52,42 @@ pub fn judge_file(path: &str, contents: &[u8], list: &WordList) -> Vec<Finding> 
         }));
     }
     findings
+}
+
+/// The findings on a commit: each line of its message, and its author and committer.
+#[must_use]
+pub fn judge_commit(commit: &Commit, list: &WordList) -> Vec<Finding> {
+    let id = &commit.id;
+    let mut findings = judge_identity("author", &commit.author, id, list);
+    findings.extend(judge_identity("committer", &commit.committer, id, list));
+    for (index, line) in commit.message.lines().enumerate() {
+        findings.extend(list.found_in(line).into_iter().map(|word| {
+            Finding::refusal(
+                Location::commit_line(id, LineNumber::at_index(index)),
+                format!("the message holds word {word} of the private-word list"),
+                "Reword the commit before it lands",
+            )
+        }));
+    }
+    findings
+}
+
+fn judge_identity(role: &str, person: &Identity, id: &CommitId, list: &WordList) -> Vec<Finding> {
+    let parts = [("name", &person.name), ("email", &person.email)];
+    let found = parts.into_iter().flat_map(|(part, text)| {
+        list.found_in(text)
+            .into_iter()
+            .map(move |word| (part, word))
+    });
+    found
+        .map(|(part, word)| {
+            Finding::refusal(
+                Location::commit(id),
+                format!("the {role}'s {part} holds word {word} of the private-word list"),
+                "Commit again under an identity that holds no private word",
+            )
+        })
+        .collect()
 }
 
 #[cfg(test)]
