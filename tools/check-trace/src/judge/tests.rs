@@ -56,3 +56,63 @@ fn cannot_run_without_the_records_and_names_each_missing_one() {
         "the assurance records are not tracked: docs/assurance/HAZARDS.md, docs/assurance/DEVIATIONS.md"
     );
 }
+
+/// Verifies RQ-VER-006.
+#[test]
+fn refuses_a_duplicate_requirement_id() {
+    let text =
+        format!("{REQUIREMENTS}| RQ-VER-002 | It shall also refuse. | — | HZ-1 | T1 | Test |\n");
+    let snapshot = with_file(snapshot(), REQUIREMENTS_PATH, &text);
+    assert_eq!(
+        problems(&snapshot),
+        [
+            "docs/assurance/REQUIREMENTS.md:5: check-trace: RQ-VER-002 is used by an earlier row. Give the row an ID of its own; IDs are never reused."
+        ]
+    );
+}
+
+/// Verifies RQ-VER-006.
+#[test]
+fn refuses_a_duplicate_hazard_id() {
+    let text = format!("{HAZARDS}| HZ-1 | Again. | A. | B. |\n");
+    assert_eq!(
+        problems(&with_file(snapshot(), HAZARDS_PATH, &text)).len(),
+        1
+    );
+}
+
+/// Verifies RQ-VER-006.
+#[test]
+fn refuses_a_cycle_of_parents_once_at_its_first_row() {
+    let text = "| ID | Requirement | Parent | Hazard | Tier | Method |\n|---|---|---|---|---|---|\n| RQ-VER-001 | It shall a. | RQ-VER-003 | HZ-1 | T1 | Test |\n| RQ-VER-002 | It shall b. | RQ-VER-001 | HZ-1 | T1 | Test |\n| RQ-VER-003 | It shall c. | RQ-VER-002 | HZ-1 | T1 | Test |\n| RQ-VER-004 | It shall d. | RQ-VER-004 | HZ-1 | T1 | Test |\n";
+    assert_eq!(
+        problems(&with_file(snapshot(), REQUIREMENTS_PATH, text)),
+        [
+            "docs/assurance/REQUIREMENTS.md:3: check-trace: the parents of RQ-VER-001, RQ-VER-002, RQ-VER-003 form a cycle. Give each requirement a parent above it, or `—`.",
+            "docs/assurance/REQUIREMENTS.md:6: check-trace: the parents of RQ-VER-004 form a cycle. Give each requirement a parent above it, or `—`.",
+        ]
+    );
+}
+
+/// Verifies RQ-VER-006.
+#[test]
+fn refuses_a_parent_or_hazard_that_does_not_exist() {
+    let text = "| ID | Requirement | Parent | Hazard | Tier | Method |\n|---|---|---|---|---|---|\n| RQ-VER-001 | It shall a. | RQ-VER-009 | HZ-1, HZ-7 | T1 | Test |\n";
+    assert_eq!(
+        problems(&with_file(snapshot(), REQUIREMENTS_PATH, text)),
+        [
+            "docs/assurance/REQUIREMENTS.md:3: check-trace: RQ-VER-009 is cited and does not exist in docs/assurance/REQUIREMENTS.md. Cite an ID that exists, or add it.",
+            "docs/assurance/REQUIREMENTS.md:3: check-trace: HZ-7 is cited and does not exist in docs/assurance/HAZARDS.md. Cite an ID that exists, or add it.",
+        ]
+    );
+}
+
+/// Verifies RQ-VER-006.
+#[test]
+fn refuses_a_nonconformance_that_names_a_missing_requirement() {
+    let text = format!("{NONCONFORMANCES}| NC-001 | F | C | S | G | RQ-VER-009 |\n");
+    assert_eq!(
+        problems(&with_file(snapshot(), NONCONFORMANCES_PATH, &text)).len(),
+        1
+    );
+}

@@ -1,8 +1,11 @@
-//! The records read together, with everything wrong with each of them.
+//! The records judged together: unique IDs, no cycle of parents, and every citation pointing at
+//! something that exists.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
-use check::{CannotRun, Finding};
+use check::ids::{Id, IdKind};
+use check::{CannotRun, Finding, LineNumber, Location};
 
 use crate::records::{
     DEVIATIONS_PATH, Entry, HAZARDS_PATH, NONCONFORMANCES_PATH, REQUIREMENTS_PATH, Requirement,
@@ -52,7 +55,7 @@ pub fn assess(snapshot: &Snapshot) -> Result<Assessment, CannotRun> {
     let hazards = read_hazards(hazards);
     let nonconformances = read_nonconformances(nonconformances);
     let deviations = read_deviations(deviations);
-    let findings: Vec<Finding> = [
+    let mut findings: Vec<Finding> = [
         &requirements.findings,
         &hazards.findings,
         &nonconformances.findings,
@@ -62,12 +65,83 @@ pub fn assess(snapshot: &Snapshot) -> Result<Assessment, CannotRun> {
     .flatten()
     .cloned()
     .collect();
+    let known = Known {
+        requirements: requirements.rows.iter().map(|r| r.id.clone()).collect(),
+        hazards: hazards.rows.iter().map(|h| h.id.clone()).collect(),
+        deviations: deviations.rows.iter().map(|d| d.id.clone()).collect(),
+        tracked: &snapshot.tracked,
+    };
+    findings.extend(repeated_ids(
+        REQUIREMENTS_PATH,
+        requirements.rows.iter().map(|r| (&r.id, r.line)),
+    ));
+    findings.extend(repeated_ids(
+        HAZARDS_PATH,
+        hazards.rows.iter().map(|h| (&h.id, h.line)),
+    ));
+    findings.extend(repeated_ids(
+        NONCONFORMANCES_PATH,
+        nonconformances.rows.iter().map(|n| (&n.id, n.line)),
+    ));
+    findings.extend(repeated_ids(
+        DEVIATIONS_PATH,
+        deviations.rows.iter().map(|d| (&d.id, d.line)),
+    ));
+    findings.extend(judge_requirement_rows(&requirements.rows, &known));
+    for entry in &nonconformances.rows {
+        let at = Location::line(NONCONFORMANCES_PATH, entry.line);
+        findings.extend(
+            entry
+                .requirements
+                .iter()
+                .filter_map(|id| known.missing(id, &at)),
+        );
+    }
+    findings.extend(parent_cycles(&requirements.rows));
     Ok(Assessment {
         requirements: requirements.rows,
         hazards: hazards.rows,
         nonconformances: nonconformances.rows,
         findings,
     })
+}
+
+/// The IDs that exist, to judge citations against.
+struct Known<'a> {
+    requirements: BTreeSet<Id>,
+    hazards: BTreeSet<Id>,
+    deviations: BTreeSet<Id>,
+    tracked: &'a BTreeSet<String>,
+}
+
+impl Known<'_> {
+    fn missing(&self, id: &Id, at: &Location) -> Option<Finding> {
+        let (exists, record) = match id.kind() {
+            IdKind::Requirement => (self.requirements.contains(id), REQUIREMENTS_PATH),
+            IdKind::Hazard => (self.hazards.contains(id), HAZARDS_PATH),
+            IdKind::Deviation => (self.deviations.contains(id), DEVIATIONS_PATH),
+            IdKind::Adr => (self.has_adr(id), "docs/adr/"),
+            IdKind::Nonconformance => (true, NONCONFORMANCES_PATH),
+        };
+        (!exists).then(|| {
+            Finding::refusal(
+                at.clone(),
+                format!("{id} is cited and does not exist in {record}"),
+                "Cite an ID that exists, or add it",
+            )
+        })
+    }
+
+    fn has_adr(&self, id: &Id) -> bool {
+        let prefix = format!("docs/adr/{}-", id.number());
+        self.tracked.iter().any(|path| {
+            path.starts_with(&prefix)
+                && Path::new(path)
+                    .extension()
+                    .is_some_and(|extension| extension == "md")
+                && !path[prefix.len()..].contains('/')
+        })
+    }
 }
 
 fn record_texts(snapshot: &Snapshot) -> Result<[&str; 4], CannotRun> {
@@ -91,6 +165,78 @@ fn record_texts(snapshot: &Snapshot) -> Result<[&str; 4], CannotRun> {
         ));
     }
     Ok(paths.map(|path| snapshot.files.get(path).map_or("", String::as_str)))
+}
+
+fn repeated_ids<'a>(path: &str, ids: impl Iterator<Item = (&'a Id, LineNumber)>) -> Vec<Finding> {
+    let mut seen = BTreeSet::new();
+    ids.filter(|(id, _)| !seen.insert(*id))
+        .map(|(id, line)| {
+            Finding::refusal(
+                Location::line(path, line),
+                format!("{id} is used by an earlier row"),
+                "Give the row an ID of its own; IDs are never reused",
+            )
+        })
+        .collect()
+}
+
+fn judge_requirement_rows(requirements: &[Requirement], known: &Known<'_>) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    for requirement in requirements {
+        let at = Location::line(REQUIREMENTS_PATH, requirement.line);
+        findings.extend(
+            requirement
+                .parent
+                .iter()
+                .filter_map(|id| known.missing(id, &at)),
+        );
+        findings.extend(
+            requirement
+                .hazards
+                .iter()
+                .filter_map(|id| known.missing(id, &at)),
+        );
+    }
+    findings
+}
+
+/// One finding per cycle of parents, at the row of the cycle that comes first in the file.
+fn parent_cycles(requirements: &[Requirement]) -> Vec<Finding> {
+    let parents: BTreeMap<&Id, &Id> = requirements
+        .iter()
+        .filter_map(|r| Some((&r.id, r.parent.as_ref()?)))
+        .collect();
+    let lines: BTreeMap<&Id, LineNumber> = requirements.iter().map(|r| (&r.id, r.line)).collect();
+    let mut cycles: BTreeSet<Vec<&Id>> = BTreeSet::new();
+    for start in parents.keys() {
+        let mut path: Vec<&Id> = vec![start];
+        while let Some(&next) = path.last().and_then(|id| parents.get(id)) {
+            if let Some(position) = path.iter().position(|id| *id == next) {
+                let mut cycle = path[position..].to_vec();
+                cycle.sort();
+                cycles.insert(cycle);
+                break;
+            }
+            path.push(next);
+        }
+    }
+    cycles
+        .into_iter()
+        .map(|cycle| {
+            let first_line = cycle
+                .iter()
+                .filter_map(|id| lines.get(*id))
+                .min()
+                .copied()
+                .unwrap_or(LineNumber::FIRST);
+            let names: Vec<&str> = cycle.iter().map(|id| id.as_str()).collect();
+            Finding::refusal(
+                Location::line(REQUIREMENTS_PATH, first_line),
+                format!("the parents of {} form a cycle", names.join(", ")),
+                "Give each requirement a parent above it, or `—`",
+            )
+        })
+        .collect()
 }
 
 #[cfg(test)]
