@@ -6,6 +6,7 @@ code from the rest of the repository.
 | Crate | What it is |
 |---|---|
 | `runner` | The Runner port and the trace format (`docs/seams/trace.md`): what a run is given, what it returns, and how both are written and read |
+| `litesvm-runner` | The first adapter of the port: runs programs in LiteSVM, as ADR-0006 decides |
 
 ## Request files
 
