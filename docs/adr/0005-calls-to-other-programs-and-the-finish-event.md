@@ -1,6 +1,6 @@
 # ADR-0005: A call to another program sends and fills the whole input, and a success ends with `finish`
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 
