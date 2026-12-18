@@ -4,21 +4,30 @@
 //! The table's rows match by the longest folder that holds a path; a file at the root needs no row.
 //! Imports are the paths a Cargo manifest names as code: path dependencies, patches, replacements,
 //! workspace members and the sources of build targets. A path that climbs above the root leads
-//! outside the repository and is not judged; an absolute path is refused.
+//! outside the repository and is not judged; an absolute path is refused. An `AnTT` project's imports
+//! are the mounts of its `antt-project.json`, judged for its own folder and for the folder of each
+//! `AnTT` file it holds.
+//!
+//! Until check-layers can read its imports, it refuses an `AnTT` file in no project, so that adding
+//! one forces it to be extended.
 
+mod antt;
 mod cargo;
 mod imports;
+mod json;
 mod paths;
 mod table;
 mod toml;
 
 use std::collections::BTreeSet;
 
+use check::paths::has_extension;
 use check::{CannotRun, Finding, Location};
 
+use antt::{PROJECT_FILE, is_in_rattle, read_mounts};
 use imports::{Import, judge_import, unjudged_imports};
-use paths::{file_name, folder_of};
-use table::Layers;
+use paths::{file_name, folder_of, is_within};
+use table::{Layers, Row};
 
 /// The name this check reports under.
 pub const CHECK: &str = "check-layers";
@@ -41,7 +50,7 @@ pub struct Tracked {
 /// Whether check-layers reads the text of the tracked file at `path`.
 #[must_use]
 pub fn needs_text(path: &str) -> bool {
-    path == ARCHITECTURE || file_name(path) == CARGO_MANIFEST
+    path == ARCHITECTURE || [CARGO_MANIFEST, PROJECT_FILE].contains(&file_name(path))
 }
 
 /// The findings on the tracked files.
@@ -57,6 +66,7 @@ pub fn judge(files: &[Tracked]) -> Result<Vec<Finding>, CannotRun> {
     {
         findings.extend(judge_manifest(&layers, manifest)?);
     }
+    findings.extend(judge_antt(&layers, files)?);
     Ok(findings)
 }
 
@@ -132,6 +142,83 @@ fn judge_manifest(layers: &Layers, manifest: &Tracked) -> Result<Vec<Finding>, C
         judge_import(layers, &import, importer)
     });
     Ok(findings.collect())
+}
+
+/// The findings on the mounts of `AnTT` projects, and on `AnTT` files that are in no project.
+fn judge_antt(layers: &Layers, files: &[Tracked]) -> Result<Vec<Finding>, CannotRun> {
+    let projects: Vec<&Tracked> = files
+        .iter()
+        .filter(|f| file_name(&f.path) == PROJECT_FILE)
+        .collect();
+    let mut importers: Vec<BTreeSet<&str>> = projects
+        .iter()
+        .map(|project| BTreeSet::from([folder_of(&project.path)]))
+        .collect();
+    let mut findings = Vec::new();
+    for file in files.iter().filter(|f| has_extension(&f.path, "antt")) {
+        match nearest_project(&projects, &file.path) {
+            Some(index) => {
+                importers[index].insert(folder_of(&file.path));
+            }
+            None => findings.push(Finding::refusal(
+                Location::file(&file.path),
+                "this AnTT file is in no project, so check-layers cannot read its imports",
+                format!("Add an {PROJECT_FILE} in its folder or a folder above it"),
+            )),
+        }
+    }
+    for (project, folders) in projects.iter().zip(&importers) {
+        findings.extend(judge_project(layers, project, folders)?);
+    }
+    Ok(findings)
+}
+
+/// The index of the project file nearest above `path`, if any.
+fn nearest_project(projects: &[&Tracked], path: &str) -> Option<usize> {
+    (projects.iter().enumerate())
+        .filter(|(_, project)| is_within(path, folder_of(&project.path)))
+        .max_by_key(|(_, project)| project.path.len())
+        .map(|(index, _)| index)
+}
+
+/// The findings on one project's mounts, judged for each folder of code the project holds.
+fn judge_project(
+    layers: &Layers,
+    project: &Tracked,
+    folders: &BTreeSet<&str>,
+) -> Result<Vec<Finding>, CannotRun> {
+    let text = project.text.as_deref().unwrap_or_default();
+    let mounts = read_mounts(text).map_err(|error| {
+        CannotRun::new(
+            format!(
+                "{}:{}: the project file cannot be read: {}",
+                project.path, error.line, error.problem
+            ),
+            "Fix it to a JSON object whose `mounts` maps module names to paths",
+        )
+    })?;
+    let base = folder_of(&project.path);
+    let mut findings = Vec::new();
+    let mut importers: Vec<&Row> = Vec::new();
+    for folder in folders.iter().filter(|_| !mounts.is_empty()) {
+        match layers.row_of(folder) {
+            Some(row) if !importers.contains(&row) => importers.push(row),
+            Some(_) => {}
+            None => findings.extend((*folder == base).then(|| unjudged_imports(&project.path))),
+        }
+    }
+    for importer in importers {
+        for mount in mounts.iter().filter(|mount| !is_in_rattle(&mount.path)) {
+            let import = Import {
+                file: &project.path,
+                line: mount.line,
+                base,
+                written: &mount.path,
+            };
+            findings.extend(judge_import(layers, &import, importer));
+        }
+    }
+    Ok(findings)
 }
 
 /// The folder that holds `path`, with its final `/`; None for a file at the root.

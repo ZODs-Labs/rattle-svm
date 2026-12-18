@@ -29,8 +29,8 @@ fn passes_files_in_folders_with_rows_and_files_at_the_root() {
     let files = tree(&[
         "README.md",
         ".gitignore",
-        "spec/solana/A.antt",
-        "tools/check/src/lib.rs",
+        "spec/solana/a.md",
+        "tools/check/src/notes.md",
     ]);
     assert_eq!(rendered(&files), Vec::<String>::new());
 }
@@ -43,7 +43,7 @@ fn refuses_each_folder_that_no_row_covers_once() {
         "newdir/b.md",
         "newdir/sub/c.md",
         ".github/ci.yml",
-        "spec/a.antt",
+        "spec/a.md",
     ]);
     assert_eq!(
         rendered(&files),
@@ -100,7 +100,7 @@ fn with_text(mut files: Vec<Tracked>, path: &str, text: &str) -> Vec<Tracked> {
 #[test]
 fn refuses_a_path_dependency_into_a_folder_its_row_may_not_import() {
     let files = with_text(
-        tree(&["spec/x/a.rs"]),
+        tree(&["spec/x/a.md"]),
         "tools/a/Cargo.toml",
         "[package]\nname = \"a\"\n\n[dependencies]\nx = { path = \"../../spec/x\" }\n",
     );
@@ -239,4 +239,169 @@ fn reads_every_cargo_manifest() {
     assert!(needs_text("Cargo.toml"));
     assert!(needs_text("tools/check/Cargo.toml"));
     assert!(!needs_text("tools/Cargo.lock"));
+}
+
+const PROJECT: &str = "{\n  \"name\": \"T\",\n  \"mounts\": {\n    \"Spec\": \"../../spec\",\n    \"std\": \"../../../rattle/antt/lib\"\n  }\n}\n";
+
+/// Verifies RQ-VER-004.
+#[test]
+fn passes_an_antt_project_whose_mounts_its_row_may_import() {
+    let architecture = ARCHITECTURE_TEXT.replace(
+        "| `docs/` |",
+        "| `theory/` | checked | `spec/` |\n| `docs/` |",
+    );
+    let mut files = with_text(
+        tree(&["theory/x/src/A.antt", "spec/B.antt"]),
+        "theory/x/antt-project.json",
+        PROJECT,
+    );
+    files = with_text(files, "spec/antt-project.json", "{\"mounts\": {}}");
+    files
+        .iter_mut()
+        .find(|f| f.path == ARCHITECTURE)
+        .unwrap()
+        .text = Some(architecture);
+    assert_eq!(rendered(&files), Vec::<String>::new());
+}
+
+/// Verifies RQ-VER-004.
+#[test]
+fn refuses_a_mount_into_a_folder_its_row_may_not_import() {
+    let files = with_text(
+        tree(&["tools/x/src/A.antt"]),
+        "tools/x/antt-project.json",
+        PROJECT,
+    );
+    assert_eq!(
+        rendered(&files),
+        [
+            "tools/x/antt-project.json:4: check-layers: tools/ may not import spec/, where the path ../../spec points. Import only what the row of tools/ lists under May import."
+        ]
+    );
+}
+
+/// Verifies RQ-VER-004.
+#[test]
+fn judges_a_mount_for_the_row_of_each_antt_file_the_project_holds() {
+    let project = "{\"mounts\": {\"Docs\": \"../docs\"}}";
+    let files = with_text(
+        tree(&["spec/sub/A.antt", "spec/B.antt"]),
+        "spec/antt-project.json",
+        project,
+    );
+    let architecture = ARCHITECTURE_TEXT.replace(
+        "| `tools/` |",
+        "| `spec/sub/` | trusted | `docs/` |\n| `tools/` |",
+    );
+    let mut files = files;
+    files
+        .iter_mut()
+        .find(|f| f.path == ARCHITECTURE)
+        .unwrap()
+        .text = Some(architecture);
+    assert_eq!(
+        rendered(&files),
+        [
+            "spec/antt-project.json:1: check-layers: spec/ may not import docs/, where the path ../docs points. Import only what the row of spec/ lists under May import."
+        ]
+    );
+}
+
+/// Verifies RQ-VER-004, RQ-VER-044.
+#[test]
+fn refuses_an_absolute_mount() {
+    let files = with_text(
+        tree(&[]),
+        "spec/antt-project.json",
+        "{\"mounts\": {\"X\": \"/opt/x\"}}",
+    );
+    assert_eq!(rendered(&files).len(), 1);
+    assert!(rendered(&files)[0].contains("the path /opt/x is absolute"));
+}
+
+/// Verifies RQ-VER-004, RQ-VER-044.
+#[test]
+fn passes_a_mount_of_the_rattle_checkout_in_the_toolchain_container() {
+    let files = with_text(
+        tree(&[]),
+        "spec/antt-project.json",
+        "{\"mounts\": {\"std\": \"/rattle/antt/lib\"}}",
+    );
+    assert_eq!(rendered(&files), Vec::<String>::new());
+}
+
+/// Verifies RQ-VER-004, RQ-VER-044.
+#[test]
+fn refuses_every_other_absolute_mount() {
+    for path in [
+        "/home/x/lib",
+        "/tmp/lib",
+        "/rattle",
+        "/rattle/../home/x/lib",
+    ] {
+        let project = format!("{{\"mounts\": {{\"X\": \"{path}\"}}}}");
+        let files = with_text(tree(&[]), "spec/antt-project.json", &project);
+        let found = rendered(&files);
+        assert_eq!(found.len(), 1, "{path}");
+        assert!(
+            found[0].contains(&format!("the path {path} is absolute")),
+            "{found:?}"
+        );
+    }
+}
+
+/// Verifies RQ-VER-004.
+#[test]
+fn judges_an_antt_file_by_the_nearest_project_above_it() {
+    let table = "## The dependency rule\n\n| Folder | Layer | May import |\n|---|---|---|\n| `a/` | a | `b/` |\n| `a/p/c/` | c | nothing |\n| `b/` | b | nothing |\n| `docs/` | documents | nothing |\n";
+    let files: Vec<Tracked> = [
+        (ARCHITECTURE, table),
+        ("a/antt-project.json", "{\"mounts\":{}}"),
+        ("a/p/antt-project.json", "{\"mounts\":{\"B\":\"../../b\"}}"),
+        ("a/p/c/X.antt", ""),
+    ]
+    .into_iter()
+    .map(|(path, text)| Tracked {
+        path: path.to_owned(),
+        text: Some(text.to_owned()),
+    })
+    .collect();
+    assert_eq!(
+        rendered(&files),
+        [
+            "a/p/antt-project.json:1: check-layers: a/p/c/ may not import b/, where the path ../../b points. Import only what the row of a/p/c/ lists under May import."
+        ]
+    );
+}
+
+/// Verifies RQ-VER-004.
+#[test]
+fn refuses_an_antt_file_in_no_project() {
+    let files = with_text(
+        tree(&["spec/A.antt"]),
+        "spec/other/antt-project.json",
+        "{\"mounts\": {}}",
+    );
+    assert_eq!(
+        rendered(&files),
+        [
+            "spec/A.antt: check-layers: this AnTT file is in no project, so check-layers cannot read its imports. Add an antt-project.json in its folder or a folder above it."
+        ]
+    );
+}
+
+/// Verifies RQ-VER-004.
+#[test]
+fn cannot_run_on_a_project_file_it_cannot_read_and_says_where() {
+    let files = with_text(tree(&[]), "spec/antt-project.json", "{\n\"mounts\": 3\n}");
+    assert_eq!(
+        judge(&files).unwrap_err().problem(),
+        "spec/antt-project.json:2: the project file cannot be read: `mounts` is not an object"
+    );
+}
+
+/// Verifies RQ-VER-004.
+#[test]
+fn reads_every_antt_project_file() {
+    assert!(needs_text("toolchain/tests/false/antt-project.json"));
 }

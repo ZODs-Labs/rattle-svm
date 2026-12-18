@@ -41,6 +41,14 @@ pub(crate) fn file_name(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
 
+/// Whether `path` lies in `folder` or below it; every path lies in the root, written as empty.
+pub(crate) fn is_within(path: &str, folder: &str) -> bool {
+    folder.is_empty()
+        || path
+            .strip_prefix(folder)
+            .is_some_and(|rest| rest.starts_with('/'))
+}
+
 fn is_absolute(written: &str) -> bool {
     let bytes = written.as_bytes();
     written.starts_with('/')
