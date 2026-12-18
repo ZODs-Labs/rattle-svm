@@ -71,6 +71,10 @@ const CREATE_ACCOUNT_UNFUNDED: Case = Case {
     request: include_str!("requests/ata-create-unfunded.request.jsonl"),
     golden: include_str!("golden/ata-create-unfunded.jsonl"),
 };
+const CONFLICTING_REPEATS: Case = Case {
+    request: include_str!("requests/memo-conflicting-repeats.request.jsonl"),
+    golden: include_str!("golden/memo-conflicting-repeats.jsonl"),
+};
 
 fn trace_of(case: &Case) -> Result<Trace, Box<dyn Error>> {
     Ok(LiteSvmRunner.run(&read_request(case.request)?, &[])?)
@@ -269,6 +273,25 @@ fn a_call_that_fails_inside_the_callee_is_traced_and_fails_the_run() {
         Some(&instruction_error(custom(FUNDER_CANNOT_PAY)))
     );
     assert!(finish(&trace).is_none());
+}
+
+/// Verifies RQ-VER-019.
+#[test]
+fn a_repeated_account_keeps_the_flags_given_while_the_program_sees_them_merged() {
+    let trace = trace_of(&CONFLICTING_REPEATS).unwrap();
+    assert_eq!(render(&trace), CONFLICTING_REPEATS.golden);
+    let places = &trace.input.accounts;
+    assert_eq!(
+        (places[0].pubkey, places[0].is_signer),
+        (places[1].pubkey, false)
+    );
+    assert!(places[1].is_signer);
+    assert_eq!(trace.accounts.len(), 1);
+    let signed = format!("Program log: {}", places[0].pubkey);
+    assert_eq!(
+        logs(&trace)[..2],
+        ["Program log: Signed by:", signed.as_str()]
+    );
 }
 
 /// Verifies RQ-VER-021.

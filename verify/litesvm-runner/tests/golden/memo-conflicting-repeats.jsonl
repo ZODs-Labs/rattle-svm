@@ -1,0 +1,9 @@
+{"kind":"input","format":"1","program":"MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr","loader":"BPFLoader2111111111111111111111111111111111","elf_sha256":"0c92063c6838d9ad8af50aaefea9a166b5bb41a2bfa2bc6327d7db320849bc78","data":"7265706561746564","compute_unit_limit":"200000","accounts":[{"pubkey":"LbUiWL3xVV8hTFYBVdbTNrpDo41NKS6o3LHHuDzjfcY","is_signer":false,"is_writable":false},{"pubkey":"LbUiWL3xVV8hTFYBVdbTNrpDo41NKS6o3LHHuDzjfcY","is_signer":true,"is_writable":false}]}
+{"kind":"account","pubkey":"LbUiWL3xVV8hTFYBVdbTNrpDo41NKS6o3LHHuDzjfcY","lamports":"0","owner":"11111111111111111111111111111111","executable":false,"rent_epoch":"0","data":""}
+{"kind":"log","depth":"1","program":"MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr","text":"Program log: Signed by:"}
+{"kind":"log","depth":"1","program":"MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr","text":"Program log: LbUiWL3xVV8hTFYBVdbTNrpDo41NKS6o3LHHuDzjfcY"}
+{"kind":"log","depth":"1","program":"MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr","text":"Program log: Memo (len 8)"}
+{"kind":"log","depth":"1","program":"MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr","text":"Program log: repeated"}
+{"kind":"result","status":"success"}
+{"kind":"finish","pubkey":"LbUiWL3xVV8hTFYBVdbTNrpDo41NKS6o3LHHuDzjfcY","lamports":"0","owner":"11111111111111111111111111111111","executable":false,"rent_epoch":"0","data":""}
+{"kind":"compute","units":"506"}
