@@ -61,3 +61,7 @@ cp "$out/target/release/antt" "$out/target/release/antt-core" "$out/bin/"
 cp "$toolchain/rattle.rev" "$out/rattle.rev"
 (cd "$out/bin" && sha256sum antt antt-core) >"$out/bin.sha256"
 cat "$out/bin.sha256" >&2
+pins=$(pinned_programs "$platform") || exit 1
+[ "$(cat "$out/bin.sha256")" = "$pins" ] ||
+  refuse "the programs built differ from the ones that toolchain/antt.sha256 pins for $platform:
+$pins"

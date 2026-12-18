@@ -8,11 +8,27 @@ set -o pipefail
 tests=$(cd "$(dirname "$0")" && pwd -P)
 # shellcheck source=check.sh
 . "$tests/check.sh"
-build_antt=$tests/../build-antt
 source=$("$tests/../check-rattle")
 work=$(mktemp -d "${TMPDIR:-/tmp}/build-antt.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 work=$(cd "$work" && pwd -P)
+
+# The test runs a copy of this toolchain folder, in a repository of its own, whose antt.sha256 pins what the
+# recording docker below makes.
+repo=$work/repo
+mkdir "$repo"
+cp -R "$(cd "$tests/.." && pwd -P)" "$repo/toolchain"
+build_antt=$repo/toolchain/build-antt
+made_antt=$(printf 'antt\n' | sha256sum | cut -c1-64)
+made_antt_core=$(printf 'antt-core\n' | sha256sum | cut -c1-64)
+
+# pin TEXT: makes TEXT the copy's antt.sha256.
+pin() {
+  printf '%s\n' "$1" >"$repo/toolchain/antt.sha256"
+}
+pinned_as_made="linux/testing  $made_antt  antt
+linux/testing  $made_antt_core  antt-core"
+pin "$pinned_as_made"
 
 rattle=$work/rattle
 git clone --quiet "$source" "$rattle"
@@ -75,11 +91,26 @@ refused() {
   refuses "$1" env TOOLCHAIN_OUT="$2" "$build_antt"
 }
 
+# refused_build TEXT NAME=VALUE...: a build into a new folder, with those variables, is refused with TEXT.
+refused_build() {
+  refused_because=$1
+  shift
+  rm -rf "$work/out"
+  refuses "$refused_because" env "$@" TOOLCHAIN_OUT="$work/out" "$build_antt"
+}
+
 # refused_with_log TEXT LOG STATUS: a build whose cargo prints LOG and exits with STATUS is refused, leaving no bin/.
 refused_with_log() {
-  rm -rf "$work/out"
-  refuses "$1" env FAKE_BUILD_LOG="$2" FAKE_BUILD_STATUS="$3" TOOLCHAIN_OUT="$work/out" "$build_antt" &&
-    [ ! -e "$work/out/bin" ]
+  refused_build "$1" FAKE_BUILD_LOG="$2" FAKE_BUILD_STATUS="$3" && [ ! -e "$work/out/bin" ]
+}
+
+# refused_with_pins TEXT PINS: a build is refused with TEXT while antt.sha256 holds PINS.
+refused_with_pins() {
+  pin "$2"
+  refused_build "$1" FAKE_PLATFORM=linux/testing
+  refused_status=$?
+  pin "$pinned_as_made"
+  return "$refused_status"
 }
 
 builds() {
@@ -101,7 +132,7 @@ every_run_holds() {
 
 hashes_match_the_programs() {
   (cd "$work/empty/bin" && sha256sum --check --status ../bin.sha256) &&
-    cmp -s "$work/empty/rattle.rev" "$tests/../rattle.rev"
+    cmp -s "$work/empty/rattle.rev" "$repo/toolchain/rattle.rev"
 }
 
 mkdir "$work/used" && touch "$work/used/old.log"
@@ -113,7 +144,7 @@ check "TOOLCHAIN_OUT unset is refused" refuses "TOOLCHAIN_OUT is not set" env -u
 check "a folder inside the Rattle checkout is refused" refused "lies inside the repository" "$rattle/antt/out"
 check "the Rattle checkout itself is refused" refused "lies inside the repository" "$rattle"
 check "a link into the Rattle checkout is refused" refused "lies inside the repository" "$work/link-into-rattle"
-check "a folder inside this repository is refused" refused "lies inside the repository" "$tests/out"
+check "a folder inside this repository is refused" refused "lies inside the repository" "$repo/toolchain/tests/out"
 check "a folder whose parent is missing is refused" refused "does not exist" "$work/absent/out"
 check "a file is refused" refused "is not a folder" "$work/file"
 check "a folder with files in it is refused" refused "is not empty" "$work/used"
@@ -138,4 +169,13 @@ check "a log with overflow checks off is refused, with no programs left" \
   refused_with_log "antt was compiled without overflow checks" "$work/unchecked.log" 0
 check "a log without measure's line is refused" refused_with_log "has no line from measure" "$work/unmeasured.log" 0
 check "a cargo build that fails is refused" refused_with_log "the build failed" "$work/checked.log" 101
+check "programs other than the pinned ones fail the build" refused_with_pins \
+  "the programs built differ from the ones that toolchain/antt.sha256 pins for linux/testing" \
+  "linux/testing  $made_antt_core  antt
+linux/testing  $made_antt  antt-core"
+check "pins that name the programs out of order are refused" refused_with_pins "does not pin linux/testing's antt" \
+  "linux/testing  $made_antt_core  antt-core
+linux/testing  $made_antt  antt"
+check "a platform with no pins fails the build" \
+  refused_build "pins no programs for linux/other" FAKE_PLATFORM=linux/other
 finish

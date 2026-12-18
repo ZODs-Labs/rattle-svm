@@ -16,6 +16,29 @@ docker_platform() {
     refuse "docker did not say which platform it runs: is it running?"
 }
 
+# pinned_programs PLATFORM: what sha256sum prints for antt and antt-core as they must be built for PLATFORM, from
+# toolchain/antt.sha256, or a refusal if that file pins no such programs.
+pinned_programs() {
+  pins_status=0
+  awk -v platform="$1" '
+    $1 == platform {
+      count++
+      if ($2 !~ /^[0-9a-f]+$/ || length($2) != 64) malformed = 1
+      names = names " " $3
+      lines = lines $2 "  " $3 "\n"
+    }
+    END {
+      if (count == 0) exit 3
+      if (malformed || names != " antt antt-core") exit 4
+      printf "%s", lines
+    }' "$(dirname "$0")/antt.sha256" || pins_status=$?
+  case $pins_status in
+    0) ;;
+    3) refuse "toolchain/antt.sha256 pins no programs for $1. Build on $1 twice from clean, and pin what both made." ;;
+    *) refuse "toolchain/antt.sha256 does not pin $1's antt and antt-core, in that order, each by 64 hex digits." ;;
+  esac
+}
+
 # outside_repositories NAME PATH RATTLE: PATH made absolute, or a refusal under the name of its variable NAME if it lies
 # inside the Rattle checkout RATTLE or inside this repository. PATH need not exist, but its parent folder must.
 outside_repositories() {

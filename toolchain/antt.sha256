@@ -1,0 +1,4 @@
+# The SHA-256 of the programs that build-antt makes from the commit in rattle.rev, for each platform. Change it with
+# rattle.rev, and only after two clean builds on that platform agree.
+linux/arm64  ad77f3f0047b9633e0332b5f7e8c64e8fcbdc4e10af6d31b343cec7b082404be  antt
+linux/arm64  c8ba451f90a177497c9e4273dc4c4ae39f97937841cf7485ffcceaa52f15aa17  antt-core
