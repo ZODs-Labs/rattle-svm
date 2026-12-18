@@ -25,7 +25,7 @@ use std::collections::BTreeSet;
 use check::paths::has_extension;
 use check::{CannotRun, Finding, Location};
 
-use antt::{PROJECT_FILE, is_in_rattle, read_mounts};
+use antt::{PROJECT_FILE, is_in_rattle, read_paths};
 use imports::{Import, judge_import, unjudged_imports};
 use kinds::unread_kind;
 use paths::{file_name, folder_of, is_within};
@@ -184,14 +184,14 @@ fn nearest_project(projects: &[&Tracked], path: &str) -> Option<usize> {
         .map(|(index, _)| index)
 }
 
-/// The findings on one project's mounts, judged for each folder of code the project holds.
+/// The findings on one project's paths, judged for each folder of code the project holds.
 fn judge_project(
     layers: &Layers,
     project: &Tracked,
     folders: &BTreeSet<&str>,
 ) -> Result<Vec<Finding>, CannotRun> {
     let text = project.text.as_deref().unwrap_or_default();
-    let mounts = read_mounts(text).map_err(|error| {
+    let paths = read_paths(text).map_err(|error| {
         CannotRun::new(
             format!(
                 "{}:{}: the project file cannot be read: {}",
@@ -203,7 +203,7 @@ fn judge_project(
     let base = folder_of(&project.path);
     let mut findings = Vec::new();
     let mut importers: Vec<&Row> = Vec::new();
-    for folder in folders.iter().filter(|_| !mounts.is_empty()) {
+    for folder in folders.iter().filter(|_| !paths.is_empty()) {
         match layers.row_of(folder) {
             Some(row) if !importers.contains(&row) => importers.push(row),
             Some(_) => {}
@@ -211,12 +211,12 @@ fn judge_project(
         }
     }
     for importer in importers {
-        for mount in mounts.iter().filter(|mount| !is_in_rattle(&mount.path)) {
+        for path in paths.iter().filter(|path| !is_in_rattle(&path.written)) {
             let import = Import {
                 file: &project.path,
-                line: mount.line,
+                line: path.line,
                 base,
-                written: &mount.path,
+                written: &path.written,
             };
             findings.extend(judge_import(layers, &import, importer));
         }

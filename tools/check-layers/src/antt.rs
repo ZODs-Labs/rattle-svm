@@ -1,4 +1,4 @@
-//! The mounts of an `AnTT` project file: the folders its modules are read from.
+//! The paths of an `AnTT` project file: the folders its modules are read from.
 
 use check::LineNumber;
 
@@ -17,15 +17,15 @@ pub(crate) fn is_in_rattle(path: &str) -> bool {
     path.starts_with(RATTLE_CHECKOUT) && !path.split('/').any(|part| part == "..")
 }
 
-/// A mount: the path a module name stands for, and the line it is on.
+/// A path that a project file names as a folder of modules, as written, and the line it is on.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Mount {
-    pub(crate) path: String,
+pub(crate) struct ProjectPath {
+    pub(crate) written: String,
     pub(crate) line: LineNumber,
 }
 
-/// Every mount of a project file, in order.
-pub(crate) fn read_mounts(text: &str) -> Result<Vec<Mount>, JsonError> {
+/// Every path of a project file, in order.
+pub(crate) fn read_paths(text: &str) -> Result<Vec<ProjectPath>, JsonError> {
     let Json::Object(members) = read_json(text)? else {
         return Err(not_a_project(
             LineNumber::FIRST,
@@ -41,8 +41,8 @@ pub(crate) fn read_mounts(text: &str) -> Result<Vec<Mount>, JsonError> {
     mounts_members
         .iter()
         .map(|member| match &member.value {
-            Json::Text(path) => Ok(Mount {
-                path: path.clone(),
+            Json::Text(path) => Ok(ProjectPath {
+                written: path.clone(),
                 line: member.line,
             }),
             Json::Object(_) | Json::Array(_) | Json::Other => Err(not_a_project(
