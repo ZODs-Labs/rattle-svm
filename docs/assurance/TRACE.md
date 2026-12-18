@@ -729,7 +729,7 @@ The repository shall check by machine every rule of `docs/STANDARD.md` that a ma
 Every proof verdict shall come from an AnTT built from pinned sources whose commit is verified before the build.
 
 - Parent: —
-- Children: RQ-VER-012, RQ-VER-013, RQ-VER-014, RQ-VER-015, RQ-VER-016, RQ-VER-017, RQ-VER-043
+- Children: RQ-VER-012, RQ-VER-013, RQ-VER-014, RQ-VER-015, RQ-VER-016, RQ-VER-017, RQ-VER-043, RQ-VER-055
 - Hazards: HZ-5, HZ-7
 - Tests and proofs: —
 - Commits:
@@ -759,7 +759,7 @@ The toolchain build shall refuse a Rattle checkout at any commit other than the 
 The toolchain build shall fetch only what is pinned: the container image by digest, Rust by toolchain version, crates by lock file, and every other source by commit.
 
 - Parent: RQ-VER-011
-- Children: —
+- Children: RQ-VER-056
 - Hazards: HZ-7
 - Tests and proofs: —
 - Commits:
@@ -767,6 +767,7 @@ The toolchain build shall fetch only what is pinned: the container image by dige
   - 4efa0a248d68 build(toolchain): build AnTT in the container from a verified checkout
   - 0146db7a2e67 docs(toolchain): record the cost and verdicts of two clean builds
   - 6b49e38571b1 docs(assurance): record the toolchain's controls and the faults found
+  - 806eb73427db build(toolchain): build and run for the platform that docker names
 - Nonconformances: —
 
 ### RQ-VER-014
@@ -1263,6 +1264,33 @@ The runner shall refuse a compute unit limit above the largest one a validator a
   - 99c16df252c3 docs(assurance): record that a trace names only the code that ran
 - Nonconformances: —
 
+### RQ-VER-055
+
+`run-antt` shall refuse to run a checker whose SHA-256 differs from the one pinned in the repository.
+
+- Parent: RQ-VER-011
+- Children: —
+- Hazards: HZ-5, HZ-7
+- Tests and proofs: —
+- Commits:
+  - 5d33bb714439 build(toolchain): fail a build that differs from the pinned programs
+  - 0a3c7536d112 fix(toolchain): run only the programs that the repository pins
+  - 4a766873fd4a docs(toolchain): say what the pins and the platform guard
+  - 18c885781c7e docs(assurance): record that only the pinned checker runs
+- Nonconformances: NC-005
+
+### RQ-VER-056
+
+Every build and run of the toolchain shall name its container platform, and refuse a platform for which the repository pins no checker.
+
+- Parent: RQ-VER-013
+- Children: —
+- Hazards: HZ-7
+- Tests and proofs: —
+- Commits:
+  - 18c885781c7e docs(assurance): record that only the pinned checker runs
+- Nonconformances: —
+
 ## Hazards
 
 ### HZ-1
@@ -1293,7 +1321,7 @@ The deployed bytes are not the bytes that were proved
 
 The proof checker accepts a false proof
 
-- Requirements: RQ-VER-011, RQ-VER-014, RQ-VER-015, RQ-VER-016, RQ-VER-017
+- Requirements: RQ-VER-011, RQ-VER-014, RQ-VER-015, RQ-VER-016, RQ-VER-017, RQ-VER-055
 
 ### HZ-6
 
@@ -1305,4 +1333,4 @@ A reader understands a guarantee to say more than it does
 
 A dependency or a build step is changed by someone else
 
-- Requirements: RQ-VER-009, RQ-VER-011, RQ-VER-012, RQ-VER-013, RQ-VER-016, RQ-VER-024, RQ-VER-043, RQ-VER-044, RQ-VER-045, RQ-VER-046, RQ-VER-047
+- Requirements: RQ-VER-009, RQ-VER-011, RQ-VER-012, RQ-VER-013, RQ-VER-016, RQ-VER-024, RQ-VER-043, RQ-VER-044, RQ-VER-045, RQ-VER-046, RQ-VER-047, RQ-VER-055, RQ-VER-056
