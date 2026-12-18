@@ -9,6 +9,7 @@ page is tier T1 (tested): it rests on a command below and on its recorded output
 | File | What it does |
 |---|---|
 | `rattle.rev` | The Rattle commit, and the SHA-256 that `tree-hash` gives for its files |
+| `antt.sha256` | The SHA-256 of `antt` and `antt-core` that the pinned commit builds into, for each platform |
 | `tree-hash DIR` | Prints the SHA-256 of the files and links under `DIR`, leaving out `DIR/.git` |
 | `check-rattle` | Prints the path of the checkout in `RATTLE_DIR`, or refuses it unless it is exactly what `rattle.rev` pins |
 | `Dockerfile` | The image: the base image by digest, Rust by its dated toolchain name |
@@ -75,17 +76,28 @@ for `overflow-checks`; `y`, `yes`, `on`, `true` or no value for on, and `n`, `no
 `overflow-checks` deciding, and `debug-assertions` only where there is none. It refuses a command that names neither,
 which rustc would decide by its optimisation level, and one that reads flags from an argument file. gcc gets
 `SOURCE_DATE_EPOCH=0`, because mimalloc's C code holds `__DATE__` and `__TIME__`, which gcc then takes from it (the GCC
-manual, "Environment Variables Affecting GCC"). It leaves `bin/antt`, `bin/antt-core`, their SHA-256 in `bin.sha256`, the image's id in
-`image.id`, a copy of `rattle.rev`, and the logs `image.log`, `fetch.log` and `build.log`, whose `measure:` line
-records the build's time and memory. The image is tagged `rattle-svm-toolchain:` and 16 hex digits of the SHA-256 of
+manual, "Environment Variables Affecting GCC"). It leaves `bin/antt`, `bin/antt-core`, their SHA-256 in `bin.sha256`,
+the image's id in `image.id`, a copy of `rattle.rev`, and the logs `image.log`, `fetch.log` and `build.log`, whose
+`measure:` line records the build's time and memory. It fails if the programs' SHA-256 differ from those that
+`antt.sha256` pins for docker's platform, or if that platform has no pins; it prints what it made either way. The image is tagged `rattle-svm-toolchain:` and 16 hex digits of the SHA-256 of
 the path of `TOOLCHAIN_OUT`, and stays until `docker image rm "$(cat "$TOOLCHAIN_OUT/image.id")"` removes it.
 
-`run-antt` runs one program in the build's image, with no network and the same limits, after verifying the checkout
-again and checking the programs against `bin.sha256` and the build's pin against `rattle.rev`. In the container the
+Every `docker build` and `docker run` names the platform that docker runs natively, as `docker version` gives it
+(`linux/arm64` here), so that the base image's variant is never chosen by default. `antt.sha256` pins programs for
+`linux/arm64` alone, from builds 3, 4 and 5 below. To add a platform, build on it twice from clean, and pin what both
+builds made once they agree.
+
+`run-antt` verifies the checkout again and checks the build's pin against `rattle.rev`. It then copies `bin/antt` and
+`bin/antt-core` out of `TOOLCHAIN_OUT`, refuses them unless their SHA-256 are those that `antt.sha256` pins for
+docker's platform, and runs the copies, so that what runs is what was hashed. Nothing in `TOOLCHAIN_OUT` vouches for
+the programs: an attack forged a folder whose `bin.sha256` matched its own scripts, and `tests/run-antt.sh` keeps it.
+The program runs with no network and the same limits, in the base image that `Dockerfile` names by digest, under this
+folder's `measure`: the build's image, `image.id` and `bin.sha256` take no part. In the container the
 Rattle checkout is `/rattle`, read only, so a project mounts AnTT's library as `/rattle/antt/lib`, never by a host
 path. `FOLDER` is `/work`, read only, unless it lies in the checkout; then it runs at its own place under `/rattle`,
 since AnTT's library is made of links into the checkout's `third_party` folder. The cache is `/cache`: the folder
-that `ANTT_CACHE_DIR` names, which `antt-core` can then recheck, or else a new folder that is removed afterwards.
+that `ANTT_CACHE_DIR` names, which `antt-core` can then recheck, or else a new folder under `TMPDIR`, removed
+afterwards with the copies.
 The verification costs about ten seconds, most of it the tree hash. The tests that run many checks,
 `tests/run-antt.sh` and `tests/false-proofs.sh`, verify the checkout once and set `RATTLE_CHECKED` to what
 `check-rattle` printed for their own calls, and `run-antt` skips the check while it equals the absolute path of
@@ -105,14 +117,14 @@ as `--allow-native-ext nat`.
 |---|---|---|
 | `toolchain/tests/tree-hash.sh` | | 1 s |
 | `toolchain/tests/check-overflow-checks.sh` | | 1 s |
-| `toolchain/tests/measure.sh` | docker | 4 s |
-| `toolchain/tests/check-rattle.sh` | `RATTLE_DIR`; clones it under `TMPDIR` | 70 s |
-| `toolchain/tests/build-antt.sh` | `RATTLE_DIR`; clones it under `TMPDIR`, and puts a docker that records its calls and plays back a build log first on `PATH` | 154 s |
-| `toolchain/tests/run-antt.sh` | `RATTLE_DIR`, `TOOLCHAIN_OUT`; changes only copies of it under `TMPDIR` | 12 s |
-| `toolchain/tests/false-proofs.sh` | `RATTLE_DIR`, `TOOLCHAIN_OUT` | 17 s |
+| `toolchain/tests/measure.sh` | docker | 3 s |
+| `toolchain/tests/check-rattle.sh` | `RATTLE_DIR`; clones it under `TMPDIR` | 57 s |
+| `toolchain/tests/build-antt.sh` | `RATTLE_DIR`; clones it under `TMPDIR`, and runs a copy of this folder whose `antt.sha256` pins what a docker that records its calls and plays back a build log makes | 141 s |
+| `toolchain/tests/run-antt.sh` | `RATTLE_DIR`, and a `TOOLCHAIN_OUT` whose programs `antt.sha256` pins; changes only copies, under `TMPDIR` | 10 s |
+| `toolchain/tests/false-proofs.sh` | `RATTLE_DIR`, `TOOLCHAIN_OUT` | 11 s |
 
 A test prints `ok` or `FAIL` and a sentence for each check, and exits with status 1 if any check failed. The times
-are of one run each, with build 3 of the table under Measured.
+are of one run each, with build 5 of the table under Measured.
 
 ## False proofs
 
@@ -144,6 +156,7 @@ case's `reason` file; status 3, a limit, is no refusal. These are the kept set o
 | RQ-VER-016 | Two clean builds of this branch's recipe, builds 4 and 5, gave the same verdicts on the same inputs | the tables below |
 | RQ-VER-043 | Builds 4 and 5 gave the same bytes, on one machine | the tables below |
 | RQ-VER-017 | `run-antt` runs `antt-core`, which rechecks a cache with the slow kernel | the table below; see what is not covered |
+| RQ-VER-055 | `run-antt` refuses programs whose SHA-256 differ from `antt.sha256`, and `build-antt` fails on them | `tests/run-antt.sh`, `tests/build-antt.sh` |
 
 ## Measured
 
@@ -220,7 +233,8 @@ them answered by native code, and no axiom.
 - The channel manifest of the Rust toolchain is trusted as static.rust-lang.org serves it, over HTTPS.
 - All five builds ran on the same machine, for linux/arm64. A build on another machine, or on x86-64 Linux, where
   AnTT is mainly tested, has not been tried.
-- The base image is trusted as Docker Hub serves it under its digest; it was not rebuilt from its sources.
+- The base image is trusted as Docker Hub serves it under its digest; it was not rebuilt from its sources. The
+  programs run in it, so its C library and loader are trusted as well.
 - AnTT's own trusted base, which its README lists (the fast kernel, the cache, native extensions, `libc`,
   `num-bigint`, `mimalloc` and the Rust toolchain), is trusted here as well.
 - A checkout can change between `check-rattle` and the end of a build or a run; the container mounts it read only,
