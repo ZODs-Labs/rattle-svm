@@ -1,6 +1,7 @@
 //! The rule for one import: the folder it points into must have a row, and the importer's row must
 //! allow that row.
 
+use check::rattle::is_in_checkout;
 use check::{Finding, LineNumber, Location};
 
 use crate::paths::{Resolved, resolve};
@@ -49,6 +50,28 @@ pub(crate) fn judge_import(layers: &Layers, import: &Import, importer: &Row) -> 
             format!(
                 "{} may not import {}, where the path {written} points",
                 importer.folder, row.folder
+            ),
+            format!(
+                "Import only what the row of {} lists under May import",
+                importer.folder
+            ),
+        )
+    })
+}
+
+/// The finding on a path of an `AnTT` project file, judged for code in `importer`'s row. A path in
+/// the pinned Rattle checkout must lie in a part of Rattle that the row names; any other is judged
+/// as [`judge_import`] judges it.
+pub(crate) fn judge_antt_path(layers: &Layers, import: &Import, importer: &Row) -> Option<Finding> {
+    if !is_in_checkout(import.written) {
+        return judge_import(layers, import, importer);
+    }
+    (!Layers::allows_rattle(importer, import.written)).then(|| {
+        Finding::refusal(
+            Location::line(import.file, import.line),
+            format!(
+                "{} may import no part of Rattle that holds the path {}",
+                importer.folder, import.written
             ),
             format!(
                 "Import only what the row of {} lists under May import",

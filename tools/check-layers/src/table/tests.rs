@@ -156,3 +156,35 @@ fn cannot_read_an_import_that_is_neither_a_folder_nor_a_part_of_rattle() {
     assert!(Layers::parse(&with_row("| `theory/` | checked | Rattle |")).is_err());
     assert!(Layers::parse(&with_row("| `theory/` | checked |  |")).is_err());
 }
+
+/// Verifies RQ-VER-050.
+#[test]
+fn cannot_read_a_part_of_rattle_it_does_not_know() {
+    assert_eq!(
+        problem(&with_row("| `theory/` | checked | `spec/`, Rattle std |")),
+        (
+            11,
+            "`Rattle std` names no part of Rattle; the parts are Rattle logic, Rattle MIR, Rattle core, Rattle AnTT library".to_owned()
+        )
+    );
+}
+
+/// Verifies RQ-VER-050.
+#[test]
+fn allows_a_rattle_path_only_in_a_part_its_row_names() {
+    let layers = Layers::parse(TABLE).unwrap();
+    let row = |path| layers.row_of(path).unwrap();
+    assert!(Layers::allows_rattle(
+        row("theory/"),
+        "/rattle/rattle/logic/guarantees"
+    ));
+    assert!(Layers::allows_rattle(
+        row("compiler/"),
+        "/rattle/rattle/logic/semantics/language"
+    ));
+    assert!(!Layers::allows_rattle(
+        row("compiler/"),
+        "/rattle/rattle/logic/statements"
+    ));
+    assert!(!Layers::allows_rattle(row("tools/"), "/rattle/antt/lib"));
+}

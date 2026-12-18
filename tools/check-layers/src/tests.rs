@@ -401,6 +401,85 @@ fn passes_a_src_in_its_own_folder() {
     assert_eq!(rendered(&files), Vec::<String>::new());
 }
 
+const RATTLE_TABLE: &str = "## The dependency rule\n\n| Folder | Layer | May import |\n|---|---|---|\n| `spec/` | trusted | Rattle logic |\n| `compiler/` | compiler | `spec/`, Rattle MIR |\n| `verify/` | verification | nothing |\n| `toolchain/` | toolchain | Rattle AnTT library |\n| `docs/` | documents | nothing |\n";
+
+fn projects(table: &str, projects: &[(&str, &str)]) -> Vec<Tracked> {
+    let mut files = vec![Tracked {
+        path: ARCHITECTURE.to_owned(),
+        text: Some(table.to_owned()),
+    }];
+    for (path, text) in projects {
+        files = with_text(files, path, text);
+    }
+    files
+}
+
+/// Verifies RQ-VER-050.
+#[test]
+fn refuses_a_rattle_mount_where_the_row_names_no_part_that_holds_it() {
+    let files = projects(
+        RATTLE_TABLE,
+        &[
+            (
+                "verify/probe/antt-project.json",
+                "{\"name\": \"probe\", \"mounts\": {\"std\": \"/rattle/antt/lib\"}}\n",
+            ),
+            (
+                "compiler/x/antt-project.json",
+                "{\"name\": \"x\", \"mounts\": {\"logic\": \"/rattle/rattle/logic/statements\"}}\n",
+            ),
+        ],
+    );
+    assert_eq!(
+        rendered(&files),
+        [
+            "compiler/x/antt-project.json:1: check-layers: compiler/ may import no part of Rattle that holds the path /rattle/rattle/logic/statements. Import only what the row of compiler/ lists under May import.",
+            "verify/probe/antt-project.json:1: check-layers: verify/ may import no part of Rattle that holds the path /rattle/antt/lib. Import only what the row of verify/ lists under May import.",
+        ]
+    );
+}
+
+/// Verifies RQ-VER-050.
+#[test]
+fn passes_a_rattle_path_that_a_part_the_row_names_holds() {
+    let files = projects(
+        RATTLE_TABLE,
+        &[
+            (
+                "spec/antt-project.json",
+                "{\"mounts\": {\"G\": \"/rattle/rattle/logic/guarantees\", \"native\": \"/rattle/antt/lib/native\"}}",
+            ),
+            (
+                "compiler/x/antt-project.json",
+                "{\"mounts\": {\"L\": \"/rattle/rattle/logic/semantics/language\", \"std\": \"/rattle/antt/lib\"}}",
+            ),
+            (
+                "toolchain/tests/p/antt-project.json",
+                "{\"mounts\": {\"std\": \"/rattle/antt/lib\"}}",
+            ),
+        ],
+    );
+    assert_eq!(rendered(&files), Vec::<String>::new());
+}
+
+/// Verifies RQ-VER-050.
+#[test]
+fn refuses_a_rattle_src_where_the_row_names_no_part_that_holds_it() {
+    let files = projects(
+        RATTLE_TABLE,
+        &[(
+            "toolchain/p/antt-project.json",
+            "{\"src\": \"/rattle/rattle/logic/guarantees/src\", \"mounts\": {}}",
+        )],
+    );
+    assert_eq!(
+        rendered(&files),
+        [
+            "toolchain/p/antt-project.json:1: check-layers: toolchain/ may import no part of Rattle that holds the path /rattle/rattle/logic/guarantees/src. Import only what the row of toolchain/ lists under May import."
+        ]
+    );
+}
+
 /// Verifies RQ-VER-004.
 #[test]
 fn judges_an_antt_file_by_the_nearest_project_above_it() {

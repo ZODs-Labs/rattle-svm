@@ -6,7 +6,8 @@
 //! workspace members and the sources of build targets. A path that climbs above the root leads
 //! outside the repository and is not judged; an absolute path is refused. An `AnTT` project's imports
 //! are the paths of its `antt-project.json`, its `src` and its mounts, judged for its own folder and
-//! for the folder of each `AnTT` file it holds.
+//! for the folder of each `AnTT` file it holds. Such a path below `/rattle/` names the pinned Rattle
+//! checkout, and passes only where the row names a part of Rattle that holds it.
 //!
 //! Until check-layers can read their imports, it refuses Rattle and Bazel files, a Rust file in no
 //! Cargo package and an `AnTT` file in no project, so that adding one forces it to be extended.
@@ -25,8 +26,8 @@ use std::collections::BTreeSet;
 use check::paths::has_extension;
 use check::{CannotRun, Finding, Location};
 
-use antt::{PROJECT_FILE, is_in_rattle, read_paths};
-use imports::{Import, judge_import, unjudged_imports};
+use antt::{PROJECT_FILE, read_paths};
+use imports::{Import, judge_antt_path, judge_import, unjudged_imports};
 use kinds::unread_kind;
 use paths::{file_name, folder_of, is_within};
 use table::{Layers, Row};
@@ -211,14 +212,14 @@ fn judge_project(
         }
     }
     for importer in importers {
-        for path in paths.iter().filter(|path| !is_in_rattle(&path.written)) {
+        for path in &paths {
             let import = Import {
                 file: &project.path,
                 line: path.line,
                 base,
                 written: &path.written,
             };
-            findings.extend(judge_import(layers, &import, importer));
+            findings.extend(judge_antt_path(layers, &import, importer));
         }
     }
     Ok(findings)

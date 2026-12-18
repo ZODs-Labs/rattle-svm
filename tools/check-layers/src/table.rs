@@ -1,6 +1,7 @@
 //! The dependency table of `docs/ARCHITECTURE.md`: each folder's layer and what it may import.
 
 use check::LineNumber;
+use check::rattle;
 
 /// The heading the table stands under.
 const HEADING: &str = "## The dependency rule";
@@ -14,11 +15,12 @@ const NOTHING: &str = "nothing";
 /// How a part of Rattle is written in a May import cell.
 const RATTLE_PART: &str = "Rattle ";
 
-/// One row: a folder, ending in `/`, and the folders of ours it may import.
+/// One row: a folder, ending in `/`, the folders of ours it may import, and the parts of Rattle.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Row {
     pub(crate) folder: String,
     may_import: Vec<String>,
+    rattle_parts: Vec<rattle::Part>,
 }
 
 /// Every row of the table.
@@ -81,6 +83,12 @@ impl Layers {
     /// its row names. A row inside another's folder is a layer of its own, named or refused like any other.
     pub(crate) fn allows(importer: &Row, target: &Row) -> bool {
         importer.folder == target.folder || importer.may_import.contains(&target.folder)
+    }
+
+    /// Whether code of `importer`'s layer may read the files at `path` in the pinned Rattle
+    /// checkout: only when its row names a part of Rattle that holds them.
+    pub(crate) fn allows_rattle(importer: &Row, path: &str) -> bool {
+        importer.rattle_parts.iter().any(|part| part.holds(path))
     }
 
     fn check_imports_name_rows(&self, start: usize) -> Result<(), TableError> {
@@ -156,22 +164,24 @@ fn read_row(line: &str, number: usize) -> Result<Row, TableError> {
     if layer.is_empty() {
         return Err(error(number, format!("the folder {folder} has no layer")));
     }
+    let (may_import, rattle_parts) = read_imports(may_import, number)?;
     Ok(Row {
         folder: folder.to_owned(),
-        may_import: read_imports(may_import, number)?,
+        may_import,
+        rattle_parts,
     })
 }
 
-fn read_imports(cell: &str, number: usize) -> Result<Vec<String>, TableError> {
-    if cell == NOTHING {
-        return Ok(Vec::new());
-    }
+/// The folders and the parts of Rattle that a May import cell names.
+fn read_imports(cell: &str, number: usize) -> Result<(Vec<String>, Vec<rattle::Part>), TableError> {
     let mut folders = Vec::new();
+    let mut parts = Vec::new();
+    if cell == NOTHING {
+        return Ok((folders, parts));
+    }
     for item in cell.split(", ").map(unquote) {
-        if item
-            .strip_prefix(RATTLE_PART)
-            .is_some_and(|part| !part.trim().is_empty())
-        {
+        if let Some(name) = item.strip_prefix(RATTLE_PART) {
+            parts.push(read_part(item, name, number)?);
             continue;
         }
         if !is_folder(item) {
@@ -182,7 +192,22 @@ fn read_imports(cell: &str, number: usize) -> Result<Vec<String>, TableError> {
         }
         folders.push(item.to_owned());
     }
-    Ok(folders)
+    Ok((folders, parts))
+}
+
+fn read_part(item: &str, name: &str, number: usize) -> Result<rattle::Part, TableError> {
+    rattle::Part::named(name).ok_or_else(|| {
+        let known: Vec<String> = (rattle::Part::ALL.iter())
+            .map(|part| format!("{RATTLE_PART}{}", part.name()))
+            .collect();
+        error(
+            number,
+            format!(
+                "`{item}` names no part of Rattle; the parts are {}",
+                known.join(", ")
+            ),
+        )
+    })
 }
 
 /// The cells of a table line, or None if it is not one.

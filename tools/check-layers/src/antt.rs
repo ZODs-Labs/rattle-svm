@@ -7,16 +7,6 @@ use crate::json::{Json, JsonError, Member, read_json};
 /// The name of an `AnTT` project file.
 pub(crate) const PROJECT_FILE: &str = "antt-project.json";
 
-/// Where the toolchain's container mounts the pinned Rattle checkout, so a mount below it names
-/// Rattle's own files, outside the repository.
-const RATTLE_CHECKOUT: &str = "/rattle/";
-
-/// Whether a mount's path names a file of the pinned Rattle checkout in the toolchain's container.
-/// A path that climbs with `..` could leave the checkout, so it never counts.
-pub(crate) fn is_in_rattle(path: &str) -> bool {
-    path.starts_with(RATTLE_CHECKOUT) && !path.split('/').any(|part| part == "..")
-}
-
 /// The key of a project file that names the folder of its own modules.
 const SRC: &str = "src";
 
