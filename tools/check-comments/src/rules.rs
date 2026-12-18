@@ -1,5 +1,7 @@
 //! The rules every comment meets, by its kind, and the scan for ticket IDs in any text.
 
+use check::ids::{parse_verifies, requirement_mentions};
+use check::paths::is_in_tests_or_proofs;
 use check::{Finding, LineNumber, Location};
 
 use crate::lex::{CommentLine, Kind, Lexed};
@@ -7,8 +9,12 @@ use crate::scan::{dates, local_paths, markers, ticket_ids};
 
 /// The findings on the comments of the file at `path`.
 pub(crate) fn judge_comments(path: &str, lexed: &Lexed) -> Vec<Finding> {
+    let may_cite = is_in_tests_or_proofs(path);
     let mut findings = Vec::new();
     for comment in &lexed.comments {
+        if !may_cite && parse_verifies(&comment.text).is_none() {
+            findings.extend(cited_requirements(path, comment));
+        }
         if comment.kind != Kind::Doc {
             findings.extend(forbidden_content(path, comment));
         }
@@ -29,6 +35,19 @@ pub(crate) fn judge_ticket_ids(path: &str, text: &str) -> Vec<Finding> {
         }
     }
     findings
+}
+
+fn cited_requirements(path: &str, comment: &CommentLine) -> Vec<Finding> {
+    requirement_mentions(&comment.text)
+        .into_iter()
+        .map(|id| {
+            Finding::refusal(
+                at(path, comment),
+                format!("a comment cites the requirement {id}"),
+                "Cite requirements only in the doc line of a test or proof and in commit trailers",
+            )
+        })
+        .collect()
 }
 
 fn forbidden_content(path: &str, comment: &CommentLine) -> Vec<Finding> {

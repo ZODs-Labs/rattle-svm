@@ -27,6 +27,12 @@ fn assert_one_finding_on_line_2(files: &[(&str, String)]) {
 
 /// Verifies RQ-VER-008.
 #[test]
+fn refuses_a_requirement_id_in_a_comment_of_every_syntax() {
+    assert_one_finding_on_line_2(&one_line_comments(" see RQ-VER-008"));
+}
+
+/// Verifies RQ-VER-008.
+#[test]
 fn refuses_a_marker_in_a_comment_of_every_syntax() {
     assert_one_finding_on_line_2(&one_line_comments(&format!(" {MARKER} later")));
 }
