@@ -4,4 +4,6 @@ pub mod lines;
 pub mod report;
 
 pub use lines::LineNumber;
-pub use report::{Finding, Location, Severity};
+pub use report::{
+    CannotRun, Conclusion, Finding, Location, Report, Severity, Verdict, conclude, emit,
+};

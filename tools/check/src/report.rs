@@ -1,7 +1,8 @@
-//! Findings, and the one form in which every check prints them.
+//! Findings, and the one form in which every check prints them and exits.
 
 use std::cmp::Ordering;
 use std::fmt;
+use std::process::ExitCode;
 
 use crate::lines::LineNumber;
 
@@ -144,6 +145,140 @@ impl Finding {
             self.location, self.problem, self.remedy
         )
     }
+}
+
+/// Why a check could not judge the repository: its input or its environment is wrong.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CannotRun {
+    problem: String,
+    remedy: String,
+}
+
+impl CannotRun {
+    /// `problem` and `remedy` are sentences without their full stop.
+    #[must_use]
+    pub fn new(problem: impl Into<String>, remedy: impl Into<String>) -> Self {
+        Self {
+            problem: problem.into(),
+            remedy: remedy.into(),
+        }
+    }
+
+    /// What went wrong, without the remedy.
+    #[must_use]
+    pub fn problem(&self) -> &str {
+        &self.problem
+    }
+}
+
+/// What a check concluded about the repository.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Conclusion {
+    /// The check read everything it needs and judged it.
+    Judged(Vec<Finding>),
+    /// The check could not judge.
+    CannotRun(CannotRun),
+    /// The check was not asked to run, for the reason given.
+    Skipped(String),
+}
+
+impl From<Result<Vec<Finding>, CannotRun>> for Conclusion {
+    fn from(result: Result<Vec<Finding>, CannotRun>) -> Self {
+        match result {
+            Ok(findings) => Self::Judged(findings),
+            Err(cannot_run) => Self::CannotRun(cannot_run),
+        }
+    }
+}
+
+/// The status a check exits with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    /// Exit 0: no finding fails the check.
+    Passed,
+    /// Exit 1: at least one finding fails the check.
+    Failed,
+    /// Exit 2: bad input or environment.
+    CannotRun,
+    /// Exit 3: the check did not run.
+    Skipped,
+}
+
+impl Verdict {
+    /// The process exit status that stands for this verdict.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Passed => 0,
+            Self::Failed => 1,
+            Self::CannotRun => 2,
+            Self::Skipped => 3,
+        }
+    }
+
+    /// The verdict an exit status stands for, if it stands for one.
+    #[must_use]
+    pub const fn from_code(code: i32) -> Option<Self> {
+        match code {
+            0 => Some(Self::Passed),
+            1 => Some(Self::Failed),
+            2 => Some(Self::CannotRun),
+            3 => Some(Self::Skipped),
+            _ => None,
+        }
+    }
+}
+
+/// What a check prints, and the verdict it exits with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Report {
+    /// Findings, one per line, sorted by path then line; or the reason the check was skipped.
+    pub stdout: String,
+    /// Why the check could not run.
+    pub stderr: String,
+    /// The verdict.
+    pub verdict: Verdict,
+}
+
+/// Turns a conclusion into what the check named `check` prints. The same conclusion gives the same text.
+#[must_use]
+pub fn conclude(check: &str, conclusion: Conclusion) -> Report {
+    match conclusion {
+        Conclusion::Judged(mut findings) => {
+            findings.sort();
+            findings.dedup();
+            let fails = findings.iter().any(|f| f.severity == Severity::Refusal);
+            Report {
+                stdout: findings.iter().map(|f| f.render(check) + "\n").collect(),
+                stderr: String::new(),
+                verdict: if fails {
+                    Verdict::Failed
+                } else {
+                    Verdict::Passed
+                },
+            }
+        }
+        Conclusion::CannotRun(cannot_run) => Report {
+            stdout: String::new(),
+            stderr: format!(
+                "{check}: cannot run: {}. {}.\n",
+                cannot_run.problem, cannot_run.remedy
+            ),
+            verdict: Verdict::CannotRun,
+        },
+        Conclusion::Skipped(reason) => Report {
+            stdout: format!("{check}: SKIPPED: {reason}.\n"),
+            stderr: String::new(),
+            verdict: Verdict::Skipped,
+        },
+    }
+}
+
+/// Prints a report to standard output and standard error, and returns its exit status.
+pub fn emit(report: &Report) -> ExitCode {
+    print!("{}", report.stdout);
+    eprint!("{}", report.stderr);
+    ExitCode::from(report.verdict.code())
 }
 
 #[cfg(test)]
