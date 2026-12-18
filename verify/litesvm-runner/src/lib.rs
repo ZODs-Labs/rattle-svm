@@ -106,6 +106,11 @@ pub enum RunError {
         /// The program's key.
         program: Address,
     },
+    /// The ELF read back for the program is not the code that the runtime loaded for it.
+    UnloadedCode {
+        /// The program's key.
+        program: Address,
+    },
     /// A call the runtime recorded names an account by an index past the transaction's keys.
     UnknownAccountIndex {
         /// The index.
@@ -134,6 +139,7 @@ impl Runner for LiteSvmRunner {
         check_states(&svm, request.accounts())?;
         set_states(&mut svm, request.accounts())?;
         let code = program::code_of(&svm, instruction.program_id)?;
+        program::check_loaded(&svm, instruction.program_id, &code)?;
         let accounts = states(&svm, &keys);
         let message = Message::new_with_blockhash(
             std::slice::from_ref(instruction),
@@ -383,6 +389,7 @@ impl fmt::Display for RunError {
                     "a call the runtime recorded names account index {index}, past the transaction's keys"
                 )
             }
+            Self::UnloadedCode { program } => write_unloaded_code(formatter, program),
             Self::Pairing(error) => write!(formatter, "the run cannot be traced: {error}"),
             Self::Unrepresentable(error) => write!(formatter, "the run cannot be traced: {error}"),
             Self::FailedRunChangedAccount { pubkey } => {
@@ -401,6 +408,13 @@ fn write_runtime_account(formatter: &mut fmt::Formatter<'_>, pubkey: &Address) -
     write!(
         formatter,
         "the request sets the state of {pubkey}, a program, program data or sysvar account: deploy a program with <key>=<program.so>, and leave sysvars to the runtime"
+    )
+}
+
+fn write_unloaded_code(formatter: &mut fmt::Formatter<'_>, program: &Address) -> fmt::Result {
+    write!(
+        formatter,
+        "the program data of {program} holds another ELF than the one the runtime loaded, so a trace would name code that did not run"
     )
 }
 
@@ -674,6 +688,34 @@ mod tests {
             };
             let request = request_with_states(address(MEMO), vec![state]);
             assert_eq!(LiteSvmRunner.run(&request, &[]), Err(refused));
+        }
+    }
+
+    /// Verifies RQ-VER-053.
+    #[test]
+    fn names_the_elf_that_the_runtime_loaded() {
+        let svm = LiteSVM::new();
+        for shipped in [TOKEN, MEMO] {
+            let code = program::code_of(&svm, address(shipped)).unwrap();
+            assert_eq!(program::check_loaded(&svm, address(shipped), &code), Ok(()));
+        }
+    }
+
+    /// Verifies RQ-VER-053.
+    #[test]
+    fn notices_program_data_written_past_the_program_cache() {
+        let memo = program::code_of(&LiteSVM::new(), address(MEMO)).unwrap();
+        let mut svm = LiteSVM::new();
+        svm.add_program(key(9), &memo.elf).unwrap();
+        let token_data = svm.get_account(&program_data(address(TOKEN))).unwrap();
+        let memo_data = svm.get_account(&program_data(key(9))).unwrap();
+        svm.set_account(program_data(key(9)), token_data).unwrap();
+        svm.set_account(program_data(address(TOKEN)), memo_data)
+            .unwrap();
+        for program in [key(9), address(TOKEN)] {
+            let code = program::code_of(&svm, program).unwrap();
+            let unloaded = RunError::UnloadedCode { program };
+            assert_eq!(program::check_loaded(&svm, program, &code), Err(unloaded));
         }
     }
 

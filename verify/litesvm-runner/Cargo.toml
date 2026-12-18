@@ -20,6 +20,7 @@ solana-compute-budget.workspace = true
 solana-instruction.workspace = true
 solana-loader-v3-interface.workspace = true
 solana-message.workspace = true
+solana-program-runtime.workspace = true
 solana-sdk-ids.workspace = true
 solana-sha256-hasher.workspace = true
 solana-transaction.workspace = true
