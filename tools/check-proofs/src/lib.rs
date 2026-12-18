@@ -1,16 +1,19 @@
-//! Refuses, in our tree, an entry of an `AnTT` project file's `axioms` or `native-extensions` unless
-//! a list kept in the repository allows it for that file. `AnTT` accepts an axiom its project
-//! allows, so the allowance must be visible in review, beside the reason for it.
+//! Refuses, in our tree, what lets a proof stand on something unproved: an entry of an `AnTT`
+//! project file's `axioms` or `native-extensions`, an `axiom` declaration, or a hole, each unless a
+//! list kept in the repository allows it for that file. `AnTT` accepts an axiom its project allows,
+//! so the allowance must be visible in review, beside the reason for it.
 //!
-//! The lists are `tools/allowed-axioms.txt` and `tools/allowed-native-extensions.txt`. Each line
-//! names a tracked file and one entry it may hold.
+//! The lists are `tools/allowed-axioms.txt`, for axioms and holes, and
+//! `tools/allowed-native-extensions.txt`. Each line names a tracked file and one entry it may hold.
 
 mod allowed;
+mod code;
 mod project;
 
 use std::collections::BTreeSet;
 
-use check::{CannotRun, Finding};
+use check::paths::has_extension;
+use check::{CannotRun, Finding, Location};
 
 use allowed::Allowances;
 use project::{Lists, judge_project};
@@ -39,7 +42,7 @@ pub struct Tracked {
 /// Whether check-proofs reads the text of the tracked file at `path`.
 #[must_use]
 pub fn needs_text(path: &str) -> bool {
-    path == AXIOMS_LIST || path == NATIVES_LIST || is_project(path)
+    path == AXIOMS_LIST || path == NATIVES_LIST || is_project(path) || has_extension(path, "antt")
 }
 
 /// The findings on the tracked files.
@@ -63,9 +66,31 @@ pub fn judge(files: &[Tracked]) -> Result<Vec<Finding>, CannotRun> {
         };
         if is_project(&file.path) {
             findings.extend(judge_project(&file.path, text, lists)?);
+        } else if has_extension(&file.path, "antt") {
+            findings.extend(judge_antt_file(&file.path, text, &axioms));
         }
     }
     Ok(findings)
+}
+
+fn judge_antt_file(path: &str, text: &str, axioms: &Allowances) -> Vec<Finding> {
+    let unallowed = code::assumed(text)
+        .into_iter()
+        .filter(|assumed| !axioms.allows(path, &assumed.entry));
+    unallowed
+        .map(|assumed| {
+            let what = if assumed.is_axiom {
+                format!("the file declares the axiom {}", assumed.entry)
+            } else {
+                format!("the file leaves the hole {}", assumed.entry)
+            };
+            Finding::refusal(
+                Location::line(path, assumed.line),
+                format!("{what}, which {AXIOMS_LIST} does not allow in this file"),
+                format!("Prove it instead, or add `{path} {}` to {AXIOMS_LIST} and say why in the commit", assumed.entry),
+            )
+        })
+        .collect()
 }
 
 fn list_text<'a>(files: &'a [Tracked], list: &str) -> Result<&'a str, CannotRun> {
