@@ -41,3 +41,7 @@ run them, so those claims are at T0 too.
 
 The README's credits and its statement that the project is independent are statements of fact about people and
 organizations, not about what software does, so they carry no tier.
+| Solana is not a library on top of the language: accounts are the program's input and calls to other programs its system calls | The idea that makes it different | T0 | ADR-0001 (Proposed) and ADR-0005 (open) design it; nothing is built |
+| rattle-svm is adding Solana as Rattle's second platform | The idea that makes it different | T0 | None. No platform model exists yet |
+| The sketch's first clause limits every outside call to the two transfers it lists, and its second keeps the pool's product | What it will look like, the sketch's comments | T0 | None. The sketch is not code |
+| The sketch is a design, not working code, and its syntax will change | What it will look like | T0 | True as stated: no compiler exists |
