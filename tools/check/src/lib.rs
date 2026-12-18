@@ -3,6 +3,7 @@
 pub mod git;
 pub mod ids;
 pub mod lines;
+pub mod paths;
 pub mod report;
 #[cfg(any(test, feature = "sandbox"))]
 pub mod sandbox;
