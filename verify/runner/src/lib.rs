@@ -3,11 +3,26 @@
 
 mod encoding;
 mod json;
+mod request;
 mod s5;
 mod trace;
 
+pub use request::{Program, Request, RequestError};
 pub use s5::render;
 pub use trace::{
     ComputeUnits, Depth, ErrorValue, Event, Fields, Input, Invoke, KeyedAccount, Log, NamedField,
     Outcome, Trace,
 };
+
+/// A runtime that runs one instruction and reports what the program did.
+pub trait Runner {
+    /// Why a run gave no trace.
+    type Error: std::error::Error;
+
+    /// Deploys `programs`, runs `request`, and returns the trace of the run.
+    ///
+    /// # Errors
+    /// When the runtime refuses a program or the request, or reports a run that a trace cannot
+    /// describe.
+    fn run(&self, request: &Request, programs: &[Program]) -> Result<Trace, Self::Error>;
+}
