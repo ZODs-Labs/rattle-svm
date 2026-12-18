@@ -836,7 +836,7 @@ AnTT's slow, separately verified kernel shall recheck every published verdict.
 `verify/` shall run a built program on given accounts and instruction data and print what it did in the trace format of seam S5.
 
 - Parent: —
-- Children: RQ-VER-019, RQ-VER-020, RQ-VER-021, RQ-VER-022, RQ-VER-042
+- Children: RQ-VER-019, RQ-VER-020, RQ-VER-021, RQ-VER-022, RQ-VER-042, RQ-VER-054
 - Hazards: HZ-1, HZ-2
 - Tests and proofs:
   - verify/litesvm-runner/src/lib.rs::deploys_a_program_and_names_the_elf_that_ran
@@ -887,7 +887,7 @@ AnTT's slow, separately verified kernel shall recheck every published verdict.
 A trace shall record the input, every log, every call to another program, the result, the final state of every account and the compute units used.
 
 - Parent: RQ-VER-018
-- Children: RQ-VER-040
+- Children: RQ-VER-040, RQ-VER-053
 - Hazards: HZ-1
 - Tests and proofs:
   - verify/litesvm-runner/src/lib.rs::deploys_a_program_and_names_the_elf_that_ran
@@ -895,6 +895,7 @@ A trace shall record the input, every log, every call to another program, the re
   - verify/litesvm-runner/src/lib.rs::turns_a_recorded_call_into_the_request_it_made
   - verify/litesvm-runner/tests/runs.rs::a_program_that_calls_others_has_each_call_where_the_runtime_logged_it
   - verify/litesvm-runner/tests/runs.rs::a_program_that_logs_nothing_gives_no_log_lines
+  - verify/litesvm-runner/tests/runs.rs::a_repeated_account_keeps_the_flags_given_while_the_program_sees_them_merged
   - verify/litesvm-runner/tests/runs.rs::a_transfer_of_the_largest_amount_is_written_exactly
   - verify/litesvm-runner/tests/runs.rs::a_transfer_of_zero_leaves_both_balances
   - verify/litesvm-runner/tests/runs.rs::an_account_passed_twice_has_one_state_line_and_both_places_in_the_input
@@ -913,6 +914,8 @@ A trace shall record the input, every log, every call to another program, the re
   - e2ad8dd2a707 feat(litesvm-runner): run programs in LiteSVM behind the Runner port
   - 7cba1f0cce80 feat(litesvm-runner): trace the calls a program makes to other programs
   - 51919dbe2b72 test(litesvm-runner): record token transfers and calls as golden traces
+  - 3bfd0c2a02f3 docs(seams): name a repeated account's merged flags as a known limit
+  - ad0cb9f6fd87 test(litesvm-runner): record a repeated account whose flags conflict
 - Nonconformances: —
 
 ### RQ-VER-020
@@ -1225,19 +1228,54 @@ The vector fetch shall refuse a checkout that holds a link, a special file, or a
   - 12b82afe791a docs(assurance): record what the vector fetch and reader require
 - Nonconformances: —
 
+### RQ-VER-053
+
+The runner shall refuse a request that sets the state of a program, its program data or a sysvar, and the trace's `elf_sha256` shall be the hash of the ELF that ran.
+
+- Parent: RQ-VER-019
+- Children: —
+- Hazards: HZ-1, HZ-6
+- Tests and proofs:
+  - verify/litesvm-runner/src/lib.rs::names_the_elf_that_the_runtime_loaded
+  - verify/litesvm-runner/src/lib.rs::notices_program_data_written_past_the_program_cache
+  - verify/litesvm-runner/src/lib.rs::refuses_to_set_a_program_a_sysvar_or_an_executable_account
+  - verify/litesvm-runner/src/lib.rs::refuses_to_set_the_program_data_of_a_deployed_program
+  - verify/litesvm-runner/src/lib.rs::refuses_to_set_the_program_data_of_a_shipped_program
+- Commits:
+  - 0a505ea95fc9 fix(litesvm-runner): refuse account lines for programs and sysvars
+  - 191d4cfe169d docs(adr): name the program runtime among the simulator's dependencies
+  - ca29869c8414 fix(litesvm-runner): refuse a run whose ELF is not the code that runs
+  - 99c16df252c3 docs(assurance): record that a trace names only the code that ran
+- Nonconformances: NC-004
+
+### RQ-VER-054
+
+The runner shall refuse a compute unit limit above the largest one a validator accepts.
+
+- Parent: RQ-VER-018
+- Children: —
+- Hazards: HZ-2
+- Tests and proofs:
+  - verify/litesvm-runner/src/lib.rs::refuses_a_compute_unit_limit_above_the_largest_a_validator_accepts
+  - verify/litesvm-runner/src/lib.rs::runs_with_the_largest_compute_unit_limit_a_validator_accepts
+- Commits:
+  - d2fb49cdcc95 fix(litesvm-runner): refuse a compute unit limit above a validator's
+  - 99c16df252c3 docs(assurance): record that a trace names only the code that ran
+- Nonconformances: —
+
 ## Hazards
 
 ### HZ-1
 
 Compiled code does something its source does not, and funds move
 
-- Requirements: RQ-COMP-001, RQ-COMP-002, RQ-COMP-003, RQ-COMP-004, RQ-COMP-005, RQ-COMP-006, RQ-COMP-007, RQ-PLAT-011, RQ-VER-001, RQ-VER-002, RQ-VER-003, RQ-VER-004, RQ-VER-007, RQ-VER-010, RQ-VER-018, RQ-VER-019, RQ-VER-020, RQ-VER-021, RQ-VER-022, RQ-VER-026, RQ-VER-027, RQ-VER-040, RQ-VER-041, RQ-VER-044
+- Requirements: RQ-COMP-001, RQ-COMP-002, RQ-COMP-003, RQ-COMP-004, RQ-COMP-005, RQ-COMP-006, RQ-COMP-007, RQ-PLAT-011, RQ-VER-001, RQ-VER-002, RQ-VER-003, RQ-VER-004, RQ-VER-007, RQ-VER-010, RQ-VER-018, RQ-VER-019, RQ-VER-020, RQ-VER-021, RQ-VER-022, RQ-VER-026, RQ-VER-027, RQ-VER-040, RQ-VER-041, RQ-VER-044, RQ-VER-053
 
 ### HZ-2
 
 A guarantee is true of our model and false of Solana
 
-- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042
+- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054
 
 ### HZ-3
 
@@ -1261,7 +1299,7 @@ The proof checker accepts a false proof
 
 A reader understands a guarantee to say more than it does
 
-- Requirements: RQ-PLAT-007, RQ-PLAT-009, RQ-VER-001, RQ-VER-005, RQ-VER-006, RQ-VER-008, RQ-VER-010
+- Requirements: RQ-PLAT-007, RQ-PLAT-009, RQ-VER-001, RQ-VER-005, RQ-VER-006, RQ-VER-008, RQ-VER-010, RQ-VER-053
 
 ### HZ-7
 
