@@ -1,0 +1,237 @@
+#!/bin/sh
+# Tests fetch against throwaway local repositories, so it needs no network. The expected tree
+# hashes are computed from git's objects, not from the files fetch reads.
+set -eu
+
+here=$(cd -P -- "$(dirname -- "$0")" && pwd -P)
+root=$(mktemp -d)
+root=$(cd -P -- "$root" && pwd -P)
+trap 'rm -rf -- "$root"' EXIT
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+export GIT_AUTHOR_NAME=fixture GIT_AUTHOR_EMAIL=fixture@example.invalid GIT_AUTHOR_DATE='1000000000 +0000'
+export GIT_COMMITTER_NAME=fixture GIT_COMMITTER_EMAIL=fixture@example.invalid GIT_COMMITTER_DATE='1000000000 +0000'
+if command -v sha256sum >/dev/null 2>&1; then hasher=sha256sum; else hasher='shasum -a 256'; fi
+failures=0
+
+commit_files() {
+  while [ "$#" -gt 1 ]; do
+    mkdir -p -- "$(dirname -- "$repo/$1")"
+    printf '%s\n' "$2" >"$repo/$1"
+    shift 2
+  done
+  git -C "$repo" add -A
+  git -C "$repo" commit -q -m fixture
+  git -C "$repo" rev-parse HEAD
+}
+
+new_remote() {
+  repo=$root/remotes/$1
+  git -c init.defaultBranch=main init -q "$repo"
+  git -C "$repo" config uploadpack.allowAnySHA1InWant true
+}
+
+object_tree_hash() {
+  tab=$(printf '\t')
+  git -C "$1" ls-tree -r "$2" >"$root/entries"
+  while IFS="$tab" read -r meta path; do
+    # shellcheck disable=SC2086
+    blob=$(git -C "$1" cat-file blob "${meta##* }" | $hasher)
+    printf './%s\t%s %s ./%s\n' "$path" "${meta%% *}" "${blob%% *}" "$path"
+    folder=$path
+    while [ "${folder%/*}" != "$folder" ]; do
+      folder=${folder%/*}
+      printf './%s\t040000 - ./%s\n' "$folder" "$folder"
+    done
+  done <"$root/entries" | LC_ALL=C sort -u -t "$tab" -k 1,1 | cut -f 2 >"$root/objects"
+  # shellcheck disable=SC2086
+  digest=$($hasher <"$root/objects")
+  printf '%s\n' "${digest%% *}"
+}
+
+new_bin() {
+  bin=$root/bins/$1
+  shift
+  mkdir -p -- "$bin"
+  cp -- "$here/fetch" "$bin/fetch"
+  : >"$bin/pins"
+  for line in "$@"; do printf '%s\n' "$line" >>"$bin/pins"; done
+}
+
+run_fetch() {
+  if RATTLE_SVM_VECTORS=$1 "$bin/fetch" >"$root/out" 2>"$root/err"; then status=0; else status=$?; fi
+}
+
+run_fetch_without_isolation() {
+  vectors=$1
+  shift
+  if (unset GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM && env "$@" RATTLE_SVM_VECTORS="$vectors" "$bin/fetch") \
+    >"$root/out" 2>"$root/err"; then status=0; else status=$?; fi
+}
+
+expect() {
+  if [ "$status" -ne "$2" ]; then
+    verdict="exited $status, expected $2"
+  elif [ -n "$3" ] && ! grep -F -q -- "$3" "$root/err" "$root/out"; then
+    verdict="printed no line containing: $3"
+  else
+    printf 'ok - %s\n' "$1"
+    return
+  fi
+  failures=$((failures + 1))
+  printf 'not ok - %s: %s\n' "$1" "$verdict"
+  sed 's/^/#   /' "$root/out" "$root/err"
+}
+
+expect_empty_folder() {
+  status=0
+  if [ -n "$(ls -A -- "$2")" ]; then
+    status=99
+    printf 'left behind: %s\n' "$(ls -A -- "$2")" >"$root/err"
+  fi
+  expect "$1" 0 ''
+}
+
+new_remote alpha
+alpha=$(commit_files README alpha docs/a.txt one)
+alpha_tree=$(object_tree_hash "$repo" "$alpha")
+alpha_next=$(commit_files README changed)
+alpha_next_tree=$(object_tree_hash "$repo" "$alpha_next")
+new_remote beta
+beta=$(commit_files b.txt two)
+beta_tree=$(object_tree_hash "$repo" "$beta")
+new_remote link
+link_tree=$(object_tree_hash "$repo" "$(commit_files README three)")
+ln -s README "$repo/pointer"
+link=$(commit_files)
+new_remote space
+space=$(commit_files 'a b' four)
+space_tree=$(object_tree_hash "$repo" "$space")
+alpha_url=file://$root/remotes/alpha
+pin_alpha="alpha $alpha_url $alpha $alpha_tree"
+pin_beta="beta file://$root/remotes/beta $beta $beta_tree"
+
+new_bin good "$pin_alpha" "$pin_beta"
+run_fetch "$root/kept"
+expect accepts_the_pinned_pair 0 "verified beta $beta"
+[ "$(ls -A -- "$root/kept")" = "$(printf 'alpha\nbeta')" ] || status=98
+expect leaves_only_the_two_checkouts 0 ''
+
+new_bin unreachable "alpha file://$root/nowhere $alpha $alpha_tree" "$pin_beta"
+run_fetch "$root/kept"
+expect reuses_a_verified_checkout_without_fetching 0 "verified alpha $alpha"
+
+new_bin moved "alpha $alpha_url $alpha_next $alpha_next_tree"
+run_fetch "$root/kept"
+expect refuses_a_checkout_at_another_commit 1 "is at $alpha, the pin is $alpha_next"
+
+new_bin missing "alpha $alpha_url $beta $alpha_tree"
+run_fetch "$root/missing"
+expect refuses_a_commit_the_remote_does_not_have 1 "alpha: could not fetch commit $beta"
+expect_empty_folder keeps_nothing_after_a_failed_fetch "$root/missing"
+
+new_bin wrong-hash "alpha $alpha_url $alpha $beta_tree"
+run_fetch "$root/wrong-hash"
+expect refuses_a_tree_whose_hash_differs 1 "the pin is $beta_tree; nothing was kept"
+expect_empty_folder keeps_nothing_after_a_hash_mismatch "$root/wrong-hash"
+
+new_bin link "link file://$root/remotes/link $link $link_tree"
+run_fetch "$root/link"
+expect refuses_a_symbolic_link_in_the_tree 1 "holds ./pointer, which is a link or a special file"
+
+new_bin space "space file://$root/remotes/space $space $space_tree"
+run_fetch "$root/space"
+expect refuses_a_name_with_an_unsafe_character 1 "holds ./a b, whose name has a character outside"
+
+new_bin edited "$pin_alpha"
+run_fetch "$root/edited"
+printf 'tampered\n' >>"$root/edited/alpha/README"
+run_fetch "$root/edited"
+expect refuses_a_file_changed_after_fetch 1 "remove $root/edited/alpha and run fetch again"
+
+run_fetch "$root/added"
+: >"$root/added/alpha/extra"
+run_fetch "$root/added"
+expect refuses_a_file_added_after_fetch 1 "the pin is $alpha_tree; remove"
+
+run_fetch "$root/linked"
+ln -s README "$root/linked/alpha/pointer"
+run_fetch "$root/linked"
+expect refuses_a_link_added_after_fetch 1 "holds ./pointer, which is a link or a special file"
+
+run_fetch "$root/folder"
+mkdir -- "$root/folder/alpha/b.fix"
+run_fetch "$root/folder"
+expect refuses_a_folder_added_after_fetch 1 "the pin is $alpha_tree; remove"
+
+run_fetch "$root/mode"
+chmod +x "$root/mode/alpha/README"
+run_fetch "$root/mode"
+expect refuses_an_executable_bit_set_after_fetch 1 "the pin is $alpha_tree; remove"
+
+hostile=$root/hostile
+mkdir -p -- "$hostile/home" "$hostile/plain-home" "$hostile/xdg/git" "$hostile/hooks" "$hostile/template/hooks"
+printf '#!/bin/sh\n: >hooked\n' >"$hostile/hooks/post-checkout"
+cp -- "$hostile/hooks/post-checkout" "$hostile/template/hooks/post-checkout"
+chmod +x "$hostile/hooks/post-checkout" "$hostile/template/hooks/post-checkout"
+printf '[protocol "file"]\n\tallow = never\n[core]\n\tautocrlf = true\n\thooksPath = %s\n' \
+  "$hostile/hooks" >"$hostile/home/.gitconfig"
+printf '* text eol=crlf\n' >"$hostile/xdg/git/attributes"
+printf '[core]\n\tautocrlf = true\n' >"$hostile/template/config"
+run_fetch_without_isolation "$root/hostile-config" HOME="$hostile/home"
+expect ignores_the_callers_git_configuration 0 "verified alpha $alpha"
+run_fetch_without_isolation "$root/hostile-attributes" HOME="$hostile/plain-home" XDG_CONFIG_HOME="$hostile/xdg"
+expect ignores_the_callers_git_attributes 0 "verified alpha $alpha"
+run_fetch_without_isolation "$root/hostile-template" HOME="$hostile/plain-home" GIT_TEMPLATE_DIR="$hostile/template"
+expect ignores_the_callers_git_template 0 "verified alpha $alpha"
+
+mkdir -p -- "$root/plain/alpha"
+run_fetch "$root/plain"
+expect refuses_a_folder_that_fetch_did_not_make 1 "$root/plain/alpha is not a checkout made by fetch"
+
+run_fetch "$root/remotes/alpha/vectors"
+expect refuses_a_folder_inside_a_repository 1 "inside the git repository at $root/remotes/alpha;"
+run_fetch "$root/remotes/alpha"
+expect refuses_the_top_of_a_repository 1 "inside the git repository at $root/remotes/alpha;"
+mkdir -p -- "$root/worktree" && printf 'gitdir: %s\n' "$root/nowhere" >"$root/worktree/.git"
+run_fetch "$root/worktree/a/b"
+expect refuses_a_folder_inside_a_linked_worktree 1 "inside the git repository at $root/worktree;"
+git -c init.defaultBranch=main init -q --bare "$root/bare.git"
+run_fetch "$root/bare.git/vectors"
+expect refuses_a_folder_inside_a_bare_repository 1 "$root/bare.git/vectors is inside a git repository;"
+ln -s "$root/remotes/beta" "$root/beta-link"
+run_fetch "$root/beta-link/vectors"
+expect refuses_a_link_that_leads_into_a_repository 1 "inside the git repository at $root/remotes/beta;"
+
+run_fetch ''
+expect refuses_an_empty_destination 1 "RATTLE_SVM_VECTORS is not set"
+if (unset RATTLE_SVM_VECTORS && "$bin/fetch") >"$root/out" 2>"$root/err"; then status=0; else status=$?; fi
+expect refuses_an_unset_destination 1 "RATTLE_SVM_VECTORS is not set"
+run_fetch relative/vectors
+expect refuses_a_relative_destination 1 "must be an absolute path, not relative/vectors"
+run_fetch "$root/a/../kept"
+expect refuses_a_destination_with_dot_dot 1 "must not contain . or .. as a folder"
+: >"$root/plain-file"
+run_fetch "$root/plain-file"
+expect refuses_a_destination_that_is_a_file 1 "$root/plain-file exists and is not a folder"
+if "$bin/fetch" extra >"$root/out" 2>"$root/err"; then status=0; else status=$?; fi
+expect refuses_arguments 1 "takes no arguments"
+
+new_bin empty
+run_fetch "$root/pins"
+expect refuses_empty_pins 1 "pins is missing or empty"
+for case in \
+  "three_fields|alpha $alpha_url $alpha|line 1: expected four fields" \
+  "a_capital_in_the_name|Alpha $alpha_url $alpha $alpha_tree|line 1: the name must be" \
+  "an_ssh_url|alpha ssh://example.invalid/a $alpha $alpha_tree|line 1: the url must start" \
+  "a_short_commit|alpha $alpha_url ${alpha%?} $alpha_tree|line 1: the commit must be 40" \
+  "an_uppercase_tree_hash|alpha $alpha_url $alpha $(printf '%s' "$alpha_tree" | tr a-f A-F)|line 1: the tree hash must be 64" \
+  "a_name_given_twice|$pin_alpha||line 2: alpha appears twice"; do
+  name=${case%%|*}
+  rest=${case#*|}
+  if [ "$name" = a_name_given_twice ]; then new_bin "$name" "$pin_alpha" "$pin_alpha"; else new_bin "$name" "${rest%|*}"; fi
+  run_fetch "$root/pins"
+  expect "refuses_pins_with_$name" 1 "${rest##*|}"
+done
+
+[ "$failures" -eq 0 ] || { printf '%s failed\n' "$failures"; exit 1; }
+printf 'all passed\n'
