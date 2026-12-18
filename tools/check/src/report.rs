@@ -4,11 +4,12 @@ use std::cmp::Ordering;
 use std::fmt;
 use std::process::ExitCode;
 
+use crate::git::CommitId;
 use crate::lines::LineNumber;
 
-/// Where a finding points: a line of a tracked file, or the whole of one.
+/// Where a finding points: a line of a tracked file or of a commit's message, or the whole of one.
 ///
-/// Locations sort by path, then the whole file before its lines.
+/// Locations sort files before commits, then by path or hash, then the whole before its lines.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Location {
     /// A line of a tracked file, named by its path from the repository's root.
@@ -22,6 +23,18 @@ pub enum Location {
     File {
         /// The path, ending in `/` for a folder.
         path: String,
+    },
+    /// A line of a commit's message, where line 1 is the subject.
+    CommitLine {
+        /// The commit.
+        commit: CommitId,
+        /// The line.
+        line: LineNumber,
+    },
+    /// A commit as a whole: its parents, its people or its size.
+    Commit {
+        /// The commit.
+        commit: CommitId,
     },
 }
 
@@ -43,10 +56,29 @@ impl Location {
         }
     }
 
-    fn sort_key(&self) -> (&str, Option<LineNumber>) {
+    /// A line of a commit's message.
+    #[must_use]
+    pub fn commit_line(commit: &CommitId, line: LineNumber) -> Self {
+        Self::CommitLine {
+            commit: commit.clone(),
+            line,
+        }
+    }
+
+    /// A commit as a whole.
+    #[must_use]
+    pub fn commit(commit: &CommitId) -> Self {
+        Self::Commit {
+            commit: commit.clone(),
+        }
+    }
+
+    fn sort_key(&self) -> (bool, &str, Option<LineNumber>) {
         match self {
-            Self::FileLine { path, line } => (path.as_str(), Some(*line)),
-            Self::File { path } => (path.as_str(), None),
+            Self::FileLine { path, line } => (false, path.as_str(), Some(*line)),
+            Self::File { path } => (false, path.as_str(), None),
+            Self::CommitLine { commit, line } => (true, commit.as_str(), Some(*line)),
+            Self::Commit { commit } => (true, commit.as_str(), None),
         }
     }
 }
@@ -68,6 +100,10 @@ impl fmt::Display for Location {
         match self {
             Self::FileLine { path, line } => write!(formatter, "{path}:{line}"),
             Self::File { path } => write!(formatter, "{path}"),
+            Self::CommitLine { commit, line } => {
+                write!(formatter, "commit {}:{line}", commit.short())
+            }
+            Self::Commit { commit } => write!(formatter, "commit {}", commit.short()),
         }
     }
 }

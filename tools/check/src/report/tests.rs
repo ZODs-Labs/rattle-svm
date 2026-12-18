@@ -40,6 +40,19 @@ fn renders_a_warning_with_its_label() {
 
 /// Verifies RQ-VER-001.
 #[test]
+fn renders_a_commit_and_a_line_of_its_message_by_its_short_hash() {
+    let commit = CommitId::parse("0123456789abcdef0123456789abcdef01234567").unwrap();
+    let line_three = Finding::refusal(Location::commit_line(&commit, line(3)), "bad", "Fix it");
+    let whole = Finding::refusal(Location::commit(&commit), "bad", "Fix it");
+    assert_eq!(
+        line_three.render("x"),
+        "commit 0123456789ab:3: x: bad. Fix it."
+    );
+    assert_eq!(whole.render("x"), "commit 0123456789ab: x: bad. Fix it.");
+}
+
+/// Verifies RQ-VER-001.
+#[test]
 fn orders_findings_by_path_then_line_with_the_whole_file_first() {
     let mut findings = [
         refusal("b.md", 1, "fourth"),
@@ -50,6 +63,15 @@ fn orders_findings_by_path_then_line_with_the_whole_file_first() {
     findings.sort();
     let lines: Vec<String> = findings.iter().map(|f| f.location().to_string()).collect();
     assert_eq!(lines, ["a.md", "a.md:9", "a.md:10", "b.md:1"]);
+}
+
+/// Verifies RQ-VER-001.
+#[test]
+fn orders_files_before_commits() {
+    let commit = CommitId::parse("0123456789abcdef0123456789abcdef01234567").unwrap();
+    let mut locations = [Location::commit(&commit), Location::file("z.md")];
+    locations.sort();
+    assert_eq!(locations[0], Location::file("z.md"));
 }
 
 /// Verifies RQ-VER-001.
