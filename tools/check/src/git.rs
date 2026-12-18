@@ -174,3 +174,6 @@ fn git_failed(output: &Output) -> CannotRun {
         "Run the check from inside a clone of the repository",
     )
 }
+
+#[cfg(test)]
+mod tests;

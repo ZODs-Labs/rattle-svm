@@ -3,6 +3,8 @@
 pub mod git;
 pub mod lines;
 pub mod report;
+#[cfg(any(test, feature = "sandbox"))]
+pub mod sandbox;
 
 pub use lines::{LineCount, LineNumber};
 pub use report::{
