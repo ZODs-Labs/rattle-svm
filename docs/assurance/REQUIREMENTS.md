@@ -25,7 +25,7 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | RQ-PLAT-004 | The Solana loader shall give a program its serialized accounts and instruction data as statics in the byte layout in which a validator passes them to the program, read-only wherever a validator maps them read-only. | RQ-PLAT-001 | HZ-2 | T1 | Test, Inspection |
 | RQ-PLAT-005 | The Solana loader shall allow every serialized input that a validator gives a program in the conformance vectors that we use. | RQ-VER-023 | HZ-2 | T1 | Test |
 | RQ-PLAT-006 | The Solana loader shall allow an input with no accounts, an input with empty instruction data, and an input in which one account is passed twice. | RQ-PLAT-004 | HZ-2, HZ-3 | T1 | Test |
-| RQ-PLAT-007 | The Solana system-call table shall describe a program's whole effect on Solana as three kinds of event: the log event, the invoke event and the finish event. | RQ-PLAT-001 | HZ-2, HZ-6 | T0 | Inspection |
+| RQ-PLAT-007 | The Solana system-call table shall describe a program's whole effect on Solana as four kinds of event: the log event, the invoke event, the return-data event and the finish event. | RQ-PLAT-001 | HZ-2, HZ-6 | T0 | Inspection |
 | RQ-PLAT-008 | A log event shall carry exactly the bytes that the program logged. | RQ-PLAT-007 | HZ-2 | T1 | Test |
 | RQ-PLAT-009 | An invoke event shall carry the program called, the accounts passed with their signer and writable flags, the instruction data, and the state of each account as sent and as returned. | RQ-PLAT-007 | HZ-2, HZ-6 | T1 | Test, Inspection |
 | RQ-PLAT-010 | A finish event shall carry the final state of every account that the program was given. | RQ-PLAT-007 | HZ-2 | T1 | Test |
@@ -34,6 +34,8 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | RQ-PLAT-013 | Each row of the Solana system-call table shall allow every reply that a validator gives to its system call in the conformance vectors that we use. | RQ-VER-023 | HZ-2 | T1 | Test |
 | RQ-PLAT-014 | A hand-written MIR counter shall be proved on the Solana platform so that every run that returns success has no invoke event and ends with a finish event in which the 64-bit count at the start of its first account's data is one more and every other byte of every account is unchanged, an account passed twice being one account, counted once; and so that a run ends with no finish event when it has no account, when that account is read-only or owned by another program, when its data is shorter than 8 bytes, or when the count is at its largest value. | RQ-PLAT-001 | HZ-3 | T2 | Proof |
 | RQ-PLAT-015 | The counter's guarantee shall have a witness that the loader allows and on which the counter succeeds, and broken twins that each fail to prove. | RQ-PLAT-014 | HZ-3 | T2 | Proof, Test |
+| RQ-PLAT-016 | Each row of the Solana system-call table shall refuse every reply in a kept set of replies that no validator gives and that the row exists to refuse. | RQ-PLAT-013 | HZ-2 | T1 | Test |
+| RQ-PLAT-017 | Each system call that a crate may declare shall be proved to fit its row of the Solana system-call table. | RQ-PLAT-007 | HZ-2 | T2 | Proof |
 
 ## Verification
 
