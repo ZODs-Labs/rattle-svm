@@ -65,6 +65,6 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | RQ-VER-024 | The vector fetch shall refuse any download whose commit or hash differs from the pinned one, and shall never place vectors inside the repository. | RQ-VER-023 | HZ-7 | T1 | Test |
 | RQ-VER-025 | The vector reader shall read, or refuse with a stated reason, every serialization case, and report the counts. | RQ-VER-023 | HZ-2 | T1 | Test |
 | RQ-VER-026 | Every Rust workspace shall keep in the repository the lint levels that the standard asks for, and set clippy's limits for a function to 60 lines and four parameters. | RQ-VER-001 | HZ-1 | T1 | Test, Inspection |
-| RQ-VER-027 | No file of code shall hold more than 400 lines without its tests, unless it is a table or a proof, and no folder of code shall hold more than twelve files. | RQ-VER-001 | HZ-6 | T0 | Inspection |
+| RQ-VER-027 | No file of code shall hold more than 400 lines without its tests, unless it is a table or a proof, and no folder of code shall hold more than twelve files. | RQ-VER-001 | HZ-1 | T0 | Inspection |
 | RQ-VER-044 | `check-layers` shall refuse an absolute path in a Cargo manifest or an AnTT project file, except an AnTT mount below `/rattle/`, which names the pinned Rattle checkout inside the toolchain's container. | RQ-VER-003 | HZ-1, HZ-7 | T1 | Test |
 | RQ-VER-045 | A finding of `check-private` shall never print a private word, and shall print a path that holds one with the word masked. | RQ-VER-009 | HZ-7 | T1 | Test |
