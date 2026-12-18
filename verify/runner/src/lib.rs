@@ -2,6 +2,7 @@
 //! format, seam S5 (`docs/seams/trace.md`).
 
 mod encoding;
+mod error_shape;
 mod json;
 mod request;
 mod request_file;
@@ -9,6 +10,7 @@ mod runtime_log;
 mod s5;
 mod trace;
 
+pub use error_shape::{Unrepresentable, error_value};
 pub use request::{Program, Request, RequestError};
 pub use request_file::{Expected, LineProblem, ReadError, read_request};
 pub use runtime_log::{PairingError, read_log};
