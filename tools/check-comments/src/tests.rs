@@ -1,7 +1,46 @@
 use super::*;
 
+const MARKER: &str = concat!("FIX", "ME");
+
+/// A file of each family with one line of code, then a one-line comment holding `body` on line 2.
+fn one_line_comments(body: &str) -> Vec<(&'static str, String)> {
+    vec![
+        ("src/a.rs", format!("fn main() {{}}\n//{body}\n")),
+        ("src/a.rt", format!("fn main() {{}}\n/*{body} */\n")),
+    ]
+}
+
 fn lines_of(findings: &[Finding]) -> Vec<String> {
     findings.iter().map(|f| f.location().to_string()).collect()
+}
+
+fn assert_one_finding_on_line_2(files: &[(&str, String)]) {
+    for (path, text) in files {
+        let findings = judge_file(path, text.as_bytes());
+        assert_eq!(
+            lines_of(&findings),
+            [format!("{path}:2")],
+            "{path}: {text:?}"
+        );
+    }
+}
+
+/// Verifies RQ-VER-008.
+#[test]
+fn refuses_a_marker_in_a_comment_of_every_syntax() {
+    assert_one_finding_on_line_2(&one_line_comments(&format!(" {MARKER} later")));
+}
+
+/// Verifies RQ-VER-008.
+#[test]
+fn refuses_a_date_in_a_comment_of_every_syntax() {
+    assert_one_finding_on_line_2(&one_line_comments(" checked 18 December 2026"));
+}
+
+/// Verifies RQ-VER-008.
+#[test]
+fn refuses_a_local_path_in_a_comment_of_every_syntax() {
+    assert_one_finding_on_line_2(&one_line_comments(" see ~/notes"));
 }
 
 /// Verifies RQ-VER-008.
@@ -17,8 +56,44 @@ fn refuses_a_ticket_id_in_any_text_file_even_outside_comments() {
 
 /// Verifies RQ-VER-008.
 #[test]
+fn judges_only_ticket_ids_in_a_file_whose_comments_it_cannot_read() {
+    let text = format!("# {MARKER} on 2026-12-18 in ~/x\n");
+    assert_eq!(judge_file("a.py", text.as_bytes()), Vec::<Finding>::new());
+}
+
+/// Verifies RQ-VER-008.
+#[test]
 fn judges_nothing_in_a_binary_file() {
     let ticket = format!("M{}-{}", 0, 1);
     let contents = [b"\x89PNG\0".as_slice(), ticket.as_bytes()].concat();
     assert_eq!(judge_file("a.png", &contents), Vec::<Finding>::new());
+}
+
+/// Verifies RQ-VER-008.
+#[test]
+fn passes_clean_files_of_every_syntax() {
+    for (path, text) in [
+        (
+            "a.rs",
+            "//! Crate.\n\n/// Verifies RQ-VER-008.\n#[test]\nfn t() { let s = \"// not a comment\"; let r = r#\"/* x */\"#; let q = '\"'; }\nfn f<'a>(x: &'a str) {} // Why the order matters.\n/* a /* nested */ b */\n",
+        ),
+        (
+            "a.sh",
+            "#!/bin/sh\n# Why this runs first.\necho \"a # b\" $# ${#x}\n",
+        ),
+        (
+            "A.antt",
+            "-- Verifies RQ-PLAT-002.\nx : ℕ\nx = 1 {- a {- b -} c -}\ns = \"-- no\"\n",
+        ),
+        (
+            "README.md",
+            "```\n<!-- let x = 1; -->\n```\n`<!-- no -->` <!-- Why. -->\n",
+        ),
+    ] {
+        assert_eq!(
+            judge_file(path, text.as_bytes()),
+            Vec::<Finding>::new(),
+            "{path}"
+        );
+    }
 }

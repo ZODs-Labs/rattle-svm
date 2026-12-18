@@ -1,8 +1,20 @@
-//! The scan for ticket IDs in any text.
+//! The rules every comment meets, by its kind, and the scan for ticket IDs in any text.
 
 use check::{Finding, LineNumber, Location};
 
-use crate::scan::ticket_ids;
+use crate::lex::{CommentLine, Kind, Lexed};
+use crate::scan::{dates, local_paths, markers, ticket_ids};
+
+/// The findings on the comments of the file at `path`.
+pub(crate) fn judge_comments(path: &str, lexed: &Lexed) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    for comment in &lexed.comments {
+        if comment.kind != Kind::Doc {
+            findings.extend(forbidden_content(path, comment));
+        }
+    }
+    findings
+}
 
 /// The findings on ticket IDs anywhere in the judged text of a file.
 pub(crate) fn judge_ticket_ids(path: &str, text: &str) -> Vec<Finding> {
@@ -17,6 +29,37 @@ pub(crate) fn judge_ticket_ids(path: &str, text: &str) -> Vec<Finding> {
         }
     }
     findings
+}
+
+fn forbidden_content(path: &str, comment: &CommentLine) -> Vec<Finding> {
+    let text = &comment.text;
+    let marked = markers(text).into_iter().map(|marker| {
+        (
+            format!("a comment holds the marker {marker}"),
+            "Record a nonconformance instead",
+        )
+    });
+    let dated = dates(text).into_iter().map(|date| {
+        (
+            format!("a comment holds the date {date}"),
+            "Leave dates to the history",
+        )
+    });
+    let local = local_paths(text).into_iter().map(|start| {
+        (
+            format!("a comment holds a local path, starting {start}"),
+            "Name the file from the repository's root, or leave the path out",
+        )
+    });
+    marked
+        .chain(dated)
+        .chain(local)
+        .map(|(problem, remedy)| Finding::refusal(at(path, comment), problem, remedy))
+        .collect()
+}
+
+fn at(path: &str, comment: &CommentLine) -> Location {
+    Location::line(path, comment.line)
 }
 
 #[cfg(test)]

@@ -1,11 +1,20 @@
-//! Refuses ticket IDs in any tracked text file.
+//! Refuses, in comments, what the Comments section of the standard forbids, and ticket IDs in
+//! any tracked text file.
 //!
-//! A binary file, one that holds a NUL byte, is not judged.
+//! In a comment other than a doc comment: the four markers of unfinished work; a date; and a
+//! local path. A binary file is not judged.
+//!
+//! Checked by hand, because a machine cannot see it without false alarms: a comment that says
+//! what the code does, history words such as "previously", and names of people.
 
+mod lex;
 mod rules;
 mod scan;
+mod syntax;
 
 use check::Finding;
+
+use syntax::Syntax;
 
 /// The name this check reports under.
 pub const CHECK: &str = "check-comments";
@@ -16,7 +25,11 @@ pub fn judge_file(path: &str, contents: &[u8]) -> Vec<Finding> {
     if contents.contains(&0) {
         return Vec::new();
     }
-    rules::judge_ticket_ids(path, &String::from_utf8_lossy(contents))
+    let text = String::from_utf8_lossy(contents);
+    let syntax = Syntax::of(path);
+    let mut findings = rules::judge_ticket_ids(path, &text);
+    findings.extend(rules::judge_comments(path, &syntax.lex(&text)));
+    findings
 }
 
 #[cfg(test)]
