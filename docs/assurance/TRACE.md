@@ -821,10 +821,50 @@ AnTT's slow, separately verified kernel shall recheck every published verdict.
 `verify/` shall run a built program on given accounts and instruction data and print what it did in the trace format of seam S5.
 
 - Parent: —
-- Children: RQ-VER-019, RQ-VER-020, RQ-VER-021, RQ-VER-022
+- Children: RQ-VER-019, RQ-VER-020, RQ-VER-021, RQ-VER-022, RQ-VER-042
 - Hazards: HZ-1, HZ-2
-- Tests and proofs: —
-- Commits: —
+- Tests and proofs:
+  - verify/litesvm-runner/src/lib.rs::deploys_a_program_and_names_the_elf_that_ran
+  - verify/litesvm-runner/src/lib.rs::lists_each_account_once_in_the_order_it_first_appears
+  - verify/litesvm-runner/src/lib.rs::pays_fees_from_the_key_that_the_readme_names
+  - verify/litesvm-runner/src/lib.rs::refuses_a_request_that_names_the_fee_payer
+  - verify/litesvm-runner/src/lib.rs::refuses_one_key_more_than_a_transaction_can_name
+  - verify/litesvm-runner/src/lib.rs::refuses_one_signer_more_than_a_transaction_can_count
+  - verify/litesvm-runner/src/lib.rs::refuses_to_run_a_built_in_program
+  - verify/litesvm-runner/src/lib.rs::refuses_to_run_a_program_that_is_not_deployed
+  - verify/litesvm-runner/src/lib.rs::runs_a_transaction_of_the_most_keys_and_traces_the_runtimes_refusal
+  - verify/litesvm-runner/tests/command.rs::deploys_a_program_given_on_the_command_line
+  - verify/litesvm-runner/tests/command.rs::prints_its_usage_when_given_nothing_to_run
+  - verify/litesvm-runner/tests/command.rs::prints_no_trace_and_says_which_line_is_wrong
+  - verify/litesvm-runner/tests/command.rs::prints_the_golden_trace_of_a_request_file
+  - verify/litesvm-runner/tests/command.rs::refuses_a_program_argument_without_a_key_and_a_path
+  - verify/litesvm-runner/tests/command.rs::refuses_more_keys_than_a_transaction_holds_without_a_panic
+  - verify/litesvm-runner/tests/runs.rs::the_token_program_moves_tokens_and_the_trace_shows_both_balances
+  - verify/runner/src/request.rs::accepts_an_instruction_with_no_accounts_and_no_data
+  - verify/runner/src/request.rs::accepts_states_for_some_of_the_named_accounts
+  - verify/runner/src/request.rs::refuses_a_state_for_an_account_the_instruction_does_not_name
+  - verify/runner/src/request.rs::refuses_two_states_for_one_account
+  - verify/runner/src/request_file.rs::names_the_line_and_the_member_that_is_wrong
+  - verify/runner/src/request_file.rs::reads_an_instruction_and_the_states_it_gives
+  - verify/runner/src/request_file.rs::reads_empty_data_and_lists_of_none_and_of_several
+  - verify/runner/src/request_file.rs::refuses_a_file_that_is_empty_or_unterminated
+  - verify/runner/src/request_file.rs::refuses_a_flag_that_is_not_true_or_false
+  - verify/runner/src/request_file.rs::refuses_a_line_of_the_wrong_kind_in_each_place
+  - verify/runner/src/request_file.rs::refuses_lines_not_in_the_one_written_form
+  - verify/runner/src/request_file.rs::refuses_members_out_of_order_missing_or_extra
+  - verify/runner/src/request_file.rs::says_which_line_is_wrong_and_what_it_needs
+  - verify/runner/src/s5.rs::writes_the_successful_example_of_the_trace_format
+- Commits:
+  - a28b97ee4f47 docs(seams): define the trace format
+  - e174cf3dc3c2 docs(adr): depend on LiteSVM for the first runner
+  - d83e83fb19a1 build(verify): add the workspace with its pinned toolchain and lints
+  - aeb67837395f feat(runner): define the trace that a run returns
+  - 3ae33e4c68a9 feat(runner): write a trace in the trace format
+  - b539ae70f729 feat(runner): define the Runner port and what it is given
+  - 20aa3b33a845 feat(runner): read request files in the trace format's JSON
+  - e2ad8dd2a707 feat(litesvm-runner): run programs in LiteSVM behind the Runner port
+  - 51919dbe2b72 test(litesvm-runner): record token transfers and calls as golden traces
+  - c8a7a56b26e8 feat(litesvm-runner): run a request file from the command line
 - Nonconformances: —
 
 ### RQ-VER-019
@@ -832,10 +872,32 @@ AnTT's slow, separately verified kernel shall recheck every published verdict.
 A trace shall record the input, every log, every call to another program, the result, the final state of every account and the compute units used.
 
 - Parent: RQ-VER-018
-- Children: —
+- Children: RQ-VER-040
 - Hazards: HZ-1
-- Tests and proofs: —
-- Commits: —
+- Tests and proofs:
+  - verify/litesvm-runner/src/lib.rs::deploys_a_program_and_names_the_elf_that_ran
+  - verify/litesvm-runner/src/lib.rs::keeps_every_log_entry_however_long_the_log
+  - verify/litesvm-runner/src/lib.rs::turns_a_recorded_call_into_the_request_it_made
+  - verify/litesvm-runner/tests/runs.rs::a_program_that_calls_others_has_each_call_where_the_runtime_logged_it
+  - verify/litesvm-runner/tests/runs.rs::a_program_that_logs_nothing_gives_no_log_lines
+  - verify/litesvm-runner/tests/runs.rs::a_transfer_of_the_largest_amount_is_written_exactly
+  - verify/litesvm-runner/tests/runs.rs::a_transfer_of_zero_leaves_both_balances
+  - verify/litesvm-runner/tests/runs.rs::an_account_passed_twice_has_one_state_line_and_both_places_in_the_input
+  - verify/litesvm-runner/tests/runs.rs::the_token_program_moves_tokens_and_the_trace_shows_both_balances
+  - verify/runner/src/runtime_log.rs::keeps_no_runtime_entries_and_no_events_for_a_silent_program
+  - verify/runner/src/runtime_log.rs::places_each_call_at_its_invoke_entry_and_each_output_with_its_program
+  - verify/runner/src/runtime_log.rs::reads_output_that_imitates_the_runtime_as_output
+  - verify/runner/src/s5.rs::writes_a_failure_with_no_finish_lines
+  - verify/runner/src/s5.rs::writes_log_text_with_the_escapes_of_the_trace_format
+  - verify/runner/src/s5.rs::writes_the_successful_example_of_the_trace_format
+- Commits:
+  - a28b97ee4f47 docs(seams): define the trace format
+  - aeb67837395f feat(runner): define the trace that a run returns
+  - 3ae33e4c68a9 feat(runner): write a trace in the trace format
+  - 6ec1b82b20be feat(runner): read a runtime's log as the trace's events
+  - e2ad8dd2a707 feat(litesvm-runner): run programs in LiteSVM behind the Runner port
+  - 7cba1f0cce80 feat(litesvm-runner): trace the calls a program makes to other programs
+  - 51919dbe2b72 test(litesvm-runner): record token transfers and calls as golden traces
 - Nonconformances: —
 
 ### RQ-VER-020
@@ -843,10 +905,26 @@ A trace shall record the input, every log, every call to another program, the re
 The trace of a failed run shall name the error that the runtime gave.
 
 - Parent: RQ-VER-018
-- Children: —
+- Children: RQ-VER-041
 - Hazards: HZ-1
-- Tests and proofs: —
-- Commits: —
+- Tests and proofs:
+  - verify/litesvm-runner/tests/runs.rs::a_call_that_fails_inside_the_callee_is_traced_and_fails_the_run
+  - verify/litesvm-runner/tests/runs.rs::a_program_out_of_compute_units_fails_having_used_them_all
+  - verify/litesvm-runner/tests/runs.rs::a_transfer_beyond_the_balance_names_the_runtimes_error
+  - verify/litesvm-runner/tests/runs.rs::a_transfer_signed_by_another_owner_names_the_runtimes_error
+  - verify/litesvm-runner/tests/runs.rs::empty_instruction_data_names_the_runtimes_error
+  - verify/runner/src/error_shape.rs::names_the_key_that_an_account_index_counts_to
+  - verify/runner/src/error_shape.rs::refuses_an_account_index_past_the_keys
+  - verify/runner/src/error_shape.rs::shapes_an_instruction_error_with_a_custom_code
+  - verify/runner/src/error_shape.rs::shapes_variants_without_fields_and_with_one
+  - verify/runner/src/s5.rs::writes_a_failure_with_no_finish_lines
+  - verify/runner/src/s5.rs::writes_each_shape_of_error_as_the_trace_format_shows_it
+- Commits:
+  - a28b97ee4f47 docs(seams): define the trace format
+  - aeb67837395f feat(runner): define the trace that a run returns
+  - 3ae33e4c68a9 feat(runner): write a trace in the trace format
+  - b7890b369a10 feat(runner): give a runtime error the shape that the trace writes
+  - 51919dbe2b72 test(litesvm-runner): record token transfers and calls as golden traces
 - Nonconformances: —
 
 ### RQ-VER-021
@@ -854,10 +932,31 @@ The trace of a failed run shall name the error that the runtime gave.
 The same input shall give the same trace, byte for byte, on every run.
 
 - Parent: RQ-VER-018
-- Children: —
+- Children: RQ-VER-046
 - Hazards: HZ-1
-- Tests and proofs: —
-- Commits: —
+- Tests and proofs:
+  - verify/litesvm-runner/src/environment.rs::names_the_litesvm_that_the_lock_file_pins
+  - verify/litesvm-runner/src/environment.rs::records_the_environment_on_one_line_in_one_written_form
+  - verify/litesvm-runner/tests/runs.rs::a_transfer_of_the_largest_amount_is_written_exactly
+  - verify/litesvm-runner/tests/runs.rs::the_same_request_gives_the_same_bytes_every_time
+  - verify/runner/src/encoding.rs::bytes_are_read_only_as_lowercase_hex_two_digits_each
+  - verify/runner/src/encoding.rs::bytes_are_written_as_lowercase_hex_two_digits_each
+  - verify/runner/src/encoding.rs::every_byte_value_reads_back_as_written
+  - verify/runner/src/encoding.rs::integers_are_read_only_in_their_one_written_form
+  - verify/runner/src/encoding.rs::integers_are_written_as_their_decimal_digits
+  - verify/runner/src/encoding.rs::keys_are_read_only_as_the_base58_of_32_bytes
+  - verify/runner/src/encoding.rs::keys_are_written_in_base58
+  - verify/runner/src/json.rs::strings_escape_only_what_the_trace_format_names
+  - verify/runner/src/json.rs::values_render_without_whitespace_in_member_order
+  - verify/runner/src/request_file.rs::refuses_lines_not_in_the_one_written_form
+  - verify/runner/src/s5.rs::ends_every_line_with_one_line_feed_and_nothing_else
+  - verify/runner/src/s5.rs::writes_log_text_with_the_escapes_of_the_trace_format
+  - verify/runner/src/s5.rs::writes_the_largest_integers_exactly
+- Commits:
+  - a28b97ee4f47 docs(seams): define the trace format
+  - 3ae33e4c68a9 feat(runner): write a trace in the trace format
+  - 20aa3b33a845 feat(runner): read request files in the trace format's JSON
+  - 51919dbe2b72 test(litesvm-runner): record token transfers and calls as golden traces
 - Nonconformances: —
 
 ### RQ-VER-022
@@ -870,6 +969,10 @@ The same input shall give the same trace, byte for byte, on every run.
 - Tests and proofs: —
 - Commits:
   - 2cbb456f7fd2 docs(adr): keep verify independent of the code it judges
+  - e174cf3dc3c2 docs(adr): depend on LiteSVM for the first runner
+  - d83e83fb19a1 build(verify): add the workspace with its pinned toolchain and lints
+  - e2ad8dd2a707 feat(litesvm-runner): run programs in LiteSVM behind the Runner port
+  - 42982d0bd7fe docs(assurance): record what the simulator requires and trusts
 - Nonconformances: —
 
 ### RQ-VER-023
@@ -928,6 +1031,62 @@ No file of code shall hold more than 400 lines without its tests, unless it is a
   - d592cc8f0dbb docs(assurance): list each control only against a cause it can catch
 - Nonconformances: —
 
+### RQ-VER-040
+
+The runner shall print no trace when the calls that the runtime recorded do not pair one for one, by program and depth, with the runtime's invoke log entries.
+
+- Parent: RQ-VER-019
+- Children: —
+- Hazards: HZ-1
+- Tests and proofs:
+  - verify/litesvm-runner/src/lib.rs::refuses_a_recorded_call_that_names_an_unknown_account
+  - verify/litesvm-runner/tests/runs.rs::a_call_that_fails_inside_the_callee_is_traced_and_fails_the_run
+  - verify/litesvm-runner/tests/runs.rs::a_program_that_calls_others_has_each_call_where_the_runtime_logged_it
+  - verify/runner/src/runtime_log.rs::places_each_call_at_its_invoke_entry_and_each_output_with_its_program
+  - verify/runner/src/runtime_log.rs::refuses_a_call_recorded_for_another_program_or_depth
+  - verify/runner/src/runtime_log.rs::refuses_a_log_whose_calls_do_not_nest
+  - verify/runner/src/runtime_log.rs::refuses_a_recorded_call_without_an_invoke_entry
+  - verify/runner/src/runtime_log.rs::refuses_an_invoke_entry_without_a_recorded_call
+- Commits:
+  - 6ec1b82b20be feat(runner): read a runtime's log as the trace's events
+  - 7cba1f0cce80 feat(litesvm-runner): trace the calls a program makes to other programs
+  - 51919dbe2b72 test(litesvm-runner): record token transfers and calls as golden traces
+  - 42982d0bd7fe docs(assurance): record what the simulator requires and trusts
+- Nonconformances: —
+
+### RQ-VER-041
+
+The runner shall print no trace when the runtime holds different account states after a failed run than before it.
+
+- Parent: RQ-VER-020
+- Children: —
+- Hazards: HZ-1, HZ-2
+- Tests and proofs:
+  - verify/litesvm-runner/src/lib.rs::finds_an_account_that_a_failed_run_changed
+  - verify/litesvm-runner/src/lib.rs::refuses_to_trace_a_failed_run_that_changed_an_account
+- Commits:
+  - e2ad8dd2a707 feat(litesvm-runner): run programs in LiteSVM behind the Runner port
+  - 42982d0bd7fe docs(assurance): record what the simulator requires and trusts
+- Nonconformances: —
+
+### RQ-VER-042
+
+The runner shall refuse an input account that has zero lamports together with any data, an owner other than the all-zero key, or the executable flag.
+
+- Parent: RQ-VER-018
+- Children: —
+- Hazards: HZ-2
+- Tests and proofs:
+  - verify/runner/src/request.rs::accepts_an_empty_account_with_no_lamports
+  - verify/runner/src/request.rs::refuses_an_account_with_no_lamports_and_anything_else_set
+  - verify/runner/src/request.rs::says_what_to_do_about_an_account_the_runtime_could_not_hold
+  - verify/runner/src/request_file.rs::refuses_a_request_whose_states_the_runtime_could_not_hold
+- Commits:
+  - b539ae70f729 feat(runner): define the Runner port and what it is given
+  - 20aa3b33a845 feat(runner): read request files in the trace format's JSON
+  - 42982d0bd7fe docs(assurance): record what the simulator requires and trusts
+- Nonconformances: —
+
 ### RQ-VER-043
 
 Two clean builds of the toolchain shall give the same bytes.
@@ -975,19 +1134,34 @@ A finding of `check-private` shall never print a private word, and shall print a
   - 57e730a16d18 docs(assurance): require absolute paths refused and private words masked
 - Nonconformances: —
 
+### RQ-VER-046
+
+`verify/` shall keep beside its recorded traces a record of the environment that made them, and a test shall fail when the runner's environment differs from it.
+
+- Parent: RQ-VER-021
+- Children: —
+- Hazards: HZ-7
+- Tests and proofs:
+  - verify/litesvm-runner/tests/command.rs::prints_the_record_of_the_environment_it_runs_in
+  - verify/litesvm-runner/tests/runs.rs::the_golden_traces_were_recorded_in_this_environment
+- Commits:
+  - 9ef00292f3cf feat(litesvm-runner): record the environment that the runner fixes
+  - 42982d0bd7fe docs(assurance): record what the simulator requires and trusts
+- Nonconformances: —
+
 ## Hazards
 
 ### HZ-1
 
 Compiled code does something its source does not, and funds move
 
-- Requirements: RQ-COMP-001, RQ-COMP-002, RQ-COMP-003, RQ-COMP-004, RQ-COMP-005, RQ-COMP-006, RQ-COMP-007, RQ-PLAT-011, RQ-VER-001, RQ-VER-002, RQ-VER-003, RQ-VER-004, RQ-VER-007, RQ-VER-010, RQ-VER-018, RQ-VER-019, RQ-VER-020, RQ-VER-021, RQ-VER-022, RQ-VER-026, RQ-VER-027, RQ-VER-044
+- Requirements: RQ-COMP-001, RQ-COMP-002, RQ-COMP-003, RQ-COMP-004, RQ-COMP-005, RQ-COMP-006, RQ-COMP-007, RQ-PLAT-011, RQ-VER-001, RQ-VER-002, RQ-VER-003, RQ-VER-004, RQ-VER-007, RQ-VER-010, RQ-VER-018, RQ-VER-019, RQ-VER-020, RQ-VER-021, RQ-VER-022, RQ-VER-026, RQ-VER-027, RQ-VER-040, RQ-VER-041, RQ-VER-044
 
 ### HZ-2
 
 A guarantee is true of our model and false of Solana
 
-- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-VER-018, RQ-VER-023, RQ-VER-025
+- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042
 
 ### HZ-3
 
@@ -1017,4 +1191,4 @@ A reader understands a guarantee to say more than it does
 
 A dependency or a build step is changed by someone else
 
-- Requirements: RQ-VER-009, RQ-VER-011, RQ-VER-012, RQ-VER-013, RQ-VER-016, RQ-VER-024, RQ-VER-043, RQ-VER-044, RQ-VER-045
+- Requirements: RQ-VER-009, RQ-VER-011, RQ-VER-012, RQ-VER-013, RQ-VER-016, RQ-VER-024, RQ-VER-043, RQ-VER-044, RQ-VER-045, RQ-VER-046
