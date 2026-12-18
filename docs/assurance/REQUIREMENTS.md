@@ -82,7 +82,7 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | RQ-VER-025 | The vector reader shall read, or refuse with a stated reason, every serialization case, and report the counts. | RQ-VER-023 | HZ-2 | T1 | Test |
 | RQ-VER-026 | Every Rust workspace shall keep in the repository the lint levels that the standard asks for, and set clippy's limits for a function to 60 lines and four parameters. | RQ-VER-001 | HZ-1 | T1 | Test, Inspection |
 | RQ-VER-027 | No file of code shall hold more than 400 lines without its tests, unless it is a table or a proof, and no folder of code shall hold more than twelve files. | RQ-VER-001 | HZ-1 | T0 | Inspection |
-| RQ-VER-044 | `check-layers` shall refuse an absolute path in a Cargo manifest or an AnTT project file, except an AnTT mount below `/rattle/`, which names the pinned Rattle checkout inside the toolchain's container. | RQ-VER-003 | HZ-1, HZ-7 | T1 | Test |
+| RQ-VER-044 | `check-layers` shall refuse an absolute path in a Cargo manifest or an AnTT project file, except an AnTT path below `/rattle/` that a part of Rattle named on its row holds, `/rattle/` being the pinned Rattle checkout inside the toolchain's container. | RQ-VER-003 | HZ-1, HZ-7 | T1 | Test |
 | RQ-VER-045 | A finding of `check-private` shall never print a private word, and shall print a path that holds one with the word masked. | RQ-VER-009 | HZ-7 | T1 | Test |
 | RQ-VER-043 | Two clean builds of the toolchain shall give the same bytes. | RQ-VER-011 | HZ-4, HZ-7 | T1 | Test |
 | RQ-VER-040 | The runner shall print no trace when the calls that the runtime recorded do not pair one for one, by program and depth, with the runtime's invoke log entries. | RQ-VER-019 | HZ-1 | T1 | Test |
@@ -96,3 +96,6 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | RQ-VER-056 | Every build and run of the toolchain shall name its container platform, and refuse a platform for which the repository pins no checker. | RQ-VER-013 | HZ-7 | T1 | Test |
 | RQ-VER-048 | `check-proofs` shall refuse an axiom, a hole, or an enabled native extension in our tree unless a list in the repository allows it for that file. | RQ-VER-001 | HZ-3, HZ-5 | T1 | Test |
 | RQ-VER-049 | `check-trace` shall count a Verifies line only on a test that runs: not ignored, and in a file that its build reaches. | RQ-VER-001 | HZ-6 | T1 | Test |
+| RQ-VER-050 | `check-layers` shall judge every path in an AnTT project file, refuse one that leads out of the repository, and allow a mount of the pinned Rattle only where the row names the part of Rattle that holds it. | RQ-VER-004 | HZ-1 | T1 | Test |
+| RQ-VER-051 | `check-private` shall find an entry of the private-word list wherever a text holds its runs of letters and digits in order, separated by any run of other characters, line breaks included. | RQ-VER-009 | HZ-7 | T1 | Test |
+| RQ-VER-052 | Every git command that the checks run shall ignore replace refs, grafts, the system and global git configuration, and the caller's git environment variables. | RQ-VER-001 | HZ-1, HZ-7 | T1 | Test |
