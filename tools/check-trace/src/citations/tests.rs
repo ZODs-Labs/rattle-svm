@@ -51,6 +51,36 @@ fn refuses_a_verifies_line_above_an_ignored_test() {
     }
 }
 
+/// Verifies RQ-VER-049.
+#[test]
+fn ties_a_verifies_line_to_the_shell_check_below_it() {
+    let text = "# Verifies RQ-VER-055.\ncheck \"a forged checker is refused\" refuses \"differs\" \"$run_antt\"\n";
+    assert_eq!(
+        verifiers("toolchain/tests/run-antt.sh", text),
+        ["RQ-VER-055 toolchain/tests/run-antt.sh::a forged checker is refused 1"]
+    );
+}
+
+/// Verifies RQ-VER-049.
+#[test]
+fn refuses_a_shell_verifies_line_above_no_check_or_outside_tests() {
+    assert_eq!(
+        problems("toolchain/tests/a.sh", "# Verifies RQ-VER-055.\nrun_it\n"),
+        [
+            "toolchain/tests/a.sh:1: check-trace: the Verifies line is not directly above a `check \"<sentence>\"` line. Put it on the line above the check it cites."
+        ]
+    );
+    assert_eq!(
+        problems(
+            "toolchain/run-antt.sh",
+            "# Verifies RQ-VER-055.\ncheck \"x\" true\n"
+        ),
+        [
+            "toolchain/run-antt.sh:1: check-trace: a Verifies line in a shell script stands outside a tests/ or proofs/ folder. Move the test into a tests/ folder."
+        ]
+    );
+}
+
 /// Verifies RQ-VER-005.
 #[test]
 fn ties_a_verifies_line_to_an_antt_definition_in_a_proofs_folder() {
@@ -152,7 +182,7 @@ fn refuses_a_verifies_line_in_a_file_type_it_cannot_read() {
     assert_eq!(
         problems("verify/run.py", "# Verifies RQ-VER-018.\n"),
         [
-            "verify/run.py:1: check-trace: check-trace cannot read a Verifies line in this kind of file or comment. Cite requirements from a `///` line above a Rust test, or a `--` line above an AnTT proof."
+            "verify/run.py:1: check-trace: check-trace cannot read a Verifies line in this kind of file or comment. Cite requirements from a `///` line above a Rust test, a `--` line above an AnTT proof, or a `#` line above a shell test's `check` line."
         ]
     );
     assert_eq!(

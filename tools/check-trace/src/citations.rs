@@ -67,18 +67,24 @@ fn verifies_words(line: &str) -> Option<(&str, &str)> {
 
 /// The name of the test or definition a `Verifies` line names, or why there is none.
 fn tie(path: &str, marker: &str, below: &[&str]) -> Result<String, (String, &'static str)> {
-    let is_rust = has_extension(path, "rs");
-    let is_antt = has_extension(path, "antt");
-    match (is_rust, is_antt, marker) {
-        (true, _, "///") => tie_to_test(below),
-        (_, true, "--") if is_in_tests_or_proofs(path) => tie_to_definition(below),
-        (_, true, "--") => Err((
+    let in_tests = is_in_tests_or_proofs(path);
+    let kind = ["rs", "antt", "sh"].map(|extension| has_extension(path, extension));
+    match (kind, marker) {
+        ([true, _, _], "///") => tie_to_test(below),
+        ([_, true, _], "--") if in_tests => tie_to_definition(below),
+        ([_, _, true], "#") if in_tests => tie_to_shell_check(below),
+        ([_, true, _], "--") => Err((
             "a Verifies line in AnTT stands outside a tests/ or proofs/ folder".to_owned(),
             "Move the proof into a tests/ or proofs/ folder",
         )),
+        ([_, _, true], "#") => Err((
+            "a Verifies line in a shell script stands outside a tests/ or proofs/ folder"
+                .to_owned(),
+            "Move the test into a tests/ folder",
+        )),
         _ => Err((
             "check-trace cannot read a Verifies line in this kind of file or comment".to_owned(),
-            "Cite requirements from a `///` line above a Rust test, or a `--` line above an AnTT proof",
+            "Cite requirements from a `///` line above a Rust test, a `--` line above an AnTT proof, or a `#` line above a shell test's `check` line",
         )),
     }
 }
@@ -121,6 +127,23 @@ fn tie_to_test(below: &[&str]) -> Result<String, (String, &'static str)> {
         .and_then(|word| word.split(['(', '<']).next())
         .filter(|name| !name.is_empty());
     name.map(str::to_owned).ok_or_else(not_a_test)
+}
+
+/// The sentence of the `check "<sentence>" ...` line directly below, as the toolchain's shell tests
+/// name each case.
+fn tie_to_shell_check(below: &[&str]) -> Result<String, (String, &'static str)> {
+    let sentence = below
+        .first()
+        .and_then(|line| line.trim_start().strip_prefix("check \""))
+        .and_then(|rest| rest.split_once('"'))
+        .map(|(sentence, _)| sentence)
+        .filter(|sentence| !sentence.is_empty());
+    sentence.map(str::to_owned).ok_or_else(|| {
+        (
+            "the Verifies line is not directly above a `check \"<sentence>\"` line".to_owned(),
+            "Put it on the line above the check it cites",
+        )
+    })
 }
 
 fn tie_to_definition(below: &[&str]) -> Result<String, (String, &'static str)> {
