@@ -1,6 +1,6 @@
 # ADR-0004: The first backend reuses Rattle's steps from MIR to words and is our own code below them
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 Rattle's bootstrap backend takes MIR to x86-64 Linux in 37 files (4,684 lines), proved by 156 (40,446). Ours must
