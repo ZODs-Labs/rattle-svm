@@ -1,4 +1,5 @@
-//! What every check of the repository shares: its tracked files, its history, and one way to report.
+//! What every check of the repository shares: its tracked files, its history, the parts of the
+//! pinned Rattle, and one way to report.
 
 pub mod git;
 pub mod ids;
@@ -6,6 +7,7 @@ pub mod json;
 pub mod lines;
 pub mod message;
 pub mod paths;
+pub mod rattle;
 pub mod report;
 #[cfg(any(test, feature = "sandbox"))]
 pub mod sandbox;
