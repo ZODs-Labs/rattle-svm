@@ -4,16 +4,17 @@ mod program;
 
 use agave_feature_set::raise_cpi_nesting_limit_to_8;
 use litesvm::LiteSVM;
-use litesvm::types::FailedTransactionMetadata;
+use litesvm::types::{FailedTransactionMetadata, TransactionMetadata};
 use runner::{
-    ComputeUnits, Input, KeyedAccount, Outcome, PairingError, Program, Request, Runner, Trace,
-    Unrepresentable,
+    ComputeUnits, Depth, Input, Invoke, KeyedAccount, Outcome, PairingError, Program, Request,
+    Runner, Trace, Unrepresentable,
 };
 use solana_account::Account;
 use solana_address::Address;
 use solana_compute_budget::compute_budget::ComputeBudget;
 use solana_instruction::AccountMeta;
 use solana_message::Message;
+use solana_message::inner_instruction::InnerInstruction;
 use solana_sdk_ids::system_program;
 use solana_transaction::Transaction;
 use solana_transaction_error::TransactionError;
@@ -83,6 +84,11 @@ pub enum RunError {
         /// The program's key.
         program: Address,
     },
+    /// A call the runtime recorded names an account by an index past the transaction's keys.
+    UnknownAccountIndex {
+        /// The index.
+        index: u8,
+    },
     /// The runtime's log and its recorded calls do not describe one run.
     Pairing(PairingError),
     /// The runtime's error has no shape in the trace format.
@@ -116,7 +122,8 @@ impl Runner for LiteSvmRunner {
             Ok(meta) => (meta, None),
             Err(FailedTransactionMetadata { err, meta }) => (meta, Some(err)),
         };
-        let events = runner::read_log(&meta.logs, Vec::new(), instruction.program_id)
+        let calls = recorded_calls(&meta, &transaction_keys)?;
+        let events = runner::read_log(&meta.logs, calls, instruction.program_id)
             .map_err(RunError::Pairing)?;
         let finals = states(&svm, &keys);
         let outcome = outcome(failure, &accounts, finals, &transaction_keys)?;
@@ -220,6 +227,34 @@ fn set_states(svm: &mut LiteSVM, accounts: &[KeyedAccount]) -> Result<(), RunErr
     Ok(())
 }
 
+fn recorded_calls(meta: &TransactionMetadata, keys: &[Address]) -> Result<Vec<Invoke>, RunError> {
+    let recorded = meta
+        .inner_instructions
+        .first()
+        .map_or(&[][..], Vec::as_slice);
+    recorded.iter().map(|inner| call(inner, keys)).collect()
+}
+
+fn call(inner: &InnerInstruction, keys: &[Address]) -> Result<Invoke, RunError> {
+    let instruction = &inner.instruction;
+    let accounts = instruction
+        .accounts
+        .iter()
+        .map(|index| key_at(keys, *index));
+    Ok(Invoke {
+        depth: Depth(inner.stack_height),
+        program: key_at(keys, instruction.program_id_index)?,
+        accounts: accounts.collect::<Result<_, _>>()?,
+        data: instruction.data.clone(),
+    })
+}
+
+fn key_at(keys: &[Address], index: u8) -> Result<Address, RunError> {
+    keys.get(usize::from(index))
+        .copied()
+        .ok_or(RunError::UnknownAccountIndex { index })
+}
+
 /// In the order each first appears, which the trace format sets for its account lines.
 fn distinct_keys(metas: &[AccountMeta]) -> Vec<Address> {
     let mut seen = BTreeSet::new();
@@ -304,6 +339,12 @@ impl fmt::Display for RunError {
                 formatter,
                 "the program data of {program}, which holds its ELF, is missing or too short"
             ),
+            Self::UnknownAccountIndex { index } => {
+                write!(
+                    formatter,
+                    "a call the runtime recorded names account index {index}, past the transaction's keys"
+                )
+            }
             Self::Pairing(error) => write!(formatter, "the run cannot be traced: {error}"),
             Self::Unrepresentable(error) => write!(formatter, "the run cannot be traced: {error}"),
             Self::FailedRunChangedAccount { pubkey } => {
@@ -323,6 +364,7 @@ mod tests {
     use super::*;
     use runner::{ErrorValue, Event, Fields};
     use solana_instruction::Instruction;
+    use solana_message::compiled_instruction::CompiledInstruction;
     use solana_sdk_ids::{bpf_loader_upgradeable, native_loader};
     use std::str::FromStr;
 
@@ -352,6 +394,18 @@ mod tests {
             data: Vec::new(),
         };
         Request::new(instruction, ComputeUnits(200_000), Vec::new()).unwrap()
+    }
+
+    fn recorded(program_index: u8, accounts: Vec<u8>) -> InnerInstruction {
+        let instruction = CompiledInstruction {
+            program_id_index: program_index,
+            accounts,
+            data: vec![7],
+        };
+        InnerInstruction {
+            instruction,
+            stack_height: 2,
+        }
     }
 
     fn key(byte: u8) -> Address {
@@ -499,6 +553,33 @@ mod tests {
             owner: native_loader::ID,
         };
         assert_eq!(LiteSvmRunner.run(&request, &[]), Err(refused));
+    }
+
+    /// Verifies RQ-VER-019.
+    #[test]
+    fn turns_a_recorded_call_into_the_request_it_made() {
+        let keys = [key(1), key(2)];
+        let expected = Invoke {
+            depth: Depth(2),
+            program: key(2),
+            accounts: vec![key(1), key(1)],
+            data: vec![7],
+        };
+        assert_eq!(call(&recorded(1, vec![0, 0]), &keys), Ok(expected));
+    }
+
+    /// Verifies RQ-VER-040.
+    #[test]
+    fn refuses_a_recorded_call_that_names_an_unknown_account() {
+        let keys = [key(1), key(2)];
+        assert_eq!(
+            call(&recorded(2, vec![0]), &keys),
+            Err(RunError::UnknownAccountIndex { index: 2 })
+        );
+        assert_eq!(
+            call(&recorded(1, vec![0, 5]), &keys),
+            Err(RunError::UnknownAccountIndex { index: 5 })
+        );
     }
 
     /// Verifies RQ-VER-018.
