@@ -116,3 +116,19 @@ fn refuses_a_nonconformance_that_names_a_missing_requirement() {
         1
     );
 }
+
+/// Verifies RQ-VER-006.
+#[test]
+fn refuses_a_test_that_verifies_a_missing_requirement() {
+    let snapshot = with_file(
+        snapshot(),
+        "tools/a.rs",
+        "/// Verifies RQ-VER-099.\n#[test]\nfn t() {}\n",
+    );
+    assert_eq!(
+        problems(&snapshot),
+        [
+            "tools/a.rs:1: check-trace: RQ-VER-099 is cited and does not exist in docs/assurance/REQUIREMENTS.md. Cite an ID that exists, or add it."
+        ]
+    );
+}

@@ -7,6 +7,7 @@ use std::path::Path;
 use check::ids::{Id, IdKind};
 use check::{CannotRun, Finding, LineNumber, Location};
 
+use crate::citations::{Citation, read_citations};
 use crate::records::{
     DEVIATIONS_PATH, Entry, HAZARDS_PATH, NONCONFORMANCES_PATH, REQUIREMENTS_PATH, Requirement,
     read_deviations, read_hazards, read_nonconformances, read_requirements,
@@ -41,6 +42,8 @@ pub struct Assessment {
     pub hazards: Vec<Entry>,
     /// The nonconformances that read.
     pub nonconformances: Vec<Entry>,
+    /// The citations of tests and proofs.
+    pub citations: Vec<Citation>,
     /// What is wrong.
     pub findings: Vec<Finding>,
 }
@@ -98,10 +101,13 @@ pub fn assess(snapshot: &Snapshot) -> Result<Assessment, CannotRun> {
         );
     }
     findings.extend(parent_cycles(&requirements.rows));
+    let (citations, citation_findings) = read_all_citations(snapshot, &known);
+    findings.extend(citation_findings);
     Ok(Assessment {
         requirements: requirements.rows,
         hazards: hazards.rows,
         nonconformances: nonconformances.rows,
+        citations,
         findings,
     })
 }
@@ -237,6 +243,21 @@ fn parent_cycles(requirements: &[Requirement]) -> Vec<Finding> {
             )
         })
         .collect()
+}
+
+fn read_all_citations(snapshot: &Snapshot, known: &Known<'_>) -> (Vec<Citation>, Vec<Finding>) {
+    let mut citations = Vec::new();
+    let mut findings = Vec::new();
+    for (path, text) in &snapshot.files {
+        let (found, problems) = read_citations(path, text);
+        findings.extend(problems);
+        for citation in &found {
+            findings
+                .extend(known.missing(&citation.requirement, &Location::line(path, citation.line)));
+        }
+        citations.extend(found);
+    }
+    (citations, findings)
 }
 
 #[cfg(test)]
