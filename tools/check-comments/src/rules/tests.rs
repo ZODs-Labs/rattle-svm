@@ -101,6 +101,73 @@ fn judges_a_doc_comment_only_for_requirement_ids() {
 
 /// Verifies RQ-VER-008.
 #[test]
+fn refuses_commented_out_code_in_a_line_comment_with_what_to_do() {
+    assert_eq!(
+        judge("a.rs", "x();\n// let y = 2;\n"),
+        [
+            "a.rs:2: check-comments: a comment holds commented-out code. Delete it; the history keeps it."
+        ]
+    );
+}
+
+/// Verifies RQ-VER-008.
+#[test]
+fn reads_code_in_a_block_comment_as_no_commented_out_line() {
+    assert_eq!(
+        judge("a.rs", "x(); /* let y = 2; */\n"),
+        Vec::<String>::new()
+    );
+}
+
+/// Verifies RQ-VER-008.
+#[test]
+fn refuses_a_comment_of_four_lines_at_its_first_line() {
+    assert_eq!(
+        judge("a.rs", "x();\n// a\n// b\n/* c\n d */\ny();\n"),
+        [
+            "a.rs:2: check-comments: a comment runs 4 lines, over 3. Shorten it, or move it to an ADR or to docs/ and name it there."
+        ]
+    );
+}
+
+/// Verifies RQ-VER-008.
+#[test]
+fn allows_three_comment_lines_and_breaks_a_run_at_a_blank_or_doc_line() {
+    assert_eq!(
+        judge("a.rs", "x();\n// a\n// b\n// c\n\n// d\n"),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        judge("a.rs", "// a\n// b\n/// c\n// d\n// e\nfn f() {}\n"),
+        Vec::<String>::new()
+    );
+}
+
+/// Verifies RQ-VER-008.
+#[test]
+fn counts_no_comment_after_code_on_its_line_toward_a_run() {
+    assert_eq!(
+        judge("a.rs", "a(); // 1\nb(); // 2\nc(); // 3\nd(); // 4\n"),
+        Vec::<String>::new()
+    );
+}
+
+/// Verifies RQ-VER-008.
+#[test]
+fn allows_a_long_leading_block_that_holds_a_licence_notice() {
+    let text = "// Copyright the authors\n// SPDX-License-Identifier: Apache-2.0\n//\n// More.\nfn a() {}\n";
+    assert_eq!(judge("a.rs", text), Vec::<String>::new());
+}
+
+/// Verifies RQ-VER-008.
+#[test]
+fn refuses_a_long_licence_block_that_follows_code() {
+    let text = "fn a() {}\n// Copyright the authors\n// SPDX-License-Identifier: Apache-2.0\n//\n// More.\n";
+    assert_eq!(judge("a.rs", text).len(), 1);
+}
+
+/// Verifies RQ-VER-008.
+#[test]
 fn refuses_a_ticket_id_on_its_line_with_what_to_do() {
     let ticket = format!("M{}-{}", 0, 1);
     let text = format!("first\nas {ticket} says\n");

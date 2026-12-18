@@ -1,5 +1,7 @@
 //! The comments of a file, line by line, as each family of syntax writes them.
 
+use std::collections::BTreeSet;
+
 use check::LineNumber;
 
 mod clike;
@@ -25,10 +27,11 @@ pub(crate) struct CommentLine {
     pub(crate) text: String,
 }
 
-/// A file's comments.
+/// A file's comments, and the lines that hold anything else.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Lexed {
     pub(crate) comments: Vec<CommentLine>,
+    pub(crate) code_lines: BTreeSet<LineNumber>,
 }
 
 impl Lexed {
@@ -40,6 +43,12 @@ impl Lexed {
                 text: part.to_owned(),
             });
         }
+    }
+
+    fn code(&mut self, from_line: LineNumber, to_line: LineNumber) {
+        let numbers = from_line.get()..=to_line.get();
+        self.code_lines
+            .extend(numbers.map(|number| LineNumber::at_index(number - 1)));
     }
 }
 

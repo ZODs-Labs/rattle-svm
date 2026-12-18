@@ -1,4 +1,4 @@
-//! What the rules look for in a piece of text: markers, dates, local paths and ticket IDs.
+//! What the rules look for in a piece of text: markers, dates, local paths, code and ticket IDs.
 
 /// The markers the Comments section of the standard forbids, as whole words.
 const MARKERS: [&str; 4] = ["TODO", "FIXME", "XXX", "HACK"];
@@ -6,6 +6,12 @@ const MARKERS: [&str; 4] = ["TODO", "FIXME", "XXX", "HACK"];
 /// Starts of paths that exist on one machine only. The first is assembled from parts so that
 /// this file does not hold it whole and the private-word scan stays quiet on it.
 const LOCAL_PATH_STARTS: [&str; 3] = [concat!("/", "Users", "/"), "/home/", "~/"];
+
+/// How a line comment that holds commented-out code may start.
+const CODE_STARTS: [&str; 8] = ["let ", "fn ", "use ", "pub ", "if ", "return ", "#[", "}"];
+
+/// How a line comment that holds commented-out code may end.
+const CODE_ENDS: [char; 3] = [';', '{', '}'];
 
 const MONTHS: [&str; 12] = [
     "January",
@@ -45,6 +51,12 @@ pub(crate) fn local_paths(text: &str) -> Vec<String> {
         }
     }
     found
+}
+
+/// Whether a line comment's text reads as commented-out code.
+pub(crate) fn is_code(text: &str) -> bool {
+    let trimmed = text.trim();
+    trimmed.ends_with(CODE_ENDS) || CODE_STARTS.iter().any(|start| trimmed.starts_with(start))
 }
 
 /// The dates `text` holds: `2026-01-31`, `31 January 2026` or `January 31, 2026`.

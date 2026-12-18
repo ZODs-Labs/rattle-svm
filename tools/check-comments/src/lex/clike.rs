@@ -14,7 +14,9 @@ pub(crate) fn lex_clike(text: &str) -> Lexed {
         } else if cursor.starts_with("/*") {
             block_comment(&mut cursor, &mut lexed);
         } else {
+            let first_line = cursor.line();
             code_token(&mut cursor);
+            lexed.code(first_line, cursor.line());
         }
     }
     lexed

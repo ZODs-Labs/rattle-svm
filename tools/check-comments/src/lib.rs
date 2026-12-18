@@ -2,8 +2,9 @@
 //! any tracked text file.
 //!
 //! In a comment: a requirement ID, outside a `tests/` or `proofs/` folder and other than in a
-//! `Verifies` doc line; the four markers of unfinished work; a date; and a local path. A doc
-//! comment is judged only for requirement IDs. A binary file is not judged.
+//! `Verifies` doc line; the four markers of unfinished work; a date; a local path; commented-out
+//! code in a line comment; and a run of more than three comment lines, save a leading licence
+//! block. A doc comment is judged only for requirement IDs. A binary file is not judged.
 //!
 //! Checked by hand, because a machine cannot see it without false alarms: a comment that says
 //! what the code does, history words such as "previously", and names of people.

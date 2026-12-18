@@ -72,6 +72,40 @@ fn finds_no_local_path_in_a_repository_path_or_a_word_before_a_colon() {
 
 /// Verifies RQ-VER-008.
 #[test]
+fn reads_commented_out_code_by_how_the_line_starts_or_ends() {
+    for text in [
+        " x = 1;",
+        " if x {",
+        " }",
+        " let y = 2",
+        " fn f()",
+        " use std::fs",
+        " pub struct S",
+        " if ready",
+        " return x",
+        " #[test]",
+        " } else",
+    ] {
+        assert!(is_code(text), "{text}");
+    }
+}
+
+/// Verifies RQ-VER-008.
+#[test]
+fn reads_prose_as_no_code() {
+    for text in [
+        " Why the order matters.",
+        " letters",
+        " iffy",
+        " returns early",
+        "",
+    ] {
+        assert!(!is_code(text), "{text}");
+    }
+}
+
+/// Verifies RQ-VER-008.
+#[test]
 fn finds_ticket_ids_with_an_optional_letter() {
     let text = format!("M{}-{} and M{}-{}b and (M{}-{})", 0, 1, 0, 1, 12, 345);
     assert_eq!(

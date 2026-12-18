@@ -10,6 +10,14 @@ fn one_line_comments(body: &str) -> Vec<(&'static str, String)> {
     ]
 }
 
+/// A file of each family whose four lines 2 to 5 hold only a comment.
+fn long_comments() -> Vec<(&'static str, &'static str)> {
+    vec![
+        ("a.rs", "x();\n// a\n// b\n// c\n// d\n"),
+        ("a.rt", "x();\n/* a\nb\nc\nd */\n"),
+    ]
+}
+
 fn lines_of(findings: &[Finding]) -> Vec<String> {
     findings.iter().map(|f| f.location().to_string()).collect()
 }
@@ -47,6 +55,26 @@ fn refuses_a_date_in_a_comment_of_every_syntax() {
 #[test]
 fn refuses_a_local_path_in_a_comment_of_every_syntax() {
     assert_one_finding_on_line_2(&one_line_comments(" see ~/notes"));
+}
+
+/// Verifies RQ-VER-008.
+#[test]
+fn refuses_commented_out_code_in_a_line_comment_of_every_syntax_with_one() {
+    let files: Vec<_> = one_line_comments(" let x = 1;")
+        .into_iter()
+        .filter(|(path, _)| !["src/a.rt"].contains(path))
+        .collect();
+    assert_eq!(files.len(), 1);
+    assert_one_finding_on_line_2(&files);
+}
+
+/// Verifies RQ-VER-008.
+#[test]
+fn refuses_a_comment_of_four_lines_in_every_syntax() {
+    for (path, text) in long_comments() {
+        let findings = judge_file(path, text.as_bytes());
+        assert_eq!(lines_of(&findings), [format!("{path}:2")], "{path}");
+    }
 }
 
 /// Verifies RQ-VER-008.

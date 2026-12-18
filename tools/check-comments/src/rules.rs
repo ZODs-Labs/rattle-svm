@@ -5,7 +5,13 @@ use check::paths::is_in_tests_or_proofs;
 use check::{Finding, LineNumber, Location};
 
 use crate::lex::{CommentLine, Kind, Lexed};
-use crate::scan::{dates, local_paths, markers, ticket_ids};
+use crate::scan::{dates, is_code, local_paths, markers, ticket_ids};
+
+/// The most lines a comment may run to.
+const MOST_COMMENT_LINES: usize = 3;
+
+/// The text that lets a leading comment block run longer: a licence notice.
+const LICENCE_NOTICE: &str = "SPDX-License-Identifier";
 
 /// The findings on the comments of the file at `path`.
 pub(crate) fn judge_comments(path: &str, lexed: &Lexed) -> Vec<Finding> {
@@ -18,7 +24,15 @@ pub(crate) fn judge_comments(path: &str, lexed: &Lexed) -> Vec<Finding> {
         if comment.kind != Kind::Doc {
             findings.extend(forbidden_content(path, comment));
         }
+        if comment.kind == Kind::Line && is_code(&comment.text) {
+            findings.push(Finding::refusal(
+                at(path, comment),
+                "a comment holds commented-out code",
+                "Delete it; the history keeps it",
+            ));
+        }
     }
+    findings.extend(long_comments(path, lexed));
     findings
 }
 
@@ -74,6 +88,45 @@ fn forbidden_content(path: &str, comment: &CommentLine) -> Vec<Finding> {
         .chain(dated)
         .chain(local)
         .map(|(problem, remedy)| Finding::refusal(at(path, comment), problem, remedy))
+        .collect()
+}
+
+/// A finding at the first line of each run of more than three lines that hold only a comment
+/// that is not a doc comment, save a leading run that holds a licence notice.
+fn long_comments(path: &str, lexed: &Lexed) -> Vec<Finding> {
+    let first_code_line = lexed.code_lines.first().copied();
+    let mut runs: Vec<Vec<&CommentLine>> = Vec::new();
+    for comment in &lexed.comments {
+        let counts = matches!(comment.kind, Kind::Line | Kind::Block)
+            && !lexed.code_lines.contains(&comment.line);
+        if !counts {
+            continue;
+        }
+        match runs.last_mut() {
+            Some(run)
+                if run
+                    .last()
+                    .is_some_and(|last| comment.line.get() <= last.line.get() + 1) =>
+            {
+                run.push(comment);
+            }
+            _ => runs.push(vec![comment]),
+        }
+    }
+    runs.into_iter()
+        .filter_map(|run| {
+            let first = run.first()?.line;
+            let lines = run.last()?.line.get() - first.get() + 1;
+            let is_leading = first_code_line.is_none_or(|code| first < code);
+            let is_licence = is_leading && run.iter().any(|c| c.text.contains(LICENCE_NOTICE));
+            (lines > MOST_COMMENT_LINES && !is_licence).then(|| {
+                Finding::refusal(
+                    Location::line(path, first),
+                    format!("a comment runs {lines} lines, over {MOST_COMMENT_LINES}"),
+                    "Shorten it, or move it to an ADR or to docs/ and name it there",
+                )
+            })
+        })
         .collect()
 }
 

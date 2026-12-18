@@ -45,6 +45,14 @@ fn reads_a_block_comment_line_by_line_and_nested() {
             one(3, Kind::Block, " ")
         ]
     );
+    assert_eq!(
+        lex_clike(text)
+            .code_lines
+            .iter()
+            .map(|n| n.get())
+            .collect::<Vec<_>>(),
+        [1, 3]
+    );
 }
 
 /// Verifies RQ-VER-008.
@@ -76,5 +84,15 @@ fn runs_an_unclosed_block_comment_to_the_end_of_the_file() {
     assert_eq!(
         comments("/* open\nstill"),
         [one(1, Kind::Block, " open"), one(2, Kind::Block, "still")]
+    );
+}
+
+/// Verifies RQ-VER-008.
+#[test]
+fn marks_the_lines_that_hold_code() {
+    let lexed = lex_clike("a\n\n// c\nlet s = \"x\ny\";\n");
+    assert_eq!(
+        lexed.code_lines.iter().map(|n| n.get()).collect::<Vec<_>>(),
+        [1, 4, 5]
     );
 }
