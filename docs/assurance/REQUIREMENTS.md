@@ -93,3 +93,5 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | RQ-VER-054 | The runner shall refuse a compute unit limit above the largest one a validator accepts. | RQ-VER-018 | HZ-2 | T1 | Test |
 | RQ-VER-055 | `run-antt` shall refuse to run a checker whose SHA-256 differs from the one pinned in the repository. | RQ-VER-011 | HZ-5, HZ-7 | T1 | Test |
 | RQ-VER-056 | Every build and run of the toolchain shall name its container platform, and refuse a platform for which the repository pins no checker. | RQ-VER-013 | HZ-7 | T1 | Test |
+| RQ-VER-048 | `check-proofs` shall refuse an axiom, a hole, or an enabled native extension in our tree unless a list in the repository allows it for that file. | RQ-VER-001 | HZ-3, HZ-5 | T1 | Test |
+| RQ-VER-049 | `check-trace` shall count a Verifies line only on a test that runs: not ignored, and in a file that its build reaches. | RQ-VER-001 | HZ-6 | T1 | Test |
