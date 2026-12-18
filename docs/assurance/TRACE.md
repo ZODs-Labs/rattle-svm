@@ -1274,6 +1274,7 @@ The vector fetch shall refuse a checkout that holds a link, a special file, or a
   - ea8f0ad83a52 docs(commands): name the check of axioms, holes and native extensions
   - 3e50a41c03ab docs(standard): list check-proofs and what counts as evidence
   - 8590b0a2659f docs(assurance): record that axioms are refused and evidence must run
+  - b818504dc37d docs(assurance): name the checker's open soundness faults
 - Nonconformances: NC-006
 
 ### RQ-VER-049
