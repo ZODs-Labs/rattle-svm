@@ -2,15 +2,18 @@
 //! message, author or committer, and any tracked `*.local.md` file.
 //!
 //! Matching ignores case and counts only where the character before and after is not a letter or
-//! digit. A finding names the place and the word's line in the list, never the word, so that a log
-//! does not spread it; a path that holds a word is printed with the word masked.
+//! digit. An entry's runs of letters and digits match wherever the text holds them in order with
+//! any run of other characters between them, line breaks included, so that a name broken across a
+//! line or joined by a hyphen is found. A finding names the place and the word's line in the list,
+//! never the word, so that a log does not spread it; a path that holds a word is printed with the
+//! word masked.
 
 mod words;
 
 use check::git::{Commit, CommitId, Identity};
-use check::{Finding, LineNumber, Location};
+use check::{Finding, Location};
 
-pub use words::{NoWords, WordList};
+pub use words::{NoWords, Occurrence, WordList};
 
 /// The name this check reports under.
 pub const CHECK: &str = "check-private";
@@ -42,15 +45,16 @@ pub fn judge_file(path: &str, contents: &[u8], list: &WordList) -> Vec<Finding> 
         ));
     }
     let text = String::from_utf8_lossy(contents);
-    for (index, line) in text.lines().enumerate() {
-        findings.extend(list.found_in(line).into_iter().map(|word| {
-            Finding::refusal(
-                Location::line(&shown, LineNumber::at_index(index)),
-                format!("the line holds word {word} of the private-word list"),
-                "Remove the word; nothing on the list may be published",
-            )
-        }));
-    }
+    findings.extend(list.occurrences_in(&text).into_iter().map(|found| {
+        Finding::refusal(
+            Location::line(&shown, found.line),
+            format!(
+                "the line holds word {} of the private-word list",
+                found.word
+            ),
+            "Remove the word; nothing on the list may be published",
+        )
+    }));
     findings
 }
 
@@ -60,15 +64,20 @@ pub fn judge_commit(commit: &Commit, list: &WordList) -> Vec<Finding> {
     let id = &commit.id;
     let mut findings = judge_identity("author", &commit.author, id, list);
     findings.extend(judge_identity("committer", &commit.committer, id, list));
-    for (index, line) in commit.message.lines().enumerate() {
-        findings.extend(list.found_in(line).into_iter().map(|word| {
-            Finding::refusal(
-                Location::commit_line(id, LineNumber::at_index(index)),
-                format!("the message holds word {word} of the private-word list"),
-                "Reword the commit before it lands",
-            )
-        }));
-    }
+    findings.extend(
+        list.occurrences_in(&commit.message)
+            .into_iter()
+            .map(|found| {
+                Finding::refusal(
+                    Location::commit_line(id, found.line),
+                    format!(
+                        "the message holds word {} of the private-word list",
+                        found.word
+                    ),
+                    "Reword the commit before it lands",
+                )
+            }),
+    );
     findings
 }
 

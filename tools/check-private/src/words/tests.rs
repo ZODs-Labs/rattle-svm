@@ -82,3 +82,89 @@ fn masks_each_word_with_its_line_in_the_list() {
     assert_eq!(words.mask("docs/plain.md"), "docs/plain.md");
     assert_eq!(words.mask("é/zorblat/é"), "é/[word 1]/é");
 }
+
+/// Verifies RQ-VER-051.
+#[test]
+fn finds_an_entry_of_two_words_across_any_run_of_spaces_marks_or_line_breaks() {
+    let words = list("zorblat quexil\n");
+    for text in [
+        "zorblat\nquexil",
+        "zorblat  quexil",
+        "zorblat\u{a0}quexil",
+        "ZORBLAT-QUEXIL",
+        "by zorblat -\r\n  quexil.",
+        "zorblat_quexil",
+        "(zorblat), quexil",
+    ] {
+        assert_eq!(numbers(words.found_in(text)), [1], "{text:?}");
+    }
+}
+
+/// Verifies RQ-VER-051.
+#[test]
+fn finds_no_entry_of_two_words_joined_split_by_a_word_or_inside_a_longer_word() {
+    let words = list("zorblat quexil\n");
+    for text in [
+        "zorblatquexil",
+        "zorblat x quexil",
+        "zorblat quexils",
+        "xzorblat quexil",
+        "zorblat",
+        "quexil zorblat",
+    ] {
+        assert_eq!(
+            numbers(words.found_in(text)),
+            Vec::<usize>::new(),
+            "{text:?}"
+        );
+    }
+}
+
+/// Verifies RQ-VER-051.
+#[test]
+fn matches_a_mark_inside_an_entry_as_any_run_of_other_characters() {
+    let words = list("zor\u{2019}blat-quexil\n");
+    for text in [
+        "zor'blat quexil",
+        "ZOR\u{2019}BLAT-\nQUEXIL",
+        "zor blat.quexil",
+    ] {
+        assert_eq!(numbers(words.found_in(text)), [1], "{text:?}");
+    }
+    assert_eq!(
+        numbers(words.found_in("zorblat quexil")),
+        Vec::<usize>::new()
+    );
+}
+
+/// Verifies RQ-VER-051.
+#[test]
+fn keeps_the_marks_before_and_after_an_entry_as_written() {
+    let words = list("~/zorblat\nquexil/\n");
+    assert_eq!(numbers(words.found_in("see ~/zorblat/x")), [1]);
+    assert_eq!(
+        numbers(words.found_in("see ~ zorblat or zorblat")),
+        Vec::<usize>::new()
+    );
+    assert_eq!(numbers(words.found_in("see quexil/.")), [2]);
+    assert_eq!(numbers(words.found_in("a/quexil/b")), Vec::<usize>::new());
+    assert_eq!(numbers(words.found_in("quexil.")), Vec::<usize>::new());
+}
+
+/// Verifies RQ-VER-051.
+#[test]
+fn names_each_line_that_an_occurrence_starts_on_once() {
+    let words = list("zorblat quexil\nquexil\n");
+    let found = words.occurrences_in("one\nzorblat\nquexil zorblat quexil\n");
+    let lines: Vec<(usize, usize)> = (found.into_iter())
+        .map(|occurrence| (occurrence.line.get(), occurrence.word.get()))
+        .collect();
+    assert_eq!(lines, [(2, 1), (3, 1), (3, 2)]);
+}
+
+/// Verifies RQ-VER-051.
+#[test]
+fn masks_an_entry_of_two_words_across_its_marks() {
+    let words = list("zorblat quexil\n");
+    assert_eq!(words.mask("docs/Zorblat-Quexil.md"), "docs/[word 1].md");
+}
