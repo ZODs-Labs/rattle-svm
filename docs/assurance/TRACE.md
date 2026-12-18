@@ -137,7 +137,7 @@ The Solana loader shall give a program its serialized accounts and instruction d
 The Solana loader shall allow every serialized input that a validator gives a program in the conformance vectors that we use.
 
 - Parent: RQ-VER-023
-- Children: —
+- Children: RQ-PLAT-018
 - Hazards: HZ-2
 - Tests and proofs: —
 - Commits: —
@@ -277,6 +277,21 @@ Each system call that a crate may declare shall be proved to fit its row of the 
 - Tests and proofs: —
 - Commits:
   - 72dae4aa8af7 docs(assurance): state the return-data event and guard the call rows
+- Nonconformances: —
+
+### RQ-PLAT-018
+
+The Solana loader shall serialize the invoked program's own account as read-only unless the upgradeable loader is present, and a repeated instruction account with the OR of its occurrences' signer and writable flags.
+
+- Parent: RQ-PLAT-005
+- Children: —
+- Hazards: HZ-2
+- Tests and proofs:
+  - verify/vectors/src/rebuild.rs::keeps_the_program_writable_when_the_upgradeable_loader_is_present
+  - verify/vectors/src/rebuild.rs::ors_the_flags_of_a_repeated_account_and_demotes_the_program
+- Commits:
+  - 6699c58b83d5 feat(vectors): lay out a case as Agave's source does, rule by rule
+  - 12b82afe791a docs(assurance): record what the vector fetch and reader require
 - Nonconformances: —
 
 ### RQ-VER-001
@@ -982,8 +997,13 @@ Our model of Solana shall allow every behaviour that real validators show on the
 - Parent: —
 - Children: RQ-PLAT-005, RQ-PLAT-013, RQ-VER-024, RQ-VER-025
 - Hazards: HZ-2
-- Tests and proofs: —
-- Commits: —
+- Tests and proofs:
+  - verify/vectors/tests/command.rs::prints_the_golden_counts_of_the_pinned_serialization_vectors
+- Commits:
+  - 9f5a8f0546d0 docs(vectors): record what the vectors hold and which we need
+  - 6699c58b83d5 feat(vectors): lay out a case as Agave's source does, rule by rule
+  - 56745d5d3129 feat(vectors): read a folder of vectors with the read-vectors command
+  - 36509f67f5a1 docs(vectors): describe the reader and what its counts show
 - Nonconformances: —
 
 ### RQ-VER-024
@@ -991,10 +1011,12 @@ Our model of Solana shall allow every behaviour that real validators show on the
 The vector fetch shall refuse any download whose commit or hash differs from the pinned one, and shall never place vectors inside the repository.
 
 - Parent: RQ-VER-023
-- Children: —
+- Children: RQ-VER-047
 - Hazards: HZ-7
 - Tests and proofs: —
-- Commits: —
+- Commits:
+  - dd6f13f8a57d feat(vectors): fetch the conformance vectors at a pinned commit and hash
+  - 12b82afe791a docs(assurance): record what the vector fetch and reader require
 - Nonconformances: —
 
 ### RQ-VER-025
@@ -1004,8 +1026,49 @@ The vector reader shall read, or refuse with a stated reason, every serializatio
 - Parent: RQ-VER-023
 - Children: —
 - Hazards: HZ-2
-- Tests and proofs: —
-- Commits: —
+- Tests and proofs:
+  - verify/vectors/src/case.rs::finds_the_program_account_and_each_instruction_accounts_account
+  - verify/vectors/src/case.rs::names_features_as_the_vectors_do
+  - verify/vectors/src/counts.rs::counts_a_layout_that_agrees_under_each_set_of_rules
+  - verify/vectors/src/counts.rs::counts_owners_features_repeats_and_a_writable_program
+  - verify/vectors/src/counts.rs::prints_each_refusal_first_then_every_count
+  - verify/vectors/src/decode.rs::reads_a_vector_that_expects_failure
+  - verify/vectors/src/decode.rs::reads_every_field_of_a_serialization_vector
+  - verify/vectors/src/decode.rs::reads_features_packed_or_one_by_one
+  - verify/vectors/src/decode.rs::reads_the_expected_layout
+  - verify/vectors/src/decode.rs::refuses_a_field_given_twice_or_of_the_wrong_wire_type
+  - verify/vectors/src/decode.rs::refuses_a_field_that_the_pinned_schema_does_not_define
+  - verify/vectors/src/decode.rs::refuses_accounts_that_the_case_cannot_have
+  - verify/vectors/src/decode.rs::refuses_another_harness_and_a_vector_without_its_parts
+  - verify/vectors/src/decode.rs::refuses_bytes_that_are_not_protobuf_and_says_where
+  - verify/vectors/src/decode.rs::refuses_values_outside_their_types
+  - verify/vectors/src/rebuild.rs::agrees_only_with_the_layout_it_rebuilds
+  - verify/vectors/src/rebuild.rs::keeps_the_program_writable_when_the_upgradeable_loader_is_present
+  - verify/vectors/src/rebuild.rs::lays_out_the_first_hand_checked_vector
+  - verify/vectors/src/rebuild.rs::lays_out_the_second_hand_checked_vector_in_the_old_layout
+  - verify/vectors/src/rebuild.rs::lays_out_the_third_hand_checked_vector_with_account_pointers
+  - verify/vectors/src/rebuild.rs::ors_the_flags_of_a_repeated_account_and_demotes_the_program
+  - verify/vectors/src/rebuild.rs::says_which_cases_it_does_not_lay_out
+  - verify/vectors/src/wire.rs::reads_each_wire_type_with_its_offset
+  - verify/vectors/src/wire.rs::reads_no_fields_from_no_bytes
+  - verify/vectors/src/wire.rs::reads_the_largest_varint_and_refuses_one_bit_more
+  - verify/vectors/src/wire.rs::refuses_bytes_that_end_inside_a_field
+  - verify/vectors/src/wire.rs::refuses_field_number_zero_and_numbers_past_the_limit
+  - verify/vectors/src/wire.rs::refuses_groups_and_undefined_wire_types
+  - verify/vectors/src/wire.rs::says_where_and_what_went_wrong
+  - verify/vectors/src/xxh64.rs::agrees_with_the_published_values_for_empty_and_short_input
+  - verify/vectors/src/xxh64.rs::hashes_whole_stripes_and_every_kind_of_tail
+  - verify/vectors/tests/command.rs::prints_counts_of_zero_for_an_empty_folder
+  - verify/vectors/tests/command.rs::prints_the_golden_counts_of_the_pinned_serialization_vectors
+  - verify/vectors/tests/command.rs::refuses_each_entry_that_is_not_a_vector_and_says_why
+  - verify/vectors/tests/command.rs::refuses_to_run_without_exactly_one_readable_folder
+- Commits:
+  - c93af5fc5a22 docs(adr): propose reading the vectors' Protobuf with our own decoder
+  - e0833d68b658 feat(vectors): state what a serialization case holds
+  - ccba3f0d9d22 feat(vectors): read a serialization vector into a case or refuse it
+  - d07e9e49bef1 feat(vectors): count what the read and refused vectors hold
+  - 56745d5d3129 feat(vectors): read a folder of vectors with the read-vectors command
+  - 36509f67f5a1 docs(vectors): describe the reader and what its counts show
 - Nonconformances: —
 
 ### RQ-VER-026
@@ -1149,6 +1212,19 @@ A finding of `check-private` shall never print a private word, and shall print a
   - 42982d0bd7fe docs(assurance): record what the simulator requires and trusts
 - Nonconformances: —
 
+### RQ-VER-047
+
+The vector fetch shall refuse a checkout that holds a link, a special file, or a path with a character outside `A-Z a-z 0-9 . _ + = @ -`.
+
+- Parent: RQ-VER-024
+- Children: —
+- Hazards: HZ-7
+- Tests and proofs: —
+- Commits:
+  - dd6f13f8a57d feat(vectors): fetch the conformance vectors at a pinned commit and hash
+  - 12b82afe791a docs(assurance): record what the vector fetch and reader require
+- Nonconformances: —
+
 ## Hazards
 
 ### HZ-1
@@ -1161,7 +1237,7 @@ Compiled code does something its source does not, and funds move
 
 A guarantee is true of our model and false of Solana
 
-- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042
+- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042
 
 ### HZ-3
 
@@ -1191,4 +1267,4 @@ A reader understands a guarantee to say more than it does
 
 A dependency or a build step is changed by someone else
 
-- Requirements: RQ-VER-009, RQ-VER-011, RQ-VER-012, RQ-VER-013, RQ-VER-016, RQ-VER-024, RQ-VER-043, RQ-VER-044, RQ-VER-045, RQ-VER-046
+- Requirements: RQ-VER-009, RQ-VER-011, RQ-VER-012, RQ-VER-013, RQ-VER-016, RQ-VER-024, RQ-VER-043, RQ-VER-044, RQ-VER-045, RQ-VER-046, RQ-VER-047
