@@ -7,7 +7,8 @@
 //! outside the repository and is not judged; an absolute path is refused. An `AnTT` project's imports
 //! are the paths of its `antt-project.json`, its `src` and its mounts, judged for its own folder and
 //! for the folder of each `AnTT` file it holds. Such a path below `/rattle/` names the pinned Rattle
-//! checkout, and passes only where the row names a part of Rattle that holds it.
+//! checkout, and passes only where the row names a part of Rattle that holds it; one that climbs
+//! above the root is refused, since the toolchain's container mounts other folders there.
 //!
 //! Until check-layers can read their imports, it refuses Rattle and Bazel files, a Rust file in no
 //! Cargo package and an `AnTT` file in no project, so that adding one forces it to be extended.

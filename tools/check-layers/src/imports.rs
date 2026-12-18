@@ -60,25 +60,36 @@ pub(crate) fn judge_import(layers: &Layers, import: &Import, importer: &Row) -> 
 }
 
 /// The finding on a path of an `AnTT` project file, judged for code in `importer`'s row. A path in
-/// the pinned Rattle checkout must lie in a part of Rattle that the row names; any other is judged
-/// as [`judge_import`] judges it.
+/// the pinned Rattle checkout must lie in a part of Rattle that the row names, a path out of the
+/// repository is refused, and any other is judged as [`judge_import`] judges it.
 pub(crate) fn judge_antt_path(layers: &Layers, import: &Import, importer: &Row) -> Option<Finding> {
-    if !is_in_checkout(import.written) {
-        return judge_import(layers, import, importer);
+    let location = Location::line(import.file, import.line);
+    let written = import.written;
+    if is_in_checkout(written) {
+        return (!Layers::allows_rattle(importer, written)).then(|| {
+            Finding::refusal(
+                location,
+                format!(
+                    "{} may import no part of Rattle that holds the path {written}",
+                    importer.folder
+                ),
+                format!(
+                    "Import only what the row of {} lists under May import",
+                    importer.folder
+                ),
+            )
+        });
     }
-    (!Layers::allows_rattle(importer, import.written)).then(|| {
-        Finding::refusal(
-            Location::line(import.file, import.line),
+    if resolve(import.base, written) == Resolved::Outside {
+        return Some(Finding::refusal(
+            location,
             format!(
-                "{} may import no part of Rattle that holds the path {}",
-                importer.folder, import.written
+                "the path {written} leads out of the repository, where the toolchain's container puts the Rattle checkout and AnTT's cache"
             ),
-            format!(
-                "Import only what the row of {} lists under May import",
-                importer.folder
-            ),
-        )
-    })
+            "Write a path that stays in the repository, or a path below /rattle/ for Rattle's files",
+        ));
+    }
+    judge_import(layers, import, importer)
 }
 
 /// The finding on a project file whose own folder has no row, so its imports cannot be judged.

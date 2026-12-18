@@ -241,7 +241,8 @@ fn reads_every_cargo_manifest() {
     assert!(!needs_text("tools/Cargo.lock"));
 }
 
-const PROJECT: &str = "{\n  \"name\": \"T\",\n  \"mounts\": {\n    \"Spec\": \"../../spec\",\n    \"std\": \"../../../rattle/antt/lib\"\n  }\n}\n";
+const PROJECT: &str =
+    "{\n  \"name\": \"T\",\n  \"mounts\": {\n    \"Spec\": \"../../spec\"\n  }\n}\n";
 
 /// Verifies RQ-VER-004.
 #[test]
@@ -476,6 +477,31 @@ fn refuses_a_rattle_src_where_the_row_names_no_part_that_holds_it() {
         rendered(&files),
         [
             "toolchain/p/antt-project.json:1: check-layers: toolchain/ may import no part of Rattle that holds the path /rattle/rattle/logic/guarantees/src. Import only what the row of toolchain/ lists under May import."
+        ]
+    );
+}
+
+/// Verifies RQ-VER-050.
+#[test]
+fn refuses_an_antt_path_that_leads_out_of_the_repository() {
+    let files = projects(
+        RATTLE_TABLE,
+        &[
+            (
+                "verify/probe/antt-project.json",
+                "{\"mounts\": {\"std\": \"../../../rattle/antt/lib\"}}",
+            ),
+            (
+                "spec/solana/antt-project.json",
+                "{\"src\": \"../../../cache/src\", \"mounts\": {}}",
+            ),
+        ],
+    );
+    assert_eq!(
+        rendered(&files),
+        [
+            "spec/solana/antt-project.json:1: check-layers: the path ../../../cache/src leads out of the repository, where the toolchain's container puts the Rattle checkout and AnTT's cache. Write a path that stays in the repository, or a path below /rattle/ for Rattle's files.",
+            "verify/probe/antt-project.json:1: check-layers: the path ../../../rattle/antt/lib leads out of the repository, where the toolchain's container puts the Rattle checkout and AnTT's cache. Write a path that stays in the repository, or a path below /rattle/ for Rattle's files.",
         ]
     );
 }

@@ -70,18 +70,18 @@ assets/                    images for the README
 | docs/ | documents | nothing |
 | assets/ | documents | nothing |
 
-A file's layer is the row with the longest folder that contains it. A file may import a file whose layer is its own
-or is named on its row, and nothing else. So a file in `compiler/words/`, whose layer is `compiler/`, may not import
-one in `compiler/proof/`, which has a row of its own. Parts of Rattle are named `Rattle logic`, `Rattle MIR`,
-`Rattle core` and `Rattle AnTT library`. An AnTT project file names a file of Rattle by its path below `/rattle/`,
-where the toolchain's container mounts the pinned checkout, and only where its row names a part that holds the path.
-`Rattle logic` holds `rattle/logic/`, `Rattle MIR` holds `rattle/logic/semantics/` and `rattle/compiler/mir/`,
-`Rattle core` holds `rattle/library/core/`, and each of the three also holds AnTT's library, `antt/lib/`, which
-they are written on; `Rattle AnTT library` holds that library alone. `tools/check/src/rattle.rs` keeps this map.
-The standard's `spec/` is one layer, so its three rows name each other, and a row that may import `spec/` names all
-three. Files at the root, such as `README.md`, need no row. A tracked file in a folder with no row is refused, so a
-new folder gets its row first. `tools/check-layers` enforces this table (RQ-VER-002, RQ-VER-003, RQ-VER-004,
-RQ-VER-050).
+A file's layer is the row with the longest folder that contains it. A file may import a file whose layer is its own or
+is named on its row, and nothing else. So a file in `compiler/words/`, whose layer is `compiler/`, may not import one in
+`compiler/proof/`, which has a row of its own. Parts of Rattle are named `Rattle logic`, `Rattle MIR`, `Rattle core` and
+`Rattle AnTT library`. An AnTT project file names a file of Rattle by its path below `/rattle/`, where the toolchain's
+container mounts the pinned checkout, and only where its row names a part that holds the path; its other paths stay
+inside the repository. `Rattle logic` holds `rattle/logic/`, `Rattle MIR` holds `rattle/logic/semantics/` and
+`rattle/compiler/mir/`, `Rattle core` holds `rattle/library/core/`, and each of the three also holds AnTT's library,
+`antt/lib/`, which they are written on; `Rattle AnTT library` holds that library alone. `tools/check/src/rattle.rs`
+keeps this map. The standard's `spec/` is one layer, so its three rows name each other, and a row that may import
+`spec/` names all three. Files at the root, such as `README.md`, need no row. A tracked file in a folder with no row is
+refused, so a new folder gets its row first. `tools/check-layers` enforces this table (RQ-VER-002, RQ-VER-003,
+RQ-VER-004, RQ-VER-050).
 
 `verify/` and `tools/` import nothing of ours: a judge shares no code with what it judges (ADR-0003).
 
