@@ -350,6 +350,57 @@ fn refuses_every_other_absolute_mount() {
     }
 }
 
+/// Verifies RQ-VER-044, RQ-VER-050.
+#[test]
+fn refuses_an_absolute_src() {
+    let project = "{\"name\": \"solana\", \"src\": \"/cache/src\", \"mounts\": {\"std\": \"/rattle/antt/lib\"}}\n";
+    let files = with_text(tree(&[]), "spec/solana/antt-project.json", project);
+    assert_eq!(
+        rendered(&files),
+        [
+            "spec/solana/antt-project.json:1: check-layers: the path /cache/src is absolute, so it cannot be judged on another clone. Write it relative to the file that names it."
+        ]
+    );
+}
+
+/// Verifies RQ-VER-050.
+#[test]
+fn refuses_a_src_in_a_folder_its_row_may_not_import() {
+    let project = "{\"name\": \"solana\", \"src\": \"../../programs/evil/src\", \"mounts\": {}}\n";
+    let mut files = with_text(
+        tree(&["programs/evil/src/Lib.antt"]),
+        "spec/solana/antt-project.json",
+        project,
+    );
+    files = with_text(files, "programs/evil/antt-project.json", "{\"mounts\": {}}");
+    files
+        .iter_mut()
+        .find(|f| f.path == ARCHITECTURE)
+        .unwrap()
+        .text = Some(ARCHITECTURE_TEXT.replace(
+        "| `docs/` |",
+        "| `programs/` | programs | nothing |\n| `docs/` |",
+    ));
+    assert_eq!(
+        rendered(&files),
+        [
+            "spec/solana/antt-project.json:1: check-layers: spec/ may not import programs/, where the path ../../programs/evil/src points. Import only what the row of spec/ lists under May import."
+        ]
+    );
+}
+
+/// Verifies RQ-VER-050.
+#[test]
+fn passes_a_src_in_its_own_folder() {
+    let project = "{\"name\": \"solana\", \"src\": \"./lib\", \"mounts\": {}}";
+    let files = with_text(
+        tree(&["spec/solana/lib/Lib.antt"]),
+        "spec/solana/antt-project.json",
+        project,
+    );
+    assert_eq!(rendered(&files), Vec::<String>::new());
+}
+
 /// Verifies RQ-VER-004.
 #[test]
 fn judges_an_antt_file_by_the_nearest_project_above_it() {

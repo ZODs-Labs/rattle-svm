@@ -5,8 +5,8 @@
 //! Imports are the paths a Cargo manifest names as code: path dependencies, patches, replacements,
 //! workspace members and the sources of build targets. A path that climbs above the root leads
 //! outside the repository and is not judged; an absolute path is refused. An `AnTT` project's imports
-//! are the mounts of its `antt-project.json`, judged for its own folder and for the folder of each
-//! `AnTT` file it holds.
+//! are the paths of its `antt-project.json`, its `src` and its mounts, judged for its own folder and
+//! for the folder of each `AnTT` file it holds.
 //!
 //! Until check-layers can read their imports, it refuses Rattle and Bazel files, a Rust file in no
 //! Cargo package and an `AnTT` file in no project, so that adding one forces it to be extended.
@@ -147,7 +147,7 @@ fn judge_manifest(layers: &Layers, manifest: &Tracked) -> Result<Vec<Finding>, C
     Ok(findings.collect())
 }
 
-/// The findings on the mounts of `AnTT` projects, and on `AnTT` files that are in no project.
+/// The findings on the paths of `AnTT` projects, and on `AnTT` files that are in no project.
 fn judge_antt(layers: &Layers, files: &[Tracked]) -> Result<Vec<Finding>, CannotRun> {
     let projects: Vec<&Tracked> = files
         .iter()
@@ -197,7 +197,7 @@ fn judge_project(
                 "{}:{}: the project file cannot be read: {}",
                 project.path, error.line, error.problem
             ),
-            "Fix it to a JSON object whose `mounts` maps module names to paths",
+            "Fix it to a JSON object whose `mounts` maps module names to paths, and whose `src`, if any, is a path",
         )
     })?;
     let base = folder_of(&project.path);

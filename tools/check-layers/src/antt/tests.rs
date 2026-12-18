@@ -38,3 +38,36 @@ fn refuses_a_project_file_without_mounts_or_with_mounts_that_are_not_paths() {
         "the mount `A` is not a path in quotes"
     );
 }
+
+/// Verifies RQ-VER-050.
+#[test]
+fn reads_the_src_and_each_mount_in_the_order_written() {
+    let text = "{\n  \"src\": \"lib\",\n  \"mounts\": {\n    \"std\": \"/rattle/antt/lib\"\n  },\n  \"axioms\": []\n}\n";
+    assert_eq!(
+        read_paths(text).unwrap(),
+        [
+            ProjectPath {
+                written: "lib".to_owned(),
+                line: LineNumber::at_index(1)
+            },
+            ProjectPath {
+                written: "/rattle/antt/lib".to_owned(),
+                line: LineNumber::at_index(3)
+            },
+        ]
+    );
+}
+
+/// Verifies RQ-VER-050.
+#[test]
+fn refuses_a_src_that_is_not_a_path_in_quotes() {
+    let problem = |text: &str| read_paths(text).unwrap_err().problem;
+    assert_eq!(
+        problem("{\"src\": 1, \"mounts\": {}}"),
+        "`src` is not a path in quotes"
+    );
+    assert_eq!(
+        problem("{\"mounts\": {}, \"src\": [\"a\"]}"),
+        "`src` is not a path in quotes"
+    );
+}
