@@ -2,6 +2,7 @@
 
 pub mod git;
 pub mod ids;
+pub mod json;
 pub mod lines;
 pub mod message;
 pub mod paths;
