@@ -4,10 +4,12 @@
 mod encoding;
 mod json;
 mod request;
+mod request_file;
 mod s5;
 mod trace;
 
 pub use request::{Program, Request, RequestError};
+pub use request_file::{Expected, LineProblem, ReadError, read_request};
 pub use s5::render;
 pub use trace::{
     ComputeUnits, Depth, ErrorValue, Event, Fields, Input, Invoke, KeyedAccount, Log, NamedField,

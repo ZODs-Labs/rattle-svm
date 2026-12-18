@@ -1,0 +1,29 @@
+# verify
+
+Runs built programs and records what they did, independently of the code that built them. Nothing here imports
+code from the rest of the repository.
+
+| Crate | What it is |
+|---|---|
+| `runner` | The Runner port and the trace format (`docs/seams/trace.md`): what a run is given, what it returns, and how both are written and read |
+
+## Request files
+
+A request file gives one run its instruction and the states of the accounts it names. It is written in the trace
+format's JSON, with the same encodings and the same one written form: no whitespace outside strings, members in the
+order below, integers as decimal strings, bytes as lowercase hex and keys in base58, and strings with no escapes,
+since no value in a request needs one. Each line ends with a line feed.
+
+The first line is an `input` line, with the members `kind`, `program`, `data`, `compute_unit_limit` and `accounts`.
+The account list holds objects with the members `pubkey`, `is_signer` and `is_writable`, as in a trace.
+
+Each further line is an `account` line, exactly as in a trace: `kind`, `pubkey`, `lamports`, `owner`, `executable`,
+`rent_epoch` and `data`. It sets the state of an account that the instruction names, before the run. An account the
+instruction names without an `account` line keeps whatever the runtime holds for it, such as a program it ships.
+
+A request is refused when an `account` line names an account that the instruction does not, when two lines name one
+account, and when a state has 0 lamports but any other field set, since the runtime holds no such account.
+
+```
+{"kind":"input","program":"TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA","data":"","compute_unit_limit":"200000","accounts":[]}
+```
