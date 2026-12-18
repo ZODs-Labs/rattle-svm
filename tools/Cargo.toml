@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["check", "check-layers", "check-comments", "check-commits"]
+members = ["check", "check-layers", "check-comments", "check-commits", "check-private"]
 
 [workspace.package]
 version = "0.0.0"

@@ -1,0 +1,16 @@
+[package]
+name = "check-private"
+description = "Refuses private words in tracked files and in the history, and tracked local files."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+check = { path = "../check" }
+
+[dev-dependencies]
+check = { path = "../check", features = ["sandbox"] }
+
+[lints]
+workspace = true
