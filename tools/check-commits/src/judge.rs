@@ -1,7 +1,17 @@
 //! The rules of the commit form, judged on one commit at a time.
 
 use check::git::{Change, Commit, CommitId};
-use check::{Finding, LineCount, Location};
+use check::{Finding, LineCount, LineNumber, Location};
+
+use check::message::Message;
+
+/// The commit types the standard allows.
+pub const TYPES: [&str; 11] = [
+    "spec", "theory", "feat", "fix", "proof", "test", "docs", "build", "refactor", "perf", "chore",
+];
+
+/// The longest subject, in characters.
+pub const MAX_SUBJECT_CHARACTERS: usize = 72;
 
 /// Changed lines past which a commit draws a warning.
 pub const MAX_CHANGED_LINES: LineCount = LineCount::new(200);
@@ -32,6 +42,8 @@ pub fn missing_base(base: &CommitId) -> Finding {
 #[must_use]
 pub fn judge_commit(recorded: &Recorded<'_>) -> Vec<Finding> {
     let id = &recorded.commit.id;
+    let at = |line: LineNumber| Location::commit_line(id, line);
+    let message = Message::read(&recorded.commit.message);
     let mut findings = Vec::new();
     if recorded.commit.parents.len() > 1 {
         findings.push(Finding::refusal(
@@ -40,6 +52,11 @@ pub fn judge_commit(recorded: &Recorded<'_>) -> Vec<Finding> {
             "Rebase the branch and land it by fast-forward, so that history stays linear",
         ));
     }
+    findings.extend(crate::subject::judge_subject(
+        &message.subject,
+        recorded.changes,
+        at,
+    ));
     findings.extend(judge_size(recorded.changes, id));
     findings
 }
