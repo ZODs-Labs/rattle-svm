@@ -1,0 +1,92 @@
+#!/bin/sh
+# check-overflow-checks BUILD_LOG: refuses a log of `cargo build -v` in which a crate was compiled without
+# integer overflow checks, since AnTT's README warns that wrapping arithmetic can yield a proof of false.
+set -eu
+
+if [ "$#" -ne 1 ] || [ ! -r "$1" ]; then
+  printf 'usage: check-overflow-checks BUILD_LOG, a readable log of cargo build -v\n' >&2
+  exit 2
+fi
+
+# The rules are rustc's: the rustc book, "Codegen options", overflow-checks and debug-assertions, and parse_bool and
+# the '-' to '_' lookup in compiler/rustc_session/src/options.rs. A command with neither option follows its
+# optimisation level, which this check does not read, so it refuses that command.
+awk '
+  function words_of(text, words,    count, i, c, word, quoted, started) {
+    count = 0; word = ""; quoted = 0; started = 0
+    for (i = 1; i <= length(text); i++) {
+      c = substr(text, i, 1)
+      if (quoted) {
+        if (c == "\047") quoted = 0; else word = word c
+      } else if (c == "\047") {
+        quoted = 1; started = 1
+      } else if (c == "\\") {
+        i++; word = word substr(text, i, 1); started = 1
+      } else if (c == " ") {
+        if (started) { words[++count] = word; word = ""; started = 0 }
+      } else {
+        word = word c; started = 1
+      }
+    }
+    if (started) words[++count] = word
+    return count
+  }
+
+  function name_of(option,    equals, name) {
+    equals = index(option, "=")
+    name = equals ? substr(option, 1, equals - 1) : option
+    gsub(/_/, "-", name)
+    return name
+  }
+
+  function switch_of(option,    equals, value) {
+    equals = index(option, "=")
+    if (equals == 0) return "on"
+    value = substr(option, equals + 1)
+    if (value == "y" || value == "yes" || value == "on" || value == "true") return "on"
+    if (value == "n" || value == "no" || value == "off" || value == "false") return "off"
+    return "no switch"
+  }
+
+  function refuse(crate, why) {
+    printf "check-overflow-checks: %s %s\n", crate, why > "/dev/stderr"
+  }
+
+  /Running `/ && /--crate-name / {
+    command = $0
+    sub(/^[^`]*`/, "", command)
+    sub(/`[^`]*$/, "", command)
+    count = words_of(command, words)
+    crate = "a crate"; overflow = ""; assertions = ""; unreadable = ""
+    for (i = 1; i <= count; i++) {
+      option = ""
+      if (words[i] == "--crate-name" && i < count) crate = words[i + 1]
+      if (words[i] == "-C" || words[i] == "--codegen") {
+        if (i == count) unreadable = "a " words[i] " with no option after it"; else option = words[++i]
+      } else if (substr(words[i], 1, 2) == "-C") {
+        option = substr(words[i], 3)
+      } else if (substr(words[i], 1, 10) == "--codegen=") {
+        option = substr(words[i], 11)
+      } else if (substr(words[i], 1, 1) == "@") {
+        unreadable = "the argument file " words[i]
+      }
+      if (name_of(option) == "overflow-checks") overflow = switch_of(option)
+      if (name_of(option) == "debug-assertions") assertions = switch_of(option)
+    }
+    commands++
+    decided = overflow != "" ? overflow : assertions
+    if (unreadable != "") refuse(crate, "is compiled by a command that holds " unreadable ", which this check cannot read")
+    else if (decided == "on") checked++
+    else if (decided == "off") refuse(crate, "was compiled without overflow checks")
+    else if (decided == "no switch") refuse(crate, "has a value of overflow-checks or debug-assertions that is no switch")
+    else refuse(crate, "was compiled with neither overflow-checks nor debug-assertions named")
+  }
+
+  END {
+    if (commands == 0) {
+      print "check-overflow-checks: the log holds no rustc command: was it written by cargo build -v?" > "/dev/stderr"
+      exit 1
+    }
+    printf "check-overflow-checks: overflow checks on in %d of %d rustc commands\n", checked, commands
+    exit checked != commands
+  }' "$1"
