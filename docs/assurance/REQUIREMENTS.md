@@ -1,0 +1,68 @@
+# Requirements
+
+Each row is one testable requirement. Tables are grouped by area, one table under each heading, with these columns:
+
+- **ID**: `RQ-<AREA>-<NNN>`, with three digits from `001`. The areas are `PLAT` for the model of Solana as a Rattle
+  platform and the programs proved on it, `COMP` for the compiler, `LIB` for the svm library, and `VER` for
+  everything that verifies: `verify/`, `tools/` and the proof toolchain. An ID is never reused or renumbered.
+- **Requirement**: one sentence that a test, proof, analysis or inspection can settle. No cell holds a `|`.
+- **Parent**: the one requirement it refines, or `—` for a requirement at the top.
+- **Hazard**: one or more hazards of `HAZARDS.md` that it guards against.
+- **Tier**: the tier it is verified at, `T0` to `T3`, as the standard defines them. A requirement verified only by
+  Inspection or Analysis is at `T0`.
+- **Method**: one or more of `Proof`, `Test`, `Analysis` and `Inspection`.
+
+A requirement is never deleted. One that no longer applies starts its sentence with `Withdrawn:` and keeps its ID.
+The trace links each requirement to its tests, proofs, commits and nonconformances.
+
+## Platform
+
+| ID | Requirement | Parent | Hazard | Tier | Method |
+|---|---|---|---|---|---|
+| RQ-PLAT-001 | `spec/solana/` shall give Rattle's `IsVerified` a target, limits, a system-call table and a loader for Solana, and AnTT shall check them with no axiom and no hole. | — | HZ-2 | T1 | Test, Inspection |
+| RQ-PLAT-002 | The Solana target shall have 64-bit pointers, little-endian byte order and system calls, and no mapping, threads or thread locals. | RQ-PLAT-001 | HZ-2 | T0 | Inspection |
+| RQ-PLAT-003 | Every value of the Solana target, and every rule of its loader and system-call table, shall name its source in Agave or in Solana's VM crate at a pinned commit. | RQ-PLAT-001 | HZ-2 | T0 | Inspection |
+| RQ-PLAT-004 | The Solana loader shall give a program its serialized accounts and instruction data as statics in the byte layout in which a validator passes them to the program, read-only wherever a validator maps them read-only. | RQ-PLAT-001 | HZ-2 | T1 | Test, Inspection |
+| RQ-PLAT-005 | The Solana loader shall allow every serialized input that a validator gives a program in the conformance vectors that we use. | RQ-VER-023 | HZ-2 | T1 | Test |
+| RQ-PLAT-006 | The Solana loader shall allow an input with no accounts, an input with empty instruction data, and an input in which one account is passed twice. | RQ-PLAT-004 | HZ-2, HZ-3 | T1 | Test |
+| RQ-PLAT-007 | The Solana system-call table shall describe a program's whole effect on Solana as three kinds of event: the log event, the invoke event and the finish event. | RQ-PLAT-001 | HZ-2, HZ-6 | T0 | Inspection |
+| RQ-PLAT-008 | A log event shall carry exactly the bytes that the program logged. | RQ-PLAT-007 | HZ-2 | T1 | Test |
+| RQ-PLAT-009 | An invoke event shall carry the program called, the accounts passed with their signer and writable flags, the instruction data, and the state of each account as sent and as returned. | RQ-PLAT-007 | HZ-2, HZ-6 | T1 | Test, Inspection |
+| RQ-PLAT-010 | A finish event shall carry the final state of every account that the program was given. | RQ-PLAT-007 | HZ-2 | T1 | Test |
+| RQ-PLAT-011 | On the Solana platform, a run that succeeds shall end with exactly one finish event, and a run that fails shall have none. | RQ-PLAT-007 | HZ-1, HZ-2 | T2 | Proof, Test |
+| RQ-PLAT-012 | The Solana system-call table shall have a row for `report`, the system call for a panic's text that every Rattle target has. | RQ-PLAT-001 | HZ-2 | T1 | Test |
+| RQ-PLAT-013 | Each row of the Solana system-call table shall allow every reply that a validator gives to its system call in the conformance vectors that we use. | RQ-VER-023 | HZ-2 | T1 | Test |
+| RQ-PLAT-014 | A hand-written MIR counter shall be proved on the Solana platform to succeed with no invoke event and a finish event in which the 64-bit count at the start of its first account's data is one more and every other byte of every account is unchanged, an account passed twice being one account, counted once; and to end with no finish event when it has no account, when that account is read-only or owned by another program, when its data is shorter than 8 bytes, or when the count is at its largest value. | RQ-PLAT-001 | HZ-3 | T2 | Proof |
+| RQ-PLAT-015 | The counter's guarantee shall have a witness that the loader allows and on which the counter succeeds, and broken twins that each fail to prove. | RQ-PLAT-014 | HZ-3 | T2 | Proof, Test |
+
+## Verification
+
+| ID | Requirement | Parent | Hazard | Tier | Method |
+|---|---|---|---|---|---|
+| RQ-VER-001 | The repository shall check by machine every rule of `docs/STANDARD.md` that a machine can check, and `docs/STANDARD.md` shall say which rules are checked by hand. | — | HZ-1, HZ-6 | T1 | Test, Inspection |
+| RQ-VER-002 | `check-layers` shall refuse a tracked file in a folder that has no row in the dependency table of `docs/ARCHITECTURE.md`. | RQ-VER-001 | HZ-1 | T1 | Test |
+| RQ-VER-003 | `check-layers` shall refuse a Rust package whose path dependency, workspace member or patch lies in a folder that its own folder may not import. | RQ-VER-001 | HZ-1 | T1 | Test |
+| RQ-VER-004 | `check-layers` shall judge an AnTT file by the mounts of its project's `antt-project.json`, and shall refuse an AnTT file outside a project, any Rattle or Bazel file, and any `.rs` file outside a Cargo package, until it can read their imports. | RQ-VER-001 | HZ-1 | T1 | Test |
+| RQ-VER-005 | `check-trace` shall fail when `docs/assurance/TRACE.md` differs from the file that it generates from the requirements, the hazards, the nonconformances, the doc lines of tests and proofs, and the commit trailers. | RQ-VER-001 | HZ-6 | T1 | Test |
+| RQ-VER-006 | `check-trace` shall refuse a requirement row that breaks the format of `REQUIREMENTS.md`, a duplicate ID, a cycle of parents, and any citation of a requirement, hazard, ADR or deviation that does not exist. | RQ-VER-001 | HZ-6 | T1 | Test |
+| RQ-VER-007 | `check-commits` shall refuse a commit after `83d1e2e` whose message breaks the form of the Commits section, a merge commit, a `wip:`, `fixup!` or `squash!` commit, and a history that does not contain `83d1e2e`, and shall warn when a commit changes more than 200 lines. | RQ-VER-001 | HZ-1 | T1 | Test |
+| RQ-VER-008 | `check-comments` shall refuse, in comments, requirement IDs outside tests and proofs, the markers that the Comments section forbids, dates, local paths, commented-out code and blocks of more than three lines, and shall refuse ticket IDs in any tracked text file. | RQ-VER-001 | HZ-6 | T1 | Test |
+| RQ-VER-009 | `check-private` shall refuse any word from the list named by `RATTLE_SVM_PRIVATE_WORDS` in a tracked file's path or content or in any commit's message or identity, and any tracked `*.local.md` file; without a readable list, it shall report SKIPPED. | RQ-VER-001 | HZ-7 | T1 | Test |
+| RQ-VER-010 | `check-all` shall run every check, print which ran, passed, failed or were skipped, and succeed only when every check ran and passed. | RQ-VER-001 | HZ-1, HZ-6 | T1 | Test |
+| RQ-VER-011 | Every proof verdict shall come from an AnTT built from pinned sources whose commit is verified before the build. | — | HZ-5, HZ-7 | T1 | Test |
+| RQ-VER-012 | The toolchain build shall refuse a Rattle checkout at any commit other than the one in `toolchain/rattle.rev`, or with local changes. | RQ-VER-011 | HZ-7 | T1 | Test |
+| RQ-VER-013 | The toolchain build shall fetch only what is pinned: the container image by digest, Rust by toolchain version, crates by lock file, and every other source by commit. | RQ-VER-011 | HZ-7 | T1 | Test, Inspection |
+| RQ-VER-014 | The built AnTT shall refuse each proof in a kept set of known false proofs. | RQ-VER-011 | HZ-5 | T1 | Test |
+| RQ-VER-015 | The built AnTT shall be compiled with integer overflow checks on. | RQ-VER-011 | HZ-5 | T1 | Test, Inspection |
+| RQ-VER-016 | Two clean builds of the toolchain shall give the same verdicts on the same inputs. | RQ-VER-011 | HZ-5, HZ-7 | T1 | Test |
+| RQ-VER-017 | AnTT's slow, separately verified kernel shall recheck every published verdict. | RQ-VER-011 | HZ-5 | T1 | Test |
+| RQ-VER-018 | `verify/` shall run a built program on given accounts and instruction data and print what it did in the trace format of seam S5. | — | HZ-1, HZ-2 | T1 | Test |
+| RQ-VER-019 | A trace shall record the input, every log, every call to another program, the result, the final state of every account and the compute units used. | RQ-VER-018 | HZ-1 | T1 | Test |
+| RQ-VER-020 | The trace of a failed run shall name the error that the runtime gave. | RQ-VER-018 | HZ-1 | T1 | Test |
+| RQ-VER-021 | The same input shall give the same trace, byte for byte, on every run. | RQ-VER-018 | HZ-1 | T1 | Test |
+| RQ-VER-022 | `verify/` shall share no code with the code that it judges, and shall decode instructions only with Solana's own VM crate. | RQ-VER-018 | HZ-1 | T1 | Test, Inspection |
+| RQ-VER-023 | Our model of Solana shall allow every behaviour that real validators show on the conformance vectors that we use. | — | HZ-2 | T1 | Test |
+| RQ-VER-024 | The vector fetch shall refuse any download whose commit or hash differs from the pinned one, and shall never place vectors inside the repository. | RQ-VER-023 | HZ-7 | T1 | Test |
+| RQ-VER-025 | The vector reader shall read, or refuse with a stated reason, every serialization case, and report the counts. | RQ-VER-023 | HZ-2 | T1 | Test |
+| RQ-VER-026 | Every Rust workspace shall keep in the repository the lint levels that the standard asks for, and set clippy's limits for a function to 60 lines and four parameters. | RQ-VER-001 | HZ-1 | T1 | Test, Inspection |
+| RQ-VER-027 | No file of code shall hold more than 400 lines without its tests, unless it is a table or a proof, and no folder of code shall hold more than twelve files. | RQ-VER-001 | HZ-6 | T0 | Inspection |
