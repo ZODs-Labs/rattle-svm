@@ -1,6 +1,9 @@
 //! Runs programs in `LiteSVM` behind the Runner port, set up as ADR-0006 decides.
 
+mod environment;
 mod program;
+
+pub use environment::{Environment, environment};
 
 use agave_feature_set::raise_cpi_nesting_limit_to_8;
 use litesvm::LiteSVM;

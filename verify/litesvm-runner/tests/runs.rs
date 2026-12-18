@@ -1,7 +1,8 @@
 //! Runs the Token and Associated Token Account programs that `LiteSVM` ships on the requests in
 //! `tests/requests/`, and compares each trace with its golden file in `tests/golden/`.
+//! The golden files were recorded in the environment of `golden/environment.json`.
 
-use litesvm_runner::LiteSvmRunner;
+use litesvm_runner::{LiteSvmRunner, environment};
 use runner::{
     ComputeUnits, ErrorValue, Event, Fields, KeyedAccount, Outcome, Runner, Trace, read_request,
     render,
@@ -281,4 +282,13 @@ fn the_same_request_gives_the_same_bytes_every_time() {
             "run {run}"
         );
     }
+}
+
+/// Verifies RQ-VER-046.
+#[test]
+fn the_golden_traces_were_recorded_in_this_environment() {
+    assert_eq!(
+        format!("{}\n", environment()),
+        include_str!("golden/environment.json")
+    );
 }

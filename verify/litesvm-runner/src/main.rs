@@ -1,6 +1,7 @@
 //! `simulate`: runs one request file in `LiteSVM` and prints its trace in the trace format.
 //!
-//! Usage: `simulate <request.jsonl> [<program-key>=<program.so>]...`, described in `verify/README.md`.
+//! Usage: `simulate <request.jsonl> [<program-key>=<program.so>]...`, or `simulate --environment` for the
+//! record of the environment it runs in; both are described in `verify/README.md`.
 
 use litesvm_runner::{LiteSvmRunner, RunError};
 use runner::{Program, ReadError, Runner};
@@ -25,6 +26,11 @@ fn main() -> ExitCode {
 }
 
 fn simulate(arguments: &[String]) -> Result<String, CommandError> {
+    if let [flag] = arguments
+        && flag == "--environment"
+    {
+        return Ok(format!("{}\n", litesvm_runner::environment()));
+    }
     let (request_path, program_arguments) = arguments.split_first().ok_or(CommandError::Usage)?;
     let text = String::from_utf8(read_file(request_path)?).map_err(|_| CommandError::NotText {
         path: request_path.clone(),
@@ -98,8 +104,9 @@ enum CommandError {
 impl fmt::Display for CommandError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Usage => formatter
-                .write_str("usage: simulate <request.jsonl> [<program-key>=<program.so>]..."),
+            Self::Usage => formatter.write_str(
+                "usage: simulate <request.jsonl> [<program-key>=<program.so>]..., or simulate --environment",
+            ),
             Self::Read { path, reason } => write!(formatter, "cannot read {path}: {reason}"),
             Self::TooLarge { path, bytes } => {
                 write!(

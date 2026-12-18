@@ -18,7 +18,9 @@ pub(crate) fn read_integer(text: &str) -> Option<u64> {
     text.parse().ok()
 }
 
-pub(crate) fn bytes_text(bytes: &[u8]) -> String {
+/// Bytes as lowercase hex, two digits per byte, as the trace format writes them.
+#[must_use]
+pub fn bytes_text(bytes: &[u8]) -> String {
     let mut text = String::with_capacity(bytes.len() * 2);
     for byte in bytes {
         text.push(char::from(HEX_DIGITS[usize::from(byte >> 4)]));

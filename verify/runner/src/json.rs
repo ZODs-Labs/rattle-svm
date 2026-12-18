@@ -1,20 +1,30 @@
 //! The JSON that S5 lines are written in: no numbers, no null, and one written form for every value.
 
+/// A JSON value of the kinds that S5 uses.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Value {
+pub enum Value {
+    /// A string.
     Text(String),
+    /// `true` or `false`.
     Boolean(bool),
+    /// A list of values.
     List(Vec<Value>),
+    /// An object, its members in order.
     Object(Vec<Member>),
 }
 
+/// One member of an object, in its place.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Member {
-    pub(crate) name: String,
-    pub(crate) value: Value,
+pub struct Member {
+    /// The member's name.
+    pub name: String,
+    /// Its value.
+    pub value: Value,
 }
 
-pub(crate) fn render(value: &Value) -> String {
+/// Writes `value` in its one written form: no whitespace, and only the escapes S5 allows.
+#[must_use]
+pub fn render(value: &Value) -> String {
     match value {
         Value::Text(text) => quote(text),
         Value::Boolean(boolean) => boolean.to_string(),

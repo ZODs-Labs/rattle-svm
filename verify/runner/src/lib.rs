@@ -3,13 +3,14 @@
 
 mod encoding;
 mod error_shape;
-mod json;
+pub mod json;
 mod request;
 mod request_file;
 mod runtime_log;
 mod s5;
 mod trace;
 
+pub use encoding::bytes_text;
 pub use error_shape::{Unrepresentable, error_value};
 pub use request::{Program, Request, RequestError};
 pub use request_file::{Expected, LineProblem, ReadError, read_request};

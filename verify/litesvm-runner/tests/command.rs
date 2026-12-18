@@ -47,6 +47,17 @@ fn prints_the_golden_trace_of_a_request_file() {
     assert_eq!(output.stderr, Vec::<u8>::new());
 }
 
+/// Verifies RQ-VER-046.
+#[test]
+fn prints_the_record_of_the_environment_it_runs_in() {
+    let output = simulate(&["--environment"]).unwrap();
+    assert!(output.status.success());
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        include_str!("golden/environment.json")
+    );
+}
+
 /// Verifies RQ-VER-018.
 #[test]
 fn prints_no_trace_and_says_which_line_is_wrong() {

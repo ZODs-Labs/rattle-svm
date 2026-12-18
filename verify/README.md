@@ -19,13 +19,19 @@ standard output. It prints no trace and exits with status 1 when the request is 
 the runtime reports a run that a trace cannot describe; the message on standard error says which. The fee payer is
 the runner's own key, `JAQ5MVHbCkSYRzXunsrNuM2m1LS859PGveHfoYPAmcvZ`, which no request may name.
 
+`simulate --environment` prints the record of the environment that every run gets: the runner, the version of
+LiteSVM, and the SHA-256 of its active feature list, each feature's key then its activation slot in 8 little-endian
+bytes, in key order.
+
 ## Golden traces
 
 `litesvm-runner/tests/requests/` holds requests to the Token and Associated Token Account programs that LiteSVM
 ships, and
 `litesvm-runner/tests/golden/` the trace of each, recorded with
 `simulate tests/requests/<name>.request.jsonl > tests/golden/<name>.jsonl` from `litesvm-runner/`.
-A golden file changes only in a commit that says why.
+`tests/golden/environment.json` is the output of `simulate --environment` in the same environment, and a test fails
+when the environment differs from it, so that a golden trace that changes after an upgrade can be explained. A golden
+file changes only in a commit that says why.
 
 ## Request files
 
