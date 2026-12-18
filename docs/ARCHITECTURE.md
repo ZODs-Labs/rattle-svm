@@ -93,7 +93,7 @@ that uses it is told first.
 | S2 Instruction table | `compiler/isa`, `compiler/select`, `compiler/link`, `spec/machine` | `docs/seams/instruction-table.md` | not yet written; provisional until ADR-0004 (open) |
 | S3 Events and call table | `spec/solana`, `library/svm`, `programs`, `verify` | `docs/seams/events-and-calls.md` | not yet written |
 | S4 Runtime routine ABI | `compiler/select` and `compiler/runtime` | `docs/seams/runtime-routines.md` | not yet written; provisional until ADR-0004 (open) |
-| S5 Trace format, one JSON object per line | built programs, the simulator, the reference run | `docs/seams/trace.md` | not yet written |
+| S5 Trace format, one JSON object per line | built programs, the simulator, the reference run | `docs/seams/trace.md` | frozen |
 | S6 Program package | `programs/*` and every tool that reads them | `docs/seams/program-package.md` | not yet written |
 
 ## Patterns we use, and where
