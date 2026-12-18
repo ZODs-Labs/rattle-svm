@@ -25,10 +25,11 @@ rust=$(sed -n 's/^channel = "\([^"]*\)"$/\1/p' "$rattle/antt/rust-toolchain.toml
 source_date_epoch=0
 # An image whose only tag moves to a later build can be deleted, so each TOOLCHAIN_OUT gets a tag of its own.
 tag=rattle-svm-toolchain:$(printf '%s' "$out" | sha256sum | cut -c1-16)
+platform=$(docker_platform)
 
 printf 'build-antt: building the image, log in %s/image.log\n' "$out" >&2
-docker build --no-cache --progress=plain --build-arg "RUST_TOOLCHAIN=$rust" --iidfile "$out/image.id" \
-  --tag "$tag" "$toolchain" >"$out/image.log" 2>&1 ||
+docker build --no-cache --progress=plain --platform "$platform" --build-arg "RUST_TOOLCHAIN=$rust" \
+  --iidfile "$out/image.id" --tag "$tag" "$toolchain" >"$out/image.log" 2>&1 ||
   refuse "the image did not build: see $out/image.log"
 image=$(cat "$out/image.id")
 
@@ -36,7 +37,7 @@ image=$(cat "$out/image.id")
 in_container() {
   network=$1
   shift
-  docker run --rm --network "$network" \
+  docker run --rm --platform "$platform" --network "$network" \
     --cpus="$container_cpus" --memory="$container_memory" --memory-swap="$container_memory" \
     --user "$(id -u):$(id -g)" --env HOME=/tmp --env CARGO_HOME=/out/cargo-home \
     --env CARGO_TARGET_DIR=/out/target --env CARGO_BUILD_JOBS="$container_cpus" \

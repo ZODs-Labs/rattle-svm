@@ -1,5 +1,5 @@
 # shellcheck shell=sh
-# Sourced by the scripts here that run on the host: how they refuse, the container's limits, where outputs may go.
+# Sourced by the scripts here that run on the host: how they refuse, the container's limits and platform, outputs.
 # shellcheck disable=SC2034
 container_cpus=6
 container_memory=16g
@@ -7,6 +7,13 @@ container_memory=16g
 refuse() {
   printf '%s: %s\n' "$(basename "$0")" "$*" >&2
   exit 1
+}
+
+# docker_platform: the platform that docker runs natively, such as linux/arm64. Every build and run names it, so that
+# no image variant is chosen by default.
+docker_platform() {
+  docker version --format '{{.Server.Os}}/{{.Server.Arch}}' 2>/dev/null ||
+    refuse "docker did not say which platform it runs: is it running?"
 }
 
 # outside_repositories NAME PATH RATTLE: PATH made absolute, or a refusal under the name of its variable NAME if it lies

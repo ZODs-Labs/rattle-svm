@@ -52,8 +52,9 @@ case $folder/ in
   *) workdir=/work ;;
 esac
 
+platform=$(docker_platform)
 status=0
-docker run --rm --network none \
+docker run --rm --platform "$platform" --network none \
   --cpus="$container_cpus" --memory="$container_memory" --memory-swap="$container_memory" \
   --user "$(id -u):$(id -g)" --env HOME=/tmp --env ANTT_CACHE_DIR=/cache \
   --mount "type=bind,src=$folder,dst=/work,readonly" --mount "type=bind,src=$rattle,dst=/rattle,readonly" \

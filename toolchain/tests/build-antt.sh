@@ -21,13 +21,14 @@ RATTLE_DIR=$rattle
 export RATTLE_DIR
 rust=$(sed -n 's/^channel = "\([^"]*\)"$/\1/p' "$rattle/antt/rust-toolchain.toml")
 
-# This docker records each call in FAKE_DOCKER_CALLS. Its build writes an image id; its run of cargo build prints
-# FAKE_BUILD_LOG, leaves two programs in the folder mounted at /out, and exits with FAKE_BUILD_STATUS.
+# This docker records each call in FAKE_DOCKER_CALLS and names FAKE_PLATFORM as its own. Its build writes an image
+# id, and its run of cargo build prints FAKE_BUILD_LOG, leaves two programs in /out, and exits with FAKE_BUILD_STATUS.
 mkdir "$work/bin"
 cat >"$work/bin/docker" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$*" >>"$FAKE_DOCKER_CALLS"
 case $1 in
+  version) printf '%s\n' "$FAKE_PLATFORM" ;;
   build)
     while [ "$#" -gt 1 ]; do
       [ "$1" = --iidfile ] && printf 'sha256:%064d\n' 1 >"$2"
@@ -66,7 +67,8 @@ grep -v '^measure: ' "$work/checked.log" >"$work/unmeasured.log"
 FAKE_DOCKER_CALLS=$work/calls
 FAKE_BUILD_LOG=$work/checked.log
 FAKE_BUILD_STATUS=0
-export FAKE_DOCKER_CALLS FAKE_BUILD_LOG FAKE_BUILD_STATUS
+FAKE_PLATFORM=linux/testing
+export FAKE_DOCKER_CALLS FAKE_BUILD_LOG FAKE_BUILD_STATUS FAKE_PLATFORM
 
 # refused TEXT TOOLCHAIN_OUT: build-antt refuses TOOLCHAIN_OUT with a message that holds TEXT.
 refused() {
@@ -121,9 +123,11 @@ check "a new folder outside every repository is built in" builds "$work/new"
 mkdir "$work/empty"
 check "an empty folder outside every repository is built in" builds "$work/empty"
 check "the image is built with --no-cache" a_call_holds "build --no-cache"
+check "the image is built for the platform that docker names" a_call_holds "--platform linux/testing --build-arg"
+check "every run names that platform" every_run_holds "run --rm --platform linux/testing"
 check "the image gets the toolchain that Rattle's rust-toolchain.toml names" a_call_holds "RUST_TOOLCHAIN=$rust"
 check "the crates are fetched with --locked" a_call_holds "cargo fetch --locked"
-check "cargo builds with no network" a_call_holds "run --rm --network none"
+check "cargo builds with no network" a_call_holds "--network none --cpus"
 check "cargo builds offline and locked" \
   a_call_holds "measure cargo build --offline --locked --release --verbose -p antt -p antt-core"
 check "every run mounts the checkout read only" every_run_holds "type=bind,src=$rattle,dst=/rattle,readonly"
