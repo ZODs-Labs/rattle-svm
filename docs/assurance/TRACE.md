@@ -714,11 +714,16 @@ The repository shall check by machine every rule of `docs/STANDARD.md` that a ma
 Every proof verdict shall come from an AnTT built from pinned sources whose commit is verified before the build.
 
 - Parent: —
-- Children: RQ-VER-012, RQ-VER-013, RQ-VER-014, RQ-VER-015, RQ-VER-016, RQ-VER-017
+- Children: RQ-VER-012, RQ-VER-013, RQ-VER-014, RQ-VER-015, RQ-VER-016, RQ-VER-017, RQ-VER-043
 - Hazards: HZ-5, HZ-7
 - Tests and proofs: —
-- Commits: —
-- Nonconformances: —
+- Commits:
+  - 291e637bf1e1 build(toolchain): pin Rattle by commit and by tree hash
+  - 4efa0a248d68 build(toolchain): build AnTT in the container from a verified checkout
+  - 6cca1469903f build(toolchain): run the built checker on a given folder
+  - 0146db7a2e67 docs(toolchain): record the cost and verdicts of two clean builds
+  - 6b49e38571b1 docs(assurance): record the toolchain's controls and the faults found
+- Nonconformances: NC-002
 
 ### RQ-VER-012
 
@@ -728,7 +733,10 @@ The toolchain build shall refuse a Rattle checkout at any commit other than the 
 - Children: —
 - Hazards: HZ-7
 - Tests and proofs: —
-- Commits: —
+- Commits:
+  - 291e637bf1e1 build(toolchain): pin Rattle by commit and by tree hash
+  - 884025da632f build(toolchain): refuse a Rattle checkout that differs from the pin
+  - 6b49e38571b1 docs(assurance): record the toolchain's controls and the faults found
 - Nonconformances: —
 
 ### RQ-VER-013
@@ -739,7 +747,11 @@ The toolchain build shall fetch only what is pinned: the container image by dige
 - Children: —
 - Hazards: HZ-7
 - Tests and proofs: —
-- Commits: —
+- Commits:
+  - 0423e70d9d20 build(toolchain): add the container recipe pinned by digest
+  - 4efa0a248d68 build(toolchain): build AnTT in the container from a verified checkout
+  - 0146db7a2e67 docs(toolchain): record the cost and verdicts of two clean builds
+  - 6b49e38571b1 docs(assurance): record the toolchain's controls and the faults found
 - Nonconformances: —
 
 ### RQ-VER-014
@@ -749,8 +761,19 @@ The built AnTT shall refuse each proof in a kept set of known false proofs.
 - Parent: RQ-VER-011
 - Children: —
 - Hazards: HZ-5
-- Tests and proofs: —
-- Commits: —
+- Tests and proofs:
+  - toolchain/tests/false-proofs/axiom-not-allowed/refused/src/Lib.antt::axiom
+  - toolchain/tests/false-proofs/endless-recursion/refused/src/Lib.antt::spin
+  - toolchain/tests/false-proofs/false-equation/refused/src/Lib.antt::claim
+  - toolchain/tests/false-proofs/hole/refused/src/Lib.antt::zero_is_zero
+  - toolchain/tests/false-proofs/native-not-allowed/refused/src/Lib.antt::square
+  - toolchain/tests/false-proofs/native-wraparound/refused/src/Lib.antt::claim
+  - toolchain/tests/false-proofs/negative-type/refused/src/Lib.antt::Liar
+  - toolchain/tests/false-proofs/type-in-type/refused/src/Lib.antt::Big
+- Commits:
+  - 9b780854d77a test(toolchain): keep false proofs that the checker must refuse
+  - 0146db7a2e67 docs(toolchain): record the cost and verdicts of two clean builds
+  - 6b49e38571b1 docs(assurance): record the toolchain's controls and the faults found
 - Nonconformances: —
 
 ### RQ-VER-015
@@ -761,8 +784,12 @@ The built AnTT shall be compiled with integer overflow checks on.
 - Children: —
 - Hazards: HZ-5
 - Tests and proofs: —
-- Commits: —
-- Nonconformances: —
+- Commits:
+  - 5d9b2d6a9905 build(toolchain): refuse a build log without overflow checks
+  - 4efa0a248d68 build(toolchain): build AnTT in the container from a verified checkout
+  - 0146db7a2e67 docs(toolchain): record the cost and verdicts of two clean builds
+  - 6b49e38571b1 docs(assurance): record the toolchain's controls and the faults found
+- Nonconformances: NC-001, NC-002
 
 ### RQ-VER-016
 
@@ -772,7 +799,8 @@ Two clean builds of the toolchain shall give the same verdicts on the same input
 - Children: —
 - Hazards: HZ-5, HZ-7
 - Tests and proofs: —
-- Commits: —
+- Commits:
+  - 0146db7a2e67 docs(toolchain): record the cost and verdicts of two clean builds
 - Nonconformances: —
 
 ### RQ-VER-017
@@ -783,7 +811,9 @@ AnTT's slow, separately verified kernel shall recheck every published verdict.
 - Children: —
 - Hazards: HZ-5
 - Tests and proofs: —
-- Commits: —
+- Commits:
+  - 6cca1469903f build(toolchain): run the built checker on a given folder
+  - 0146db7a2e67 docs(toolchain): record the cost and verdicts of two clean builds
 - Nonconformances: —
 
 ### RQ-VER-018
@@ -898,6 +928,18 @@ No file of code shall hold more than 400 lines without its tests, unless it is a
   - d592cc8f0dbb docs(assurance): list each control only against a cause it can catch
 - Nonconformances: —
 
+### RQ-VER-043
+
+Two clean builds of the toolchain shall give the same bytes.
+
+- Parent: RQ-VER-011
+- Children: —
+- Hazards: HZ-4, HZ-7
+- Tests and proofs: —
+- Commits:
+  - 6b49e38571b1 docs(assurance): record the toolchain's controls and the faults found
+- Nonconformances: NC-003
+
 ### RQ-VER-044
 
 `check-layers` shall refuse an absolute path in a Cargo manifest or an AnTT project file, except an AnTT mount below `/rattle/`, which names the pinned Rattle checkout inside the toolchain's container.
@@ -957,7 +999,7 @@ A guarantee is true only because its assumptions can never hold
 
 The deployed bytes are not the bytes that were proved
 
-- Requirements: RQ-COMP-005
+- Requirements: RQ-COMP-005, RQ-VER-043
 
 ### HZ-5
 
@@ -975,4 +1017,4 @@ A reader understands a guarantee to say more than it does
 
 A dependency or a build step is changed by someone else
 
-- Requirements: RQ-VER-009, RQ-VER-011, RQ-VER-012, RQ-VER-013, RQ-VER-016, RQ-VER-024, RQ-VER-044, RQ-VER-045
+- Requirements: RQ-VER-009, RQ-VER-011, RQ-VER-012, RQ-VER-013, RQ-VER-016, RQ-VER-024, RQ-VER-043, RQ-VER-044, RQ-VER-045
