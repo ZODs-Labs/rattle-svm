@@ -1,4 +1,4 @@
-//! The repository as git records it: the history.
+//! The repository as git records it: the tracked files and the history.
 //!
 //! Everything here runs `git`; reading what git prints is pure, in `records`.
 
@@ -11,8 +11,11 @@ use crate::report::CannotRun;
 
 mod records;
 
-pub use records::{Change, Commit, CommitId, Identity};
-use records::{LOG_FORMAT, parse_log, parse_numstat, parse_paths};
+pub use records::{Change, Commit, CommitId, FileKind, Identity, TrackedFile};
+use records::{LOG_FORMAT, parse_log, parse_numstat, parse_paths, parse_tree};
+
+/// The largest tracked file a check reads: 32 MiB.
+pub const MAX_FILE_BYTES: u64 = 32 * 1024 * 1024;
 
 /// Settings that keep git's output the same whatever the user's configuration says.
 const STABLE_OUTPUT: [&str; 6] = [
@@ -60,6 +63,47 @@ impl Repository {
     #[must_use]
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    /// Every file of HEAD's tree, in git's order; none in a repository with no commit. The checks
+    /// judge what HEAD holds, so a change made only in the working tree neither hides nor adds a fault.
+    ///
+    /// # Errors
+    /// When git fails.
+    pub fn tracked_files(&self) -> Result<Vec<TrackedFile>, CannotRun> {
+        let head = self.git_status(&["rev-parse", "--verify", "--quiet", "HEAD"])?;
+        if !head.status.success() {
+            return Ok(Vec::new());
+        }
+        parse_tree(&self.git(&["ls-tree", "-r", "-z", "--full-tree", "HEAD"])?)
+    }
+
+    /// A tracked file's content as HEAD holds it. A symbolic link's content is its target, as git
+    /// stores it, so a link is never followed; a submodule has none.
+    ///
+    /// # Errors
+    /// When git fails, or the file is over [`MAX_FILE_BYTES`].
+    pub fn read(&self, file: &TrackedFile) -> Result<Vec<u8>, CannotRun> {
+        if file.kind == FileKind::Submodule {
+            return Ok(Vec::new());
+        }
+        let size = self.git(&["cat-file", "-s", file.object.as_str()])?;
+        let bytes: u64 = String::from_utf8_lossy(&size).trim().parse().map_err(|_| {
+            CannotRun::new(
+                format!("git printed no size for the tracked file {}", file.path),
+                "Check that git is version 2.38 or later",
+            )
+        })?;
+        if bytes > MAX_FILE_BYTES {
+            return Err(CannotRun::new(
+                format!(
+                    "the tracked file {} is over {MAX_FILE_BYTES} bytes",
+                    file.path
+                ),
+                "Keep large files out of the repository",
+            ));
+        }
+        self.git(&["cat-file", "blob", file.object.as_str()])
     }
 
     /// Whether `ancestor` is HEAD or one of its ancestors. A hash the repository lacks is not.

@@ -1,4 +1,4 @@
-//! The records git prints: commits and the files a commit changes.
+//! The records git prints: the files of a tree, commits and the files a commit changes.
 
 use std::collections::BTreeSet;
 
@@ -41,6 +41,30 @@ impl CommitId {
     }
 }
 
+/// What HEAD's tree says a tracked path is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileKind {
+    /// A file.
+    Regular,
+    /// A file with its executable bit set.
+    Executable,
+    /// A symbolic link. Its content is the link's target.
+    Symlink,
+    /// A commit of another repository. It has no content here.
+    Submodule,
+}
+
+/// A file of HEAD's tree, by its path from the repository's root, with `/` between folders.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TrackedFile {
+    /// The path.
+    pub path: String,
+    /// What it is.
+    pub kind: FileKind,
+    /// The object that holds its content.
+    pub(super) object: String,
+}
+
 /// A name and an email, as a commit records its author or committer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Identity {
@@ -74,6 +98,15 @@ pub struct Change {
     pub added_lines: LineCount,
     /// Lines deleted.
     pub deleted_lines: LineCount,
+}
+
+/// Reads the output of `git ls-tree -r -z`.
+///
+/// # Errors
+/// When a record is malformed or has an unknown mode.
+pub(super) fn parse_tree(output: &[u8]) -> Result<Vec<TrackedFile>, CannotRun> {
+    let text = String::from_utf8_lossy(output);
+    split_records(&text).map(parse_tree_record).collect()
 }
 
 /// Reads the output of `git log -z` with `LOG_FORMAT`.
@@ -123,6 +156,29 @@ pub(super) fn parse_paths(output: &[u8]) -> BTreeSet<String> {
 /// The records of NUL-terminated output.
 fn split_records(text: &str) -> impl Iterator<Item = &str> {
     text.split_terminator('\0')
+}
+
+fn parse_tree_record(record: &str) -> Result<TrackedFile, CannotRun> {
+    let (header, path) = record
+        .split_once('\t')
+        .ok_or_else(|| unexpected("ls-tree"))?;
+    let mut fields = header.split(' ');
+    let (Some(mode), Some(_type), Some(object)) = (fields.next(), fields.next(), fields.next())
+    else {
+        return Err(unexpected("ls-tree"));
+    };
+    let kind = match mode {
+        "100644" => FileKind::Regular,
+        "100755" => FileKind::Executable,
+        "120000" => FileKind::Symlink,
+        "160000" => FileKind::Submodule,
+        _ => return Err(unexpected("ls-tree")),
+    };
+    Ok(TrackedFile {
+        path: path.to_owned(),
+        kind,
+        object: object.to_owned(),
+    })
 }
 
 fn parse_commit(fields: &[&str; LOG_FIELDS]) -> Result<Commit, CannotRun> {

@@ -1,4 +1,4 @@
-//! What every check of the repository shares: its history, and one way to report.
+//! What every check of the repository shares: its tracked files, its history, and one way to report.
 
 pub mod git;
 pub mod lines;

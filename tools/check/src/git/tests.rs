@@ -6,6 +6,55 @@ const ABSENT: &str = "89abcdef0123456789abcdef0123456789abcdef";
 
 /// Verifies RQ-VER-001.
 #[test]
+fn lists_tracked_files_and_never_an_untracked_one() {
+    let sandbox = ThrowawayRepository::create("lists-tracked").unwrap();
+    sandbox.write("kept/a.md", "a").unwrap();
+    sandbox.commit("first").unwrap();
+    sandbox.write("loose.md", "untracked").unwrap();
+    let repository = Repository::open(sandbox.root()).unwrap();
+    let paths: Vec<_> = repository
+        .tracked_files()
+        .unwrap()
+        .into_iter()
+        .map(|f| f.path)
+        .collect();
+    assert_eq!(paths, ["kept/a.md"]);
+}
+
+/// Verifies RQ-VER-001.
+#[test]
+fn reads_a_symbolic_link_as_its_target_without_following_it() {
+    let sandbox = ThrowawayRepository::create("reads-link").unwrap();
+    sandbox.write("real.md", "content").unwrap();
+    std::os::unix::fs::symlink("real.md", sandbox.root().join("link.md")).unwrap();
+    sandbox.commit("first").unwrap();
+    let repository = Repository::open(sandbox.root()).unwrap();
+    let files = repository.tracked_files().unwrap();
+    let link = files.iter().find(|f| f.path == "link.md").unwrap();
+    assert_eq!(link.kind, FileKind::Symlink);
+    assert_eq!(repository.read(link).unwrap(), b"real.md");
+}
+
+/// Verifies RQ-VER-001.
+#[test]
+fn reads_a_tracked_file_as_head_holds_it_whatever_the_working_tree_says() {
+    let sandbox = ThrowawayRepository::create("reads-head").unwrap();
+    sandbox.write("kept.md", "committed").unwrap();
+    sandbox.write("gone.md", "committed too").unwrap();
+    sandbox.commit("first").unwrap();
+    sandbox
+        .write("kept.md", "changed in the working tree only")
+        .unwrap();
+    sandbox.delete("gone.md").unwrap();
+    let repository = Repository::open(sandbox.root()).unwrap();
+    let contents: Vec<Vec<u8>> = (repository.tracked_files().unwrap().iter())
+        .map(|file| repository.read(file).unwrap())
+        .collect();
+    assert_eq!(contents, [b"committed too".to_vec(), b"committed".to_vec()]);
+}
+
+/// Verifies RQ-VER-001.
+#[test]
 fn reads_the_history_after_a_base_with_its_changes_and_trees() {
     let sandbox = ThrowawayRepository::create("reads-history").unwrap();
     sandbox.write("a.md", "1\n").unwrap();
