@@ -5,3 +5,5 @@ until when. IDs run from `DEV-001` and are never reused. A rule broken with no r
 
 | ID | Rule | Why | Accepted by | Until |
 |---|---|---|---|---|
+| DEV-001 | Section 7, Tests: a suite that misses a planted fault is not finished | A fact in a document (a hazard's sentence, a count, a quotation, a section number) has no test to catch a planted change. A checker who did not write it rereads each fact and reruns each count's recipe. The copy of HZ-1 to HZ-7 in `HAZARDS.md` is compared with the standard by reading | The Tech Lead | A check compares the hazard sentences, and each count in a document has a recipe that a check reruns |
+| DEV-002 | Section 11: aim for under 200 changed lines a commit | In `tools/`, a reader of a file format lands in one commit with the first rule that reads it, since a reader with no user fails `deny(warnings)`; seven such commits run from 561 to 958 lines | The Tech Lead | These commits stay as they are; later work keeps to the aim |
