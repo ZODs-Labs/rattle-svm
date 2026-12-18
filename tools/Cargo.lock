@@ -33,3 +33,10 @@ version = "0.0.0"
 dependencies = [
  "check",
 ]
+
+[[package]]
+name = "check-trace"
+version = "0.0.0"
+dependencies = [
+ "check",
+]
