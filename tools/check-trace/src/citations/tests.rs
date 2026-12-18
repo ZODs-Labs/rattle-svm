@@ -32,8 +32,23 @@ fn ties_a_verifies_line_to_the_rust_test_below_it() {
 /// Verifies RQ-VER-005.
 #[test]
 fn ties_a_verifies_line_across_other_attributes() {
-    let text = "    /// Verifies RQ-VER-005.\n    #[test]\n    #[ignore = \"slow\"]\n    pub fn runs_slowly() {}\n";
+    let text = "    /// Verifies RQ-VER-005.\n    #[test]\n    #[should_panic(expected = \"slow\")]\n    pub fn runs_slowly() {}\n";
     assert_eq!(verifiers("a.rs", text), ["RQ-VER-005 a.rs::runs_slowly 1"]);
+}
+
+/// Verifies RQ-VER-049.
+#[test]
+fn refuses_a_verifies_line_above_an_ignored_test() {
+    for ignore in ["#[ignore]", "#[ignore = \"slow\"]"] {
+        let text = format!("/// Verifies RQ-PLAT-011.\n#[test]\n{ignore}\nfn never_runs() {{}}\n");
+        assert_eq!(
+            problems("verify/runner/src/tests.rs", &text),
+            [
+                "verify/runner/src/tests.rs:1: check-trace: the Verifies line stands above a test marked #[ignore], which never runs. Let the test run, or cite the requirement from a test that does."
+            ],
+            "{ignore}"
+        );
+    }
 }
 
 /// Verifies RQ-VER-005.

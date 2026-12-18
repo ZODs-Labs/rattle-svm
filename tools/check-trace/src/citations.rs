@@ -100,6 +100,15 @@ fn tie_to_test(below: &[&str]) -> Result<String, (String, &'static str)> {
     {
         return Err(not_a_test());
     }
+    if below[..attributes]
+        .iter()
+        .any(|line| line.trim_start().starts_with("#[ignore"))
+    {
+        return Err((
+            "the Verifies line stands above a test marked #[ignore], which never runs".to_owned(),
+            "Let the test run, or cite the requirement from a test that does",
+        ));
+    }
     let mut words = below
         .get(attributes)
         .ok_or_else(not_a_test)?
