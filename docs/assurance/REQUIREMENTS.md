@@ -82,3 +82,4 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | RQ-VER-027 | No file of code shall hold more than 400 lines without its tests, unless it is a table or a proof, and no folder of code shall hold more than twelve files. | RQ-VER-001 | HZ-1 | T0 | Inspection |
 | RQ-VER-044 | `check-layers` shall refuse an absolute path in a Cargo manifest or an AnTT project file, except an AnTT mount below `/rattle/`, which names the pinned Rattle checkout inside the toolchain's container. | RQ-VER-003 | HZ-1, HZ-7 | T1 | Test |
 | RQ-VER-045 | A finding of `check-private` shall never print a private word, and shall print a path that holds one with the word masked. | RQ-VER-009 | HZ-7 | T1 | Test |
+| RQ-VER-043 | Two clean builds of the toolchain shall give the same bytes. | RQ-VER-011 | HZ-4, HZ-7 | T1 | Test |
