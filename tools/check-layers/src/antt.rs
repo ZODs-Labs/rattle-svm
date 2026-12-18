@@ -1,8 +1,7 @@
 //! The paths of an `AnTT` project file: the folders its modules are read from.
 
 use check::LineNumber;
-
-use crate::json::{Json, JsonError, Member, read_json};
+use check::json::{Json, JsonError, Member, read_json};
 
 /// The name of an `AnTT` project file.
 pub(crate) const PROJECT_FILE: &str = "antt-project.json";

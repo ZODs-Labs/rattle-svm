@@ -15,7 +15,6 @@
 mod antt;
 mod cargo;
 mod imports;
-mod json;
 mod kinds;
 mod paths;
 mod table;
