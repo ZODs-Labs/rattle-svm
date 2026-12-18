@@ -1,6 +1,6 @@
 # ADR-0007: Read the vectors' Protobuf with a decoder of our own, not a Protobuf crate
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 
