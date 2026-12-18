@@ -3,6 +3,7 @@
 //! harness, or a [`Refusal`] that says why a vector was not read. Protobuf stays behind it.
 
 mod case;
+mod counts;
 mod decode;
 #[cfg(test)]
 mod fixtures;
@@ -14,6 +15,7 @@ mod xxh64;
 pub use case::{
     Account, AccountAddresses, Case, Expected, Feature, InstructionAccount, Layout, Region,
 };
+pub use counts::Tally;
 pub use decode::{ENTRY_POINT, read_case};
 pub use rebuild::{NotRebuilt, Rules, agrees};
 pub use refusal::{Place, Refusal};
