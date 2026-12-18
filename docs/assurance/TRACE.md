@@ -299,7 +299,7 @@ The Solana loader shall serialize the invoked program's own account as read-only
 The repository shall check by machine every rule of `docs/STANDARD.md` that a machine can check, and `docs/STANDARD.md` shall say which rules are checked by hand.
 
 - Parent: —
-- Children: RQ-VER-002, RQ-VER-003, RQ-VER-004, RQ-VER-005, RQ-VER-006, RQ-VER-007, RQ-VER-008, RQ-VER-009, RQ-VER-010, RQ-VER-026, RQ-VER-027
+- Children: RQ-VER-002, RQ-VER-003, RQ-VER-004, RQ-VER-005, RQ-VER-006, RQ-VER-007, RQ-VER-008, RQ-VER-009, RQ-VER-010, RQ-VER-026, RQ-VER-027, RQ-VER-048, RQ-VER-049
 - Hazards: HZ-1, HZ-6
 - Tests and proofs:
   - tools/check/src/git/records/tests.rs::counts_no_lines_for_a_binary_file
@@ -433,11 +433,15 @@ The repository shall check by machine every rule of `docs/STANDARD.md` that a ma
   - tools/check-layers/src/tests.rs::refuses_an_antt_file_in_no_project
   - tools/check-layers/src/tests.rs::refuses_every_other_absolute_mount
   - tools/check-layers/src/tests.rs::refuses_rattle_and_bazel_files_outright
+  - tools/check/src/json/tests.rs::reads_every_escape_including_a_surrogate_pair
+  - tools/check/src/json/tests.rs::reads_objects_arrays_and_strings_with_the_line_of_each_key
+  - tools/check/src/json/tests.rs::refuses_text_that_is_not_json_and_says_where
   - tools/check/src/paths/tests.rs::tells_a_file_by_its_extension_whatever_its_case
 - Commits:
   - 066323a1b21e feat(check): tell a path's extension and whether it lies under tests
   - 8557da7375e2 feat(check-layers): judge the mounts of AnTT projects against the rule
   - bc7569991f32 feat(check-layers): refuse files whose imports it cannot read yet
+  - 8da78cc373e1 feat(check): read JSON in one place for every check of project files
 - Nonconformances: —
 
 ### RQ-VER-005
@@ -722,6 +726,7 @@ The repository shall check by machine every rule of `docs/STANDARD.md` that a ma
 - Commits:
   - 59959ddde249 feat(check): exit with one status for each verdict a check can reach
   - 44d7b61441db feat(check-all): run every check and refuse a skipped one
+  - 19fef5c39425 feat(all-checks): run check-proofs with the other checks
 - Nonconformances: —
 
 ### RQ-VER-011
@@ -1001,8 +1006,7 @@ Our model of Solana shall allow every behaviour that real validators show on the
 - Parent: —
 - Children: RQ-PLAT-005, RQ-PLAT-013, RQ-VER-024, RQ-VER-025
 - Hazards: HZ-2
-- Tests and proofs:
-  - verify/vectors/tests/command.rs::prints_the_golden_counts_of_the_pinned_serialization_vectors
+- Tests and proofs: —
 - Commits:
   - 9f5a8f0546d0 docs(vectors): record what the vectors hold and which we need
   - 6699c58b83d5 feat(vectors): lay out a case as Agave's source does, rule by rule
@@ -1063,7 +1067,6 @@ The vector reader shall read, or refuse with a stated reason, every serializatio
   - verify/vectors/src/xxh64.rs::agrees_with_the_published_values_for_empty_and_short_input
   - verify/vectors/src/xxh64.rs::hashes_whole_stripes_and_every_kind_of_tail
   - verify/vectors/tests/command.rs::prints_counts_of_zero_for_an_empty_folder
-  - verify/vectors/tests/command.rs::prints_the_golden_counts_of_the_pinned_serialization_vectors
   - verify/vectors/tests/command.rs::refuses_each_entry_that_is_not_a_vector_and_says_why
   - verify/vectors/tests/command.rs::refuses_to_run_without_exactly_one_readable_folder
 - Commits:
@@ -1229,6 +1232,73 @@ The vector fetch shall refuse a checkout that holds a link, a special file, or a
   - 12b82afe791a docs(assurance): record what the vector fetch and reader require
 - Nonconformances: —
 
+### RQ-VER-048
+
+`check-proofs` shall refuse an axiom, a hole, or an enabled native extension in our tree unless a list in the repository allows it for that file.
+
+- Parent: RQ-VER-001
+- Children: —
+- Hazards: HZ-3, HZ-5
+- Tests and proofs:
+  - tools/check-proofs/src/allowed/tests.rs::allows_only_the_entries_it_names_for_the_files_it_names
+  - tools/check-proofs/src/allowed/tests.rs::refuses_a_line_that_names_a_file_that_is_not_tracked
+  - tools/check-proofs/src/allowed/tests.rs::refuses_a_line_without_an_entry
+  - tools/check-proofs/src/code/tests.rs::finds_an_axiom_declaration_by_its_name
+  - tools/check-proofs/src/code/tests.rs::finds_an_axiom_whose_name_stands_on_the_next_line
+  - tools/check-proofs/src/code/tests.rs::finds_named_and_bare_holes_and_probes
+  - tools/check-proofs/src/code/tests.rs::reads_a_question_mark_inside_a_name_as_no_hole
+  - tools/check-proofs/src/code/tests.rs::reads_dashes_inside_a_name_as_code
+  - tools/check-proofs/src/code/tests.rs::reads_nothing_inside_comments_or_quoted_text
+  - tools/check-proofs/src/project/tests.rs::cannot_run_on_a_project_file_that_is_not_an_object
+  - tools/check-proofs/src/project/tests.rs::passes_a_project_that_assumes_nothing
+  - tools/check-proofs/src/project/tests.rs::passes_the_entries_its_lists_allow_for_this_file
+  - tools/check-proofs/src/project/tests.rs::reads_a_key_written_with_escapes_as_the_key_it_spells
+  - tools/check-proofs/src/project/tests.rs::refuses_a_key_that_is_not_a_list_of_names
+  - tools/check-proofs/src/project/tests.rs::refuses_a_native_extension_that_no_list_allows
+  - tools/check-proofs/src/project/tests.rs::refuses_an_allowance_written_for_the_other_list
+  - tools/check-proofs/src/project/tests.rs::refuses_an_axiom_that_no_list_allows
+  - tools/check-proofs/src/tests.rs::cannot_run_without_either_list
+  - tools/check-proofs/src/tests.rs::passes_an_axiom_its_list_allows_in_both_files
+  - tools/check-proofs/src/tests.rs::reads_no_file_that_is_neither_antt_nor_a_project_file
+  - tools/check-proofs/src/tests.rs::refuses_a_hole_that_no_list_allows
+  - tools/check-proofs/src/tests.rs::refuses_an_allowance_for_another_file
+  - tools/check-proofs/src/tests.rs::refuses_an_allowed_axiom_that_proves_everything
+  - tools/check/src/json/tests.rs::reads_every_escape_including_a_surrogate_pair
+  - tools/check/src/json/tests.rs::reads_objects_arrays_and_strings_with_the_line_of_each_key
+  - tools/check/src/json/tests.rs::refuses_text_that_is_not_json_and_says_where
+- Commits:
+  - 8da78cc373e1 feat(check): read JSON in one place for every check of project files
+  - 4a2d4bff7f71 feat(check-proofs): refuse axioms and native extensions no list allows
+  - 7edb57da2ed5 feat(check-proofs): refuse axiom declarations and holes in AnTT files
+  - 19fef5c39425 feat(all-checks): run check-proofs with the other checks
+  - ea8f0ad83a52 docs(commands): name the check of axioms, holes and native extensions
+  - 3e50a41c03ab docs(standard): list check-proofs and what counts as evidence
+  - 8590b0a2659f docs(assurance): record that axioms are refused and evidence must run
+- Nonconformances: NC-006
+
+### RQ-VER-049
+
+`check-trace` shall count a Verifies line only on a test that runs: not ignored, and in a file that its build reaches.
+
+- Parent: RQ-VER-001
+- Children: —
+- Hazards: HZ-6
+- Tests and proofs:
+  - tools/check-trace/src/citations/tests.rs::refuses_a_shell_verifies_line_above_no_check_or_outside_tests
+  - tools/check-trace/src/citations/tests.rs::refuses_a_verifies_line_above_an_ignored_test
+  - tools/check-trace/src/citations/tests.rs::ties_a_verifies_line_to_the_shell_check_below_it
+  - tools/check-trace/src/crates/tests.rs::reaches_every_crate_root_and_every_module_a_reached_file_declares
+  - tools/check-trace/src/crates/tests.rs::reaches_no_file_that_no_module_declares
+  - tools/check-trace/src/crates/tests.rs::reads_a_mod_line_only_as_a_declaration
+  - tools/check-trace/src/judge/tests.rs::refuses_a_verifies_line_in_a_file_its_crate_never_reaches
+- Commits:
+  - 676ff7ebb5a6 feat(check-trace): refuse a Verifies line above an ignored test
+  - ca9c131cd2cb feat(check-trace): refuse a Verifies line in a file no mod reaches
+  - c6c5905ca09e feat(check-trace): read Verifies lines above the checks of shell tests
+  - 3e50a41c03ab docs(standard): list check-proofs and what counts as evidence
+  - 8590b0a2659f docs(assurance): record that axioms are refused and evidence must run
+- Nonconformances: NC-007
+
 ### RQ-VER-053
 
 The runner shall refuse a request that sets the state of a program, its program data or a sysvar, and the trace's `elf_sha256` shall be the hash of the ELF that ran.
@@ -1309,7 +1379,7 @@ A guarantee is true of our model and false of Solana
 
 A guarantee is true only because its assumptions can never hold
 
-- Requirements: RQ-PLAT-006, RQ-PLAT-014, RQ-PLAT-015
+- Requirements: RQ-PLAT-006, RQ-PLAT-014, RQ-PLAT-015, RQ-VER-048
 
 ### HZ-4
 
@@ -1321,13 +1391,13 @@ The deployed bytes are not the bytes that were proved
 
 The proof checker accepts a false proof
 
-- Requirements: RQ-VER-011, RQ-VER-014, RQ-VER-015, RQ-VER-016, RQ-VER-017, RQ-VER-055
+- Requirements: RQ-VER-011, RQ-VER-014, RQ-VER-015, RQ-VER-016, RQ-VER-017, RQ-VER-048, RQ-VER-055
 
 ### HZ-6
 
 A reader understands a guarantee to say more than it does
 
-- Requirements: RQ-PLAT-007, RQ-PLAT-009, RQ-VER-001, RQ-VER-005, RQ-VER-006, RQ-VER-008, RQ-VER-010, RQ-VER-053
+- Requirements: RQ-PLAT-007, RQ-PLAT-009, RQ-VER-001, RQ-VER-005, RQ-VER-006, RQ-VER-008, RQ-VER-010, RQ-VER-049, RQ-VER-053
 
 ### HZ-7
 
