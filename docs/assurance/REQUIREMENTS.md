@@ -37,6 +37,18 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | RQ-PLAT-016 | Each row of the Solana system-call table shall refuse every reply in a kept set of replies that no validator gives and that the row exists to refuse. | RQ-PLAT-013 | HZ-2 | T1 | Test |
 | RQ-PLAT-017 | Each system call that a crate may declare shall be proved to fit its row of the Solana system-call table. | RQ-PLAT-007 | HZ-2 | T2 | Proof |
 
+## Compiler
+
+| ID | Requirement | Parent | Hazard | Tier | Method |
+|---|---|---|---|---|---|
+| RQ-COMP-001 | The first backend shall reuse Rattle's steps from MIR to the words language at the pinned commit, and compile below the words with code of our own. | — | HZ-1 | T0 | Inspection |
+| RQ-COMP-002 | The backend shall refuse, naming the item, a program with float arithmetic, a writable static, a thread local or a read-modify-write atomic. | RQ-COMP-001 | HZ-1 | T1 | Test |
+| RQ-COMP-003 | Every compiled function shall check at entry that its frame fits in the stack region, and abort otherwise without writing outside it. | RQ-COMP-001 | HZ-1 | T1 | Test |
+| RQ-COMP-004 | The linker shall place every item that the words address within 2^31 bytes of address 0. | RQ-COMP-001 | HZ-1 | T1 | Test |
+| RQ-COMP-005 | The ELF shall load under the strict sBPF v3 parser of the `solana-sbpf` version that Agave's pinned release uses: read-only data at 0, code at 2^32, nothing writable. | RQ-COMP-001 | HZ-1, HZ-4 | T1 | Test |
+| RQ-COMP-006 | Every function item shall have a place within 2^31 bytes of the read-only data, and an indirect call shall reach the code at that place plus the window's shift. | RQ-COMP-001 | HZ-1 | T1 | Test |
+| RQ-COMP-007 | Nothing that a reference or a function pointer can name shall be placed at address 0. | RQ-COMP-001 | HZ-1 | T1 | Test, Inspection |
+
 ## Verification
 
 | ID | Requirement | Parent | Hazard | Tier | Method |
