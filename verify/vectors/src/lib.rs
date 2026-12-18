@@ -1,11 +1,17 @@
 //! The port through which `verify/` reads how validators serialize a program's input: a
-//! [`Case`] and what it expects, as the conformance vectors of the `vm_serialization` harness
-//! record it.
+//! [`Case`] and what it expects, read from the conformance vectors of the `vm_serialization`
+//! harness, or a [`Refusal`] that says why a vector was not read. Protobuf stays behind it.
 
 mod case;
+mod decode;
 #[cfg(test)]
 mod fixtures;
+mod refusal;
+mod wire;
 
 pub use case::{
     Account, AccountAddresses, Case, Expected, Feature, InstructionAccount, Layout, Region,
 };
+pub use decode::{ENTRY_POINT, read_case};
+pub use refusal::{Place, Refusal};
+pub use wire::WireError;
