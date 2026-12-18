@@ -155,6 +155,9 @@ The JSON is written one way only:
   logs and calls at depth 2 or more. A later format adds the reply, by an ADR, once a runner can observe it.
 - An `invoke` line has no privileges for the callee's accounts. The runtime reports a call as its program, its account
   indexes and its data, without them.
+- An account named more than once with different `is_signer` or `is_writable` flags keeps each place's flags in
+  `input`, as given. The program sees the account with its flags merged over its places: a signer if any place makes
+  it one, and writable if any place does.
 
 ## Comparing traces
 
@@ -216,9 +219,9 @@ names the git commit of each.
   `src/lib.rs` (`TransactionError` and its Serde derive); `instruction-error` 2.5.0 at
   `e658c42f7dfdbe5431fa9bbf58709824c64ea706`, `src/lib.rs` (`InstructionError`); `address` 2.8.0 at
   `cecbc7d6ca2494093b9cdec595b53d57cd0cf5f1`, `src/lib.rs` (`Display` writes base58); `message` 4.6.0 at
-  `43d4100035136101cbc832258c0445d0b830cf36`, `src/inner_instruction.rs` and `src/compiled_instruction.rs` (a recorded
-  call holds a stack height, which is 1 for the transaction's own instructions, a program index, account indexes and
-  data).
+  `43d4100035136101cbc832258c0445d0b830cf36`, `src/compiled_keys.rs` (a key's flags merged over its places in a
+  message), `src/inner_instruction.rs` and `src/compiled_instruction.rs` (a recorded call holds a stack height, which is
+  1 for the transaction's own instructions, a program index, account indexes and data).
 - LiteSVM 0.18.4, `github.com/LiteSVM/litesvm` at `a5b96c6d5ddee07e414b4588e5b91ed198e728a6`: `src/types.rs` (what a
   run returns); `src/utils/inner_instructions.rs` (calls are recorded in execution order).
 - RFC 8259, *The JavaScript Object Notation (JSON) Data Interchange Format*, sections 6 and 7.
