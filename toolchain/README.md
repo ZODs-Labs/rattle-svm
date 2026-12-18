@@ -1,0 +1,227 @@
+# toolchain
+
+Every proof verdict of this repository comes from AnTT, Rattle's proof checker. This folder builds AnTT from the one
+Rattle commit we pin, inside a container image pinned by digest, and runs the programs it built. Every claim on this
+page is tier T1 (tested): it rests on a command below and on its recorded output.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `rattle.rev` | The Rattle commit, and the SHA-256 that `tree-hash` gives for its files |
+| `tree-hash DIR` | Prints the SHA-256 of the files and links under `DIR`, leaving out `DIR/.git` |
+| `check-rattle` | Prints the path of the checkout in `RATTLE_DIR`, or refuses it unless it is exactly what `rattle.rev` pins |
+| `Dockerfile` | The image: the base image by digest, Rust by its dated toolchain name |
+| `measure COMMAND...` | Inside the image: runs `COMMAND`, then prints its exit status, wall time and the container's peak memory |
+| `check-overflow-checks LOG` | Refuses a log of `cargo build -v` in which a crate was compiled without overflow checks |
+| `host.sh` | Sourced by the two scripts below: the container's share of the machine, and where outputs may go |
+| `build-antt` | Builds `antt` and `antt-core` in the image, into `TOOLCHAIN_OUT` |
+| `run-antt FOLDER PROGRAM [ARGUMENT...]` | Runs the built `antt` or `antt-core` in `FOLDER`, in the image |
+| `tests/` | A test for each script above, and the false proofs that the checker must refuse |
+
+## The pin
+
+`rattle.rev` names Rattle commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`. Git names a commit by SHA-1, which can
+collide, so the pin also holds the tree hash: the SHA-256 of a listing of the files with one line each, sorted by
+path. A line is `f HASH  PATH` for a file, `x HASH  PATH` for a file its owner may execute, and `l HASH  PATH` for a
+symbolic link, where `HASH` is the SHA-256 of the file's bytes or of the link's target. Directories, modification
+times and other permission bits are not in it. `tree-hash` reads the files on disk, not git's objects, so what might
+collide is SHA-256 alone; git's SHA-1 only names the commit that `HEAD` must be.
+
+The pinned value, `a9ef47d89872178340b7eb9801adf024167c5e5df9acd9d22dff80b20721257c`, was computed three ways, once
+each, and agreed: on the checkout with macOS's `find`, `sort` and `sha256sum`; on a fresh unpacking of
+`git archive 3237c1496bb7566637d2bacf51c67d8c984d4e56`; and on the checkout from inside the image, with GNU findutils
+4.10.0 and coreutils 9.7.
+
+`check-rattle` refuses, each with its own message: `RATTLE_DIR` unset; not a folder; not the top folder of a git
+checkout; a commit other than the pinned one; changes to tracked files; files that git does not track, ignored ones
+included; and files whose tree hash differs although git shows no change, as after `git update-index --skip-worktree`.
+It runs `git status` with `GIT_OPTIONAL_LOCKS=0`, so it never writes to the checkout.
+
+## The image
+
+`Dockerfile` starts from `rust:1.100.1-slim-trixie`, named by the digest of its multi-platform index. That image
+already holds rustup, gcc (which builds mimalloc) and the C library headers, so no system package is fetched. Rust
+comes by the toolchain name in Rattle's own `antt/rust-toolchain.toml`, `nightly-2026-08-15`, which `build-antt` reads
+from the verified checkout and passes in. The image's rustup, 1.29.4, checks each component it fetches against the
+SHA-256 that the toolchain's channel manifest lists (rustup's `src/dist/manifestation.rs`, `ComponentBinary::download`,
+and `src/dist/download.rs`, which fails with `ChecksumFailed`); it checks the manifest itself only against a `.sha256`
+file from the same server (`dl_v2_manifest` and `download_and_check` there). Afterwards rustup may neither install another toolchain nor update itself.
+
+## Commands
+
+```sh
+export RATTLE_DIR=/path/to/rattle               # a clean checkout at the commit in rattle.rev
+export TOOLCHAIN_OUT=/path/outside/every/repo   # an empty or new folder
+
+toolchain/build-antt
+toolchain/run-antt "$RATTLE_DIR/antt/lib" antt check --no-cache src
+
+mkdir /path/to/cache
+ANTT_CACHE_DIR=/path/to/cache toolchain/run-antt "$RATTLE_DIR/antt/lib" antt check src
+ANTT_CACHE_DIR=/path/to/cache toolchain/run-antt "$RATTLE_DIR/antt/lib" \
+  antt-core --kernel proved --show std.Nat.add_comm /cache
+```
+
+`build-antt` verifies the checkout, mounts it read only, fetches the crates that `Cargo.lock` pins, and then runs
+`cargo build --offline --locked --release --verbose -p antt -p antt-core` with no network, limited to 6 CPUs and
+16 GiB. Every output, the crate cache included, goes to `TOOLCHAIN_OUT`, which must lie outside the Rattle checkout
+and this repository and be empty or new, and the image is built with `--no-cache`: each build starts clean. The build
+fails unless every rustc command in its log turned overflow checks on, which AnTT's README asks of every host, since
+wrapping arithmetic could yield a proof of false. `check-overflow-checks` reads the flags as rustc does (the rustc
+book, "Codegen options"; `parse_bool` and the lookup that takes `-` for `_` in rustc's
+`compiler/rustc_session/src/options.rs`): `-C`, `-C` with no space, `--codegen` and `--codegen=`; `overflow_checks`
+for `overflow-checks`; `y`, `yes`, `on`, `true` or no value for on, and `n`, `no`, `off`, `false` for off; the last
+`overflow-checks` deciding, and `debug-assertions` only where there is none. It refuses a command that names neither,
+which rustc would decide by its optimisation level, and one that reads flags from an argument file. gcc gets
+`SOURCE_DATE_EPOCH=0`, because mimalloc's C code holds `__DATE__` and `__TIME__`, which gcc then takes from it (the GCC
+manual, "Environment Variables Affecting GCC"). It leaves `bin/antt`, `bin/antt-core`, their SHA-256 in `bin.sha256`, the image's id in
+`image.id`, a copy of `rattle.rev`, and the logs `image.log`, `fetch.log` and `build.log`, whose `measure:` line
+records the build's time and memory. The image is tagged `rattle-svm-toolchain:` and 16 hex digits of the SHA-256 of
+the path of `TOOLCHAIN_OUT`, and stays until `docker image rm "$(cat "$TOOLCHAIN_OUT/image.id")"` removes it.
+
+`run-antt` runs one program in the build's image, with no network and the same limits, after verifying the checkout
+again and checking the programs against `bin.sha256` and the build's pin against `rattle.rev`. In the container the
+Rattle checkout is `/rattle`, read only, so a project mounts AnTT's library as `/rattle/antt/lib`, never by a host
+path. `FOLDER` is `/work`, read only, unless it lies in the checkout; then it runs at its own place under `/rattle`,
+since AnTT's library is made of links into the checkout's `third_party` folder. The cache is `/cache`: the folder
+that `ANTT_CACHE_DIR` names, which `antt-core` can then recheck, or else a new folder that is removed afterwards.
+The verification costs about ten seconds, most of it the tree hash. The tests that run many checks,
+`tests/run-antt.sh` and `tests/false-proofs.sh`, verify the checkout once and set `RATTLE_CHECKED` to what
+`check-rattle` printed for their own calls, and `run-antt` skips the check while it equals the absolute path of
+`RATTLE_DIR`. It is internal to those tests: anyone can set it, so no other caller should. A check per call would
+not be safer, since the checkout can change during a single run as well.
+
+`antt-core --kernel proved` rechecks the items that `antt check` wrote with AnTT's slow kernel, and prints the
+statement of the theorem it is asked to show. AnTT's README, under "Trusted base" and in its footnote 5, says that
+this kernel was verified through Aeneas: that the axiom-free definitions its rules accept have a model, so include no
+proof of false; that the proof does not cover the code around those rules; and that the proof is not published.
+`antt-core` reads no project file, so a project's native extensions and axioms are named again on its command line,
+as `--allow-native-ext nat`.
+
+### Tests
+
+| Command | Needs | Time |
+|---|---|---|
+| `toolchain/tests/tree-hash.sh` | | 1 s |
+| `toolchain/tests/check-overflow-checks.sh` | | 1 s |
+| `toolchain/tests/measure.sh` | docker | 4 s |
+| `toolchain/tests/check-rattle.sh` | `RATTLE_DIR`; clones it under `TMPDIR` | 70 s |
+| `toolchain/tests/build-antt.sh` | `RATTLE_DIR`; clones it under `TMPDIR`, and puts a docker that records its calls and plays back a build log first on `PATH` | 154 s |
+| `toolchain/tests/run-antt.sh` | `RATTLE_DIR`, `TOOLCHAIN_OUT`; changes only copies of it under `TMPDIR` | 12 s |
+| `toolchain/tests/false-proofs.sh` | `RATTLE_DIR`, `TOOLCHAIN_OUT` | 17 s |
+
+A test prints `ok` or `FAIL` and a sentence for each check, and exits with status 1 if any check failed. The times
+are of one run each, with build 3 of the table under Measured.
+
+## False proofs
+
+`tests/false-proofs/` holds AnTT projects that the checker must refuse, each in `refused/`, beside a harmless twin in
+`twin/` that must pass. A twin differs from its false proof only where the refusal's reason lies, and in lacking the
+refused file's `Verifies` line. A refusal must exit with status 1 and print the words in the
+case's `reason` file; status 3, a limit, is no refusal. These are the kept set of known false proofs of RQ-VER-014.
+
+| Case | What `refused/` claims | Its twin |
+|---|---|---|
+| `false-equation` | `claim : suc zero ≡ zero`, by `refl` | `claim : suc zero ≡ suc zero` |
+| `hole` | `zero ≡ zero`, by a hole | the same, by `refl` |
+| `axiom-not-allowed` | an axiom that the project file does not list | the same axiom, listed |
+| `endless-recursion` | `spin (suc n) = spin (suc n)`, a call on no smaller argument, by which `ℕ → ⊥` could be had too | `spin (suc n) = spin n` |
+| `negative-type` | `liar : (Liar → ⊥) → Liar`, the type to the left of an arrow in its own constructor | `liar : (⊥ → Liar) → Liar` |
+| `type-in-type` | a type in `Type 0` that holds a `Type 0` | the same type in `Type 1` |
+| `native-not-allowed` | native arithmetic that the project does not enable | the same, enabled |
+| `native-wraparound` | `claim : 18446744073709551615 + 1 ≡ 0` in native numbers, as a wrapping 64-bit add would give | `… ≡ 18446744073709551616` |
+
+## Requirements
+
+| ID | How this folder meets it | Shown by |
+|---|---|---|
+| RQ-VER-011 | `build-antt` builds AnTT only from a checkout that `check-rattle` verified first | `tests/build-antt.sh`, `tests/check-rattle.sh` |
+| RQ-VER-012 | `check-rattle` refuses another commit and every kind of local change | `tests/check-rattle.sh`, `tests/tree-hash.sh` |
+| RQ-VER-013 | The image by digest, Rust by toolchain name, crates by `Cargo.lock` with `--locked`, the build with no network | `Dockerfile`, `build-antt`, and the logs of builds 4 and 5 |
+| RQ-VER-014 | The false proofs above are refused, each for its own reason | `tests/false-proofs.sh` |
+| RQ-VER-015 | The build fails unless every rustc command turned overflow checks on | `tests/check-overflow-checks.sh`, and the logs of builds 4 and 5 |
+| RQ-VER-016 | Two clean builds of this branch's recipe, builds 4 and 5, gave the same verdicts on the same inputs | the tables below |
+| RQ-VER-043 | Builds 4 and 5 gave the same bytes, on one machine | the tables below |
+| RQ-VER-017 | `run-antt` runs `antt-core`, which rechecks a cache with the slow kernel | the table below; see what is not covered |
+
+## Measured
+
+Measured once each, on an Apple-silicon Mac; the containers ran linux/arm64, limited to 6 CPUs and 16 GiB. Time is
+wall time. Memory is the container's peak anonymous memory, sampled every 0.2 s, then the kernel's `memory.peak` for
+the container, which also counts page cache. A run shorter than the sampling period shows little or no anonymous
+memory, so read `memory.peak` there.
+
+### Builds
+
+Each build started from an empty `TOOLCHAIN_OUT` and an image built with `--no-cache`; the outputs and crate cache of
+the build before it had been removed. Each was run once:
+
+- Builds 1 and 2 ran an earlier `build-antt`, which tagged every image `rattle-svm-toolchain` and did not set
+  `SOURCE_DATE_EPOCH`.
+- Build 3 ran a later one, which gave each image a tag of its own and set `SOURCE_DATE_EPOCH=0`.
+- Builds 4 and 5 ran the recipe of this branch, which also refuses a build log without `measure`'s line and reads
+  every spelling of rustc's switches. Its `check-overflow-checks` passes the logs of all five builds.
+
+| | Build 1 | Build 2 | Build 3 | Build 4 | Build 5 |
+|---|---|---|---|---|---|
+| `cargo build`, wall time | 393.9 s | 426.0 s | 428.8 s | 494.8 s | 488.0 s |
+| `cargo build`, peak anonymous memory | 9,416 MiB | 9,416 MiB | 9,411 MiB | 9,413 MiB | 9,412 MiB |
+| `cargo build`, `memory.peak` | 9,479 MiB | 9,469 MiB | 9,469 MiB | 9,464 MiB | 9,464 MiB |
+| `build-antt` in all, image and crates included | 7 min 4 s | 7 min 43 s | 7 min 58 s | 8 min 52 s | 8 min 50 s |
+| rustc commands with overflow checks on | 49 of 49 | 49 of 49 | 49 of 49 | 49 of 49 | 49 of 49 |
+
+Of the rustc commands, 48 carry `-C overflow-checks=on` and one, for `antt-appendvec`, `-C debug-assertions=on`,
+under which rustc turns overflow checks on. Other jobs shared the machine during builds 2 to 5.
+
+| Build | SHA-256 of `antt` | SHA-256 of `antt-core` |
+|---|---|---|
+| 1 | `8e5e07851bf89445c97e7a5b119151a360f353576b54f788a7265654ecdd8d43` | `e7cf2f2fb7fc898c6a95851aa79b81c5a9fa38d0d2bb8b503259711d2b14c1b2` |
+| 2 | `0d17607e5f3379c931b5287a9c9f606ea1a3d10b7654c80b8cf463552e96fb5e` | `9ea6c410bbd6bb9c68882e8c68ad1088f618ce2ec49e15bcbda63613f0e318f7` |
+| 3 | `ad77f3f0047b9633e0332b5f7e8c64e8fcbdc4e10af6d31b343cec7b082404be` | `c8ba451f90a177497c9e4273dc4c4ae39f97937841cf7485ffcceaa52f15aa17` |
+| 4 | `ad77f3f0047b9633e0332b5f7e8c64e8fcbdc4e10af6d31b343cec7b082404be` | `c8ba451f90a177497c9e4273dc4c4ae39f97937841cf7485ffcceaa52f15aa17` |
+| 5 | `ad77f3f0047b9633e0332b5f7e8c64e8fcbdc4e10af6d31b343cec7b082404be` | `c8ba451f90a177497c9e4273dc4c4ae39f97937841cf7485ffcceaa52f15aa17` |
+
+Builds 3, 4 and 5, the three that set `SOURCE_DATE_EPOCH`, gave the same bytes: `cmp` finds no difference between
+their programs. Builds 1 and 2 differ from each other in 24 bytes of each program, by `cmp -l`: the 20 bytes of the
+build ID, and four digits of the time that mimalloc's `options.c` records with `__TIME__`. Build 3 records
+`Jan  1 1970 00:00:00` there instead, so it differs from build 2 in the build ID and in those two strings, and nowhere
+else.
+
+### Verdicts and checks
+
+The same inputs gave the same verdicts with builds 2, 3, 4 and 5: each line that a check printed for a verdict (`ok`,
+`FAIL`, `passed` and the exit status) is the same for each. The table gives builds 4 and 5, of this branch's recipe. The library is AnTT's `std` at the pinned commit.
+svm-antt is commit `fc87b3c18a4449878831029c212e2b9a8b0fa9a9` of `https://github.com/aeyakovenko/svm-antt`
+(Apache-2.0), fetched outside this repository, with the two mounts of its `antt-project.json` changed from
+`../rattle-src/rattle/antt/lib` and `../rattle-src/rattle/antt/lib/native` to `/rattle/antt/lib` and
+`/rattle/antt/lib/native`; no `.antt` file was changed.
+
+| Check | Verdict | Build 4 | Build 5 |
+|---|---|---|---|
+| `antt check --no-cache src` on `std`: 85 modules, 2,178 declarations | accepted | 0.5 s, 99 MiB, 141 MiB | 0.5 s, 102 MiB, 138 MiB |
+| `antt check --no-cache src` on svm-antt: 9 modules, 306 declarations | accepted | 0.8 s, 116 MiB, 122 MiB | 0.7 s, 112 MiB, 120 MiB |
+| `antt check src` on `std`, into an empty cache | accepted | 0.7 s, 123 MiB, 135 MiB | 0.6 s, 124 MiB, 136 MiB |
+| `antt-core --kernel proved --show std.Nat.add_comm` on that cache: 6,343 items | passed | 0.1 s, 0 MiB, 27 MiB | 0.1 s, 0 MiB, 29 MiB |
+| `antt check src` on svm-antt, into an empty cache | accepted | 1.0 s, 120 MiB, 138 MiB | 0.8 s, 134 MiB, 145 MiB |
+| `antt-core --kernel proved --allow-native-ext nat --show svm.Serial.runB-refines` on that cache | passed | 0.1 s, 0 MiB, 30 MiB | 0.1 s, 0 MiB, 30 MiB |
+| `tests/false-proofs.sh`: 8 refused, 8 twins accepted | 16 of 16 `ok` | each run at most 0.1 s, 35 MiB of `memory.peak` | the same |
+
+A cell gives the wall time, the peak anonymous memory and `memory.peak`, as `measure` printed them. `antt-core`
+printed the statement of `std.Nat.add_comm` as
+`(n : "std.Nat.ℕ") → (m : "std.Nat.ℕ") → "std.Path.◌≡◌" {0} "std.Nat.ℕ" ("std.Nat.◌+◌" n m) ("std.Nat.◌+◌" m n)`,
+resting on 9 other items and no axiom, and that of `svm.Serial.runB-refines` resting on 1,772 other items, 423 of
+them answered by native code, and no axiom.
+
+## What is not covered
+
+- RQ-VER-017 asks that the slow kernel recheck every published verdict. This folder gives the means and has used it
+  on two theorems; nothing yet publishes verdicts or checks that each was rechecked.
+- The channel manifest of the Rust toolchain is trusted as static.rust-lang.org serves it, over HTTPS.
+- All five builds ran on the same machine, for linux/arm64. A build on another machine, or on x86-64 Linux, where
+  AnTT is mainly tested, has not been tried.
+- The base image is trusted as Docker Hub serves it under its digest; it was not rebuilt from its sources.
+- AnTT's own trusted base, which its README lists (the fast kernel, the cache, native extensions, `libc`,
+  `num-bigint`, `mimalloc` and the Rust toolchain), is trusted here as well.
+- A checkout can change between `check-rattle` and the end of a build or a run; the container mounts it read only,
+  but the host can still write to it.
