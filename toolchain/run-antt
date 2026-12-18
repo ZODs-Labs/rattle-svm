@@ -1,0 +1,62 @@
+#!/bin/sh
+# run-antt FOLDER antt|antt-core [ARGUMENT...]: verifies the checkout, then runs the built program in FOLDER in the
+# build's image and exits with its status; toolchain/README.md gives the paths inside the container.
+# shellcheck source-path=SCRIPTDIR
+set -eu
+set -o pipefail
+
+toolchain=$(cd "$(dirname "$0")" && pwd -P)
+# shellcheck source=host.sh
+. "$toolchain/host.sh"
+
+[ "$#" -ge 2 ] || refuse "usage: run-antt FOLDER antt|antt-core [ARGUMENT...]"
+[ -d "$1" ] || refuse "$1 is not a folder."
+folder=$(cd "$1" && pwd -P)
+program=$2
+shift 2
+case $program in
+  antt | antt-core) ;;
+  *) refuse "PROGRAM must be antt or antt-core, not $program." ;;
+esac
+
+# A test of this folder that runs many checks verifies the checkout once, and sets RATTLE_CHECKED to what check-rattle
+# printed for its own calls alone; anyone can set it, so nothing else should.
+if [ -n "${RATTLE_CHECKED:-}" ] && [ -d "${RATTLE_DIR:-}" ] &&
+  [ "$(cd "$RATTLE_DIR" && pwd -P)" = "$RATTLE_CHECKED" ]; then
+  rattle=$RATTLE_CHECKED
+else
+  rattle=$("$toolchain/check-rattle") || exit 1
+fi
+[ -n "${TOOLCHAIN_OUT:-}" ] || refuse "TOOLCHAIN_OUT is not set. Set it to the folder that build-antt filled."
+out=$(cd "$TOOLCHAIN_OUT" && pwd -P) || refuse "TOOLCHAIN_OUT=$TOOLCHAIN_OUT is not a folder."
+[ -f "$out/bin.sha256" ] && [ -f "$out/image.id" ] && [ -f "$out/rattle.rev" ] ||
+  refuse "TOOLCHAIN_OUT=$out holds no finished build. Run toolchain/build-antt first."
+cmp -s "$out/rattle.rev" "$toolchain/rattle.rev" ||
+  refuse "the build in $out is of another pin than toolchain/rattle.rev. Build again."
+(cd "$out/bin" && sha256sum --check --status ../bin.sha256) ||
+  refuse "the programs in $out/bin are not the ones that build-antt wrote. Build again."
+image=$(cat "$out/image.id")
+docker image inspect "$image" >/dev/null 2>&1 ||
+  refuse "docker no longer holds the build's image $image. Build again."
+
+if [ -n "${ANTT_CACHE_DIR:-}" ]; then
+  cache=$(outside_repositories ANTT_CACHE_DIR "$ANTT_CACHE_DIR" "$rattle")
+  [ -d "$cache" ] || refuse "ANTT_CACHE_DIR=$ANTT_CACHE_DIR is not a folder."
+else
+  cache=$(mktemp -d "$out/cache.XXXXXX")
+  trap 'rm -rf "$cache"' EXIT
+fi
+
+case $folder/ in
+  "$rattle"/*) workdir=/rattle${folder#"$rattle"} ;;
+  *) workdir=/work ;;
+esac
+
+status=0
+docker run --rm --network none \
+  --cpus="$container_cpus" --memory="$container_memory" --memory-swap="$container_memory" \
+  --user "$(id -u):$(id -g)" --env HOME=/tmp --env ANTT_CACHE_DIR=/cache \
+  --mount "type=bind,src=$folder,dst=/work,readonly" --mount "type=bind,src=$rattle,dst=/rattle,readonly" \
+  --mount "type=bind,src=$out/bin,dst=/opt/antt,readonly" --mount "type=bind,src=$cache,dst=/cache" \
+  --workdir "$workdir" "$image" measure "/opt/antt/$program" "$@" || status=$?
+exit "$status"
