@@ -1,0 +1,62 @@
+#!/bin/sh
+# build-antt: builds antt and antt-core from the Rattle checkout in RATTLE_DIR, inside the pinned container,
+# into the empty or new folder TOOLCHAIN_OUT, and records the build's wall time and peak memory there.
+# shellcheck source-path=SCRIPTDIR
+set -eu
+set -o pipefail
+
+toolchain=$(cd "$(dirname "$0")" && pwd -P)
+# shellcheck source=host.sh
+. "$toolchain/host.sh"
+
+rattle=$("$toolchain/check-rattle") || exit 1
+out=$(outside_repositories TOOLCHAIN_OUT "${TOOLCHAIN_OUT:-}" "$rattle")
+if [ -e "$out" ] && [ ! -d "$out" ]; then
+  refuse "TOOLCHAIN_OUT=$out is not a folder."
+elif [ -e "$out" ] && [ -n "$(ls -A "$out")" ]; then
+  refuse "TOOLCHAIN_OUT=$out is not empty. Every build starts clean: remove it, or name a new folder."
+fi
+mkdir -p "$out"
+
+rust=$(sed -n 's/^channel = "\([^"]*\)"$/\1/p' "$rattle/antt/rust-toolchain.toml")
+[ -n "$rust" ] || refuse "$rattle/antt/rust-toolchain.toml names no channel."
+# mimalloc's C code holds __DATE__ and __TIME__, which gcc takes from SOURCE_DATE_EPOCH when it is set (the GCC manual,
+# "Environment Variables Affecting GCC").
+source_date_epoch=0
+# An image whose only tag moves to a later build can be deleted, so each TOOLCHAIN_OUT gets a tag of its own.
+tag=rattle-svm-toolchain:$(printf '%s' "$out" | sha256sum | cut -c1-16)
+
+printf 'build-antt: building the image, log in %s/image.log\n' "$out" >&2
+docker build --no-cache --progress=plain --build-arg "RUST_TOOLCHAIN=$rust" --iidfile "$out/image.id" \
+  --tag "$tag" "$toolchain" >"$out/image.log" 2>&1 ||
+  refuse "the image did not build: see $out/image.log"
+image=$(cat "$out/image.id")
+
+# in_container NETWORK COMMAND...: runs COMMAND in antt's folder, with the checkout read only and $out at /out.
+in_container() {
+  network=$1
+  shift
+  docker run --rm --network "$network" \
+    --cpus="$container_cpus" --memory="$container_memory" --memory-swap="$container_memory" \
+    --user "$(id -u):$(id -g)" --env HOME=/tmp --env CARGO_HOME=/out/cargo-home \
+    --env CARGO_TARGET_DIR=/out/target --env CARGO_BUILD_JOBS="$container_cpus" \
+    --env SOURCE_DATE_EPOCH="$source_date_epoch" \
+    --mount "type=bind,src=$rattle,dst=/rattle,readonly" --mount "type=bind,src=$out,dst=/out" \
+    --workdir /rattle/antt "$image" "$@"
+}
+
+printf 'build-antt: fetching the crates that Cargo.lock pins, log in %s/fetch.log\n' "$out" >&2
+in_container bridge cargo fetch --locked >"$out/fetch.log" 2>&1 ||
+  refuse "the crates were not fetched: see $out/fetch.log"
+
+printf 'build-antt: building with no network, log in %s/build.log\n' "$out" >&2
+in_container none measure cargo build --offline --locked --release --verbose -p antt -p antt-core \
+  >"$out/build.log" 2>&1 || refuse "the build failed: see $out/build.log"
+grep '^measure: ' "$out/build.log" >&2 || refuse "the build log has no line from measure: see $out/build.log"
+"$toolchain/check-overflow-checks" "$out/build.log"
+
+mkdir "$out/bin"
+cp "$out/target/release/antt" "$out/target/release/antt-core" "$out/bin/"
+cp "$toolchain/rattle.rev" "$out/rattle.rev"
+(cd "$out/bin" && sha256sum antt antt-core) >"$out/bin.sha256"
+cat "$out/bin.sha256" >&2
