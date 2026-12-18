@@ -1,0 +1,5 @@
+# Native extensions that check-proofs allows: one per line, the path of a tracked antt-project.json,
+# a space, and an entry of its "native-extensions". Only the toolchain's false proofs need any.
+toolchain/tests/false-proofs/native-not-allowed/twin/antt-project.json nat
+toolchain/tests/false-proofs/native-wraparound/refused/antt-project.json nat
+toolchain/tests/false-proofs/native-wraparound/twin/antt-project.json nat

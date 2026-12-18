@@ -1,0 +1,8 @@
+# Axioms and holes that check-proofs allows: one per line, the path of a tracked file, a space, and
+# what it may hold there. In an antt-project.json, an entry of its "axioms"; in an AnTT file, the
+# name of an axiom it declares, or a hole as written, such as ?gap. Only the toolchain's false
+# proofs need any: each shows AnTT refusing, or its twin accepting, exactly this.
+toolchain/tests/false-proofs/axiom-not-allowed/refused/src/Lib.antt chosen
+toolchain/tests/false-proofs/axiom-not-allowed/twin/antt-project.json probe.chosen
+toolchain/tests/false-proofs/axiom-not-allowed/twin/src/Lib.antt chosen
+toolchain/tests/false-proofs/hole/refused/src/Lib.antt ?gap
