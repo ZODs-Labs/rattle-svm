@@ -25,7 +25,6 @@ fn read_vectors(arguments: &[&Path]) -> io::Result<Output> {
         .output()
 }
 
-/// Verifies RQ-VER-023, RQ-VER-025.
 #[test]
 #[ignore = "reads the pinned vectors, which verify/vectors/fetch places in RATTLE_SVM_VECTORS"]
 fn prints_the_golden_counts_of_the_pinned_serialization_vectors() {
