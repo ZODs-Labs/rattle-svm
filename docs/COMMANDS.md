@@ -13,6 +13,11 @@ that limiter, with a deadline.
 | Runs every check of the standard, prints which ran, passed, failed or were skipped, and succeeds only when every check ran and passed | `tools/check-all` | The repository root |
 | Runs only the checks named | `tools/check-all check-layers check-trace` | The repository root |
 | Regenerates `docs/assurance/TRACE.md` from the requirements, hazards and nonconformances, the doc lines of tests and proofs, and commit trailers | `tools/trace` | The repository root |
+| Checks that a Rattle checkout is at the commit and tree that `toolchain/rattle.rev` pins | `RATTLE_DIR=<checkout> toolchain/check-rattle` | The repository root. About 10 seconds |
+| Builds AnTT from the pinned Rattle checkout in a container pinned by digest, and records time, memory and the binaries' SHA-256 | `RATTLE_DIR=<checkout> TOOLCHAIN_OUT=<empty folder outside every repository> toolchain/build-antt` | The repository root. About 9 minutes, 9.4 GiB, 6 CPUs; the one command allowed past the 600-second limit |
+| Checks an AnTT project with the built checker | `toolchain/run-antt <folder> antt check --no-cache src` | The repository root. A project mounts AnTT's library at `/rattle/antt/lib` |
+| Rechecks a theorem with AnTT's slow kernel | `ANTT_CACHE_DIR=<folder> toolchain/run-antt <folder> antt-core --kernel proved --show <name> /cache` | The repository root, after `antt check` has filled the cache |
+| Runs the toolchain's own tests | `toolchain/tests/<name>.sh` | The repository root. Times are in `toolchain/README.md` |
 
 Both are short POSIX `sh` wrappers around the Rust workspace in `tools/`, built with `--locked`.
 
