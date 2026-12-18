@@ -36,6 +36,7 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | RQ-PLAT-015 | The counter's guarantee shall have a witness that the loader allows and on which the counter succeeds, and broken twins that each fail to prove. | RQ-PLAT-014 | HZ-3 | T2 | Proof, Test |
 | RQ-PLAT-016 | Each row of the Solana system-call table shall refuse every reply in a kept set of replies that no validator gives and that the row exists to refuse. | RQ-PLAT-013 | HZ-2 | T1 | Test |
 | RQ-PLAT-017 | Each system call that a crate may declare shall be proved to fit its row of the Solana system-call table. | RQ-PLAT-007 | HZ-2 | T2 | Proof |
+| RQ-PLAT-018 | The Solana loader shall serialize the invoked program's own account as read-only unless the upgradeable loader is present, and a repeated instruction account with the OR of its occurrences' signer and writable flags. | RQ-PLAT-005 | HZ-2 | T1 | Test |
 
 ## Compiler
 
@@ -87,3 +88,4 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | RQ-VER-041 | The runner shall print no trace when the runtime holds different account states after a failed run than before it. | RQ-VER-020 | HZ-1, HZ-2 | T1 | Test |
 | RQ-VER-042 | The runner shall refuse an input account that has zero lamports together with any data, an owner other than the all-zero key, or the executable flag. | RQ-VER-018 | HZ-2 | T1 | Test |
 | RQ-VER-046 | `verify/` shall keep beside its recorded traces a record of the environment that made them, and a test shall fail when the runner's environment differs from it. | RQ-VER-021 | HZ-7 | T1 | Test |
+| RQ-VER-047 | The vector fetch shall refuse a checkout that holds a link, a special file, or a path with a character outside `A-Z a-z 0-9 . _ + = @ -`. | RQ-VER-024 | HZ-7 | T1 | Test |
