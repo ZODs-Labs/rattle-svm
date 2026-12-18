@@ -21,6 +21,10 @@ that limiter, with a deadline.
 | Runs one instruction of a program in LiteSVM and prints its trace in the format of seam S5 | `cargo run --locked -p litesvm-runner --bin simulate -- <request.jsonl> [<key>=<program.so>]...` | `verify/`, with `CARGO_TARGET_DIR` outside the repository |
 | Prints the record of the environment that the simulator fixes | `cargo run --locked -p litesvm-runner --bin simulate -- --environment` | `verify/` |
 | Lints and tests the simulator | `cargo fmt --check`, then `cargo clippy --locked --all-targets` and `cargo test --locked` | `verify/` |
+| Fetches the conformance vectors at the pinned commits and checks their tree hashes | `RATTLE_SVM_VECTORS=<folder outside every repository> verify/vectors/fetch` | The repository root. About a minute the first time, ten seconds after |
+| Tests the fetch against local repositories | `verify/vectors/test-fetch` | The repository root. About ten seconds |
+| Reads every serialization vector, or refuses it with a reason, and prints the counts | `cargo run --locked -p vectors --bin read-vectors -- "$RATTLE_SVM_VECTORS/test-vectors/stable/vm_serialization/fixtures"` | `verify/` |
+| Tests the reader, its golden counts included | `cargo test --locked -p vectors -- --include-ignored` | `verify/`, with `RATTLE_SVM_VECTORS` set |
 
 Both are short POSIX `sh` wrappers around the Rust workspace in `tools/`, built with `--locked`.
 
