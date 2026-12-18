@@ -6,6 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[[bin]]
+name = "simulate"
+path = "src/main.rs"
+
 [dependencies]
 agave-feature-set.workspace = true
 litesvm.workspace = true

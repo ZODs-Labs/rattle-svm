@@ -6,7 +6,26 @@ code from the rest of the repository.
 | Crate | What it is |
 |---|---|
 | `runner` | The Runner port and the trace format (`docs/seams/trace.md`): what a run is given, what it returns, and how both are written and read |
-| `litesvm-runner` | The first adapter of the port: runs programs in LiteSVM, as ADR-0006 decides |
+| `litesvm-runner` | The first adapter of the port: runs programs in LiteSVM, as ADR-0006 decides, and the `simulate` command |
+
+## The `simulate` command
+
+```
+cargo run --locked --release -p litesvm-runner --bin simulate -- <request.jsonl> [<program-key>=<program.so>]...
+```
+
+It deploys each `<program.so>` at its key with the upgradeable loader, runs the request, and prints the trace to
+standard output. It prints no trace and exits with status 1 when the request is refused, a program does not load, or
+the runtime reports a run that a trace cannot describe; the message on standard error says which. The fee payer is
+the runner's own key, `JAQ5MVHbCkSYRzXunsrNuM2m1LS859PGveHfoYPAmcvZ`, which no request may name.
+
+## Golden traces
+
+`litesvm-runner/tests/requests/` holds requests to the Token and Associated Token Account programs that LiteSVM
+ships, and
+`litesvm-runner/tests/golden/` the trace of each, recorded with
+`simulate tests/requests/<name>.request.jsonl > tests/golden/<name>.jsonl` from `litesvm-runner/`.
+A golden file changes only in a commit that says why.
 
 ## Request files
 

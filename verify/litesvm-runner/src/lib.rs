@@ -584,6 +584,17 @@ mod tests {
 
     /// Verifies RQ-VER-018.
     #[test]
+    fn pays_fees_from_the_key_that_the_readme_names() {
+        let readme = include_str!("../../README.md");
+        assert!(readme.contains(&format!("`{FEE_PAYER}`")));
+        assert_eq!(
+            FEE_PAYER.to_string(),
+            "JAQ5MVHbCkSYRzXunsrNuM2m1LS859PGveHfoYPAmcvZ"
+        );
+    }
+
+    /// Verifies RQ-VER-018.
+    #[test]
     fn lists_each_account_once_in_the_order_it_first_appears() {
         let metas =
             [key(3), key(1), key(3), key(2), key(1)].map(|pubkey| AccountMeta::new(pubkey, false));
