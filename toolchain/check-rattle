@@ -1,0 +1,65 @@
+#!/bin/sh
+# check-rattle: prints the absolute path of the Rattle checkout in RATTLE_DIR, or refuses it unless its commit
+# and its files are exactly those that toolchain/rattle.rev pins.
+# shellcheck source-path=SCRIPTDIR
+set -eu
+set -o pipefail
+
+toolchain=$(cd "$(dirname "$0")" && pwd -P)
+# shellcheck source=host.sh
+. "$toolchain/host.sh"
+pin=$toolchain/rattle.rev
+# A caller's git variables would point every git command below at another repository.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR
+
+# pinned KEY LENGTH: the value of the one line "KEY VALUE" in rattle.rev, which must be LENGTH lowercase hex digits.
+pinned() {
+  value=$(sed -n "s/^$1 //p" "$pin")
+  case $value in
+    *[!0-9a-f]* | "") refuse "$pin has no line \"$1\" followed by lowercase hex digits" ;;
+  esac
+  [ "${#value}" -eq "$2" ] || refuse "$pin: \"$1\" should have $2 hex digits, not ${#value}"
+  printf '%s\n' "$value"
+}
+
+# first_lines TEXT: the first five lines of TEXT, each indented, and how many more there were.
+first_lines() {
+  printf '%s\n' "$1" | sed -n '1,5s/^/    /p'
+  count=$(printf '%s\n' "$1" | wc -l | tr -d ' ')
+  [ "$count" -le 5 ] || printf '    and %d more\n' "$((count - 5))"
+}
+
+commit=$(pinned commit 40)
+tree=$(pinned tree-sha256 64)
+
+[ -n "${RATTLE_DIR:-}" ] ||
+  refuse "RATTLE_DIR is not set. Set it to a checkout of https://github.com/anthropics/rattle at commit $commit."
+[ -d "$RATTLE_DIR" ] || refuse "RATTLE_DIR=$RATTLE_DIR is not a directory."
+rattle=$(cd "$RATTLE_DIR" && pwd -P)
+
+top=$(git -C "$rattle" rev-parse --show-toplevel 2>&1) ||
+  refuse "RATTLE_DIR=$RATTLE_DIR is not a git checkout. git said: $top"
+[ "$(cd "$top" && pwd -P)" = "$rattle" ] ||
+  refuse "RATTLE_DIR=$RATTLE_DIR lies inside the git checkout $top. Set RATTLE_DIR to the checkout's top folder."
+
+head=$(git -C "$rattle" rev-parse --verify --quiet 'HEAD^{commit}') ||
+  refuse "RATTLE_DIR=$RATTLE_DIR has no commit checked out."
+[ "$head" = "$commit" ] ||
+  refuse "RATTLE_DIR is at commit $head, but toolchain/rattle.rev pins $commit. Run: git -C '$rattle' checkout --detach $commit"
+
+# GIT_OPTIONAL_LOCKS=0 keeps git status from rewriting the checkout's index.
+changes=$(GIT_OPTIONAL_LOCKS=0 git -C "$rattle" status --porcelain=v1 --untracked-files=all --ignored=matching \
+  --ignore-submodules=none)
+tracked=$(printf '%s\n' "$changes" | grep -v -e '^??' -e '^!!' -e '^$' || true)
+[ -z "$tracked" ] || refuse "RATTLE_DIR has changes to tracked files:
+$(first_lines "$tracked")"
+untracked=$(printf '%s\n' "$changes" | grep -e '^??' -e '^!!' || true)
+[ -z "$untracked" ] || refuse "RATTLE_DIR holds files that git does not track, ignored ones included:
+$(first_lines "$untracked")"
+
+found=$("$toolchain/tree-hash" "$rattle")
+[ "$found" = "$tree" ] ||
+  refuse "The files in RATTLE_DIR hash to $found, but toolchain/rattle.rev pins $tree, though git shows no change.
+    A file may differ from what git records under skip-worktree or assume-unchanged: git -C '$rattle' ls-files -v | grep -v '^H'"
+
+printf '%s\n' "$rattle"
