@@ -5,8 +5,10 @@ use std::collections::BTreeSet;
 use check::LineNumber;
 
 mod clike;
+mod hash;
 
 pub(crate) use clike::lex_clike;
+pub(crate) use hash::{HashStyle, lex_hash};
 
 /// What a comment is for, which decides the rules it meets.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -7,7 +7,8 @@
 //! block. A doc comment is judged only for requirement IDs. A binary file is not judged.
 //!
 //! Checked by hand, because a machine cannot see it without false alarms: a comment that says
-//! what the code does, history words such as "previously", and names of people.
+//! what the code does, history words such as "previously", and names of people. Heredoc bodies in
+//! shell and block scalars in YAML are judged as if their `#` lines were comments.
 
 mod lex;
 mod rules;
@@ -28,7 +29,7 @@ pub fn judge_file(path: &str, contents: &[u8]) -> Vec<Finding> {
         return Vec::new();
     }
     let text = String::from_utf8_lossy(contents);
-    let syntax = Syntax::of(path);
+    let syntax = Syntax::of(path, &text);
     let mut findings = rules::judge_ticket_ids(path, &text);
     findings.extend(rules::judge_comments(path, &syntax.lex(&text)));
     findings

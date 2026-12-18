@@ -7,6 +7,12 @@ fn one_line_comments(body: &str) -> Vec<(&'static str, String)> {
     vec![
         ("src/a.rs", format!("fn main() {{}}\n//{body}\n")),
         ("src/a.rt", format!("fn main() {{}}\n/*{body} */\n")),
+        ("run.sh", format!("echo a\n#{body}\n")),
+        ("tools/check-all", format!("#!/bin/sh\n#{body}\nexec x\n")),
+        ("Cargo.toml", format!("a = 1\n#{body}\n")),
+        ("ci.yml", format!("a: 1\n#{body}\n")),
+        ("BUILD.bazel", format!("x = 1\n#{body}\n")),
+        ("Containerfile", format!("FROM x\n#{body}\n")),
     ]
 }
 
@@ -15,6 +21,11 @@ fn long_comments() -> Vec<(&'static str, &'static str)> {
     vec![
         ("a.rs", "x();\n// a\n// b\n// c\n// d\n"),
         ("a.rt", "x();\n/* a\nb\nc\nd */\n"),
+        ("a.sh", "x\n# a\n# b\n# c\n# d\n"),
+        ("a.toml", "x = 1\n# a\n# b\n# c\n# d\n"),
+        ("a.yaml", "x: 1\n# a\n# b\n# c\n# d\n"),
+        ("a.bzl", "x = 1\n# a\n# b\n# c\n# d\n"),
+        ("Dockerfile", "FROM x\n# a\n# b\n# c\n# d\n"),
     ]
 }
 
@@ -64,7 +75,7 @@ fn refuses_commented_out_code_in_a_line_comment_of_every_syntax_with_one() {
         .into_iter()
         .filter(|(path, _)| !["src/a.rt"].contains(path))
         .collect();
-    assert_eq!(files.len(), 1);
+    assert_eq!(files.len(), 7);
     assert_one_finding_on_line_2(&files);
 }
 
@@ -116,6 +127,11 @@ fn passes_clean_files_of_every_syntax() {
             "#!/bin/sh\n# Why this runs first.\necho \"a # b\" $# ${#x}\n",
         ),
         (
+            "Cargo.toml",
+            "[package]\nname = \"a # b\"\n# Why this lint is on.\n",
+        ),
+        ("ci.yml", "run: echo it's # a reason\nurl: http://x/#y\n"),
+        (
             "A.antt",
             "-- Verifies RQ-PLAT-002.\nx : ℕ\nx = 1 {- a {- b -} c -}\ns = \"-- no\"\n",
         ),
@@ -123,6 +139,7 @@ fn passes_clean_files_of_every_syntax() {
             "README.md",
             "```\n<!-- let x = 1; -->\n```\n`<!-- no -->` <!-- Why. -->\n",
         ),
+        ("Dockerfile", "FROM x\nRUN echo a # not a comment;\n"),
     ] {
         assert_eq!(
             judge_file(path, text.as_bytes()),
