@@ -25,9 +25,11 @@ fn judge_repository() -> Result<Vec<Finding>, CannotRun> {
     let mut findings = Vec::new();
     for commit in repository.commits_after(&base)? {
         let changes = repository.changes(&commit.id)?;
+        let tree = repository.tree_paths(&commit.id)?;
         findings.extend(judge_commit(&Recorded {
             commit: &commit,
             changes: &changes,
+            tree: &tree,
         }));
     }
     Ok(findings)
