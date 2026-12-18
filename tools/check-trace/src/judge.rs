@@ -7,9 +7,11 @@ use std::path::Path;
 use check::git::{Change, Commit, CommitId};
 use check::ids::{Id, IdKind, parse_list};
 use check::message::{Message, TrailerKey};
+use check::paths::has_extension;
 use check::{CannotRun, Finding, LineNumber, Location};
 
 use crate::citations::{Citation, read_citations};
+use crate::crates::reached_rust_files;
 use crate::records::{
     DEVIATIONS_PATH, Entry, HAZARDS_PATH, NONCONFORMANCES_PATH, REQUIREMENTS_PATH, Requirement,
     read_deviations, read_hazards, read_nonconformances, read_requirements,
@@ -292,11 +294,16 @@ fn parent_cycles(requirements: &[Requirement]) -> Vec<Finding> {
 }
 
 fn read_all_citations(snapshot: &Snapshot, known: &Known<'_>) -> (Vec<Citation>, Vec<Finding>) {
+    let reached = reached_rust_files(snapshot);
     let mut citations = Vec::new();
     let mut findings = Vec::new();
     for (path, text) in &snapshot.files {
         let (found, problems) = read_citations(path, text);
         findings.extend(problems);
+        if has_extension(path, "rs") && !reached.contains(path) {
+            findings.extend(found.iter().map(|citation| never_runs(path, citation)));
+            continue;
+        }
         for citation in &found {
             findings
                 .extend(known.missing(&citation.requirement, &Location::line(path, citation.line)));
@@ -304,6 +311,14 @@ fn read_all_citations(snapshot: &Snapshot, known: &Known<'_>) -> (Vec<Citation>,
         citations.extend(found);
     }
     (citations, findings)
+}
+
+fn never_runs(path: &str, citation: &Citation) -> Finding {
+    Finding::refusal(
+        Location::line(path, citation.line),
+        "the test below this Verifies line is in a file that no `mod` of its crate reaches, so it never runs",
+        "Declare the file with `mod` in its crate, or cite the requirement from a test that runs",
+    )
 }
 
 fn read_commit_citations(

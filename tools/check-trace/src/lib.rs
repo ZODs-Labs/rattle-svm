@@ -11,6 +11,7 @@
 //! testable, and that a test verifies what its `Verifies` line says.
 
 mod citations;
+mod crates;
 mod judge;
 mod records;
 mod tables;

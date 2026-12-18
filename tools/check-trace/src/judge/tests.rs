@@ -49,8 +49,8 @@ fn problems(snapshot: &Snapshot) -> Vec<String> {
 #[test]
 fn passes_records_whose_every_citation_exists() {
     let snapshot = with_file(
-        snapshot(),
-        "tools/a.rs",
+        with_file(snapshot(), "tools/t/Cargo.toml", ""),
+        "tools/t/tests/a.rs",
         "/// Verifies RQ-VER-002.\n#[test]\nfn t() {}\n",
     );
     let snapshot = with_commit(
@@ -136,14 +136,14 @@ fn refuses_a_nonconformance_that_names_a_missing_requirement() {
 #[test]
 fn refuses_a_test_that_verifies_a_missing_requirement() {
     let snapshot = with_file(
-        snapshot(),
-        "tools/a.rs",
+        with_file(snapshot(), "tools/t/Cargo.toml", ""),
+        "tools/t/tests/a.rs",
         "/// Verifies RQ-VER-099.\n#[test]\nfn t() {}\n",
     );
     assert_eq!(
         problems(&snapshot),
         [
-            "tools/a.rs:1: check-trace: RQ-VER-099 is cited and does not exist in docs/assurance/REQUIREMENTS.md. Cite an ID that exists, or add it."
+            "tools/t/tests/a.rs:1: check-trace: RQ-VER-099 is cited and does not exist in docs/assurance/REQUIREMENTS.md. Cite an ID that exists, or add it."
         ]
     );
 }
@@ -180,4 +180,24 @@ fn finds_an_adr_only_by_its_own_file_in_docs_adr() {
     assert_eq!(problems(&with_commit(other, message)).len(), 1);
     let own = with_file(snapshot(), "docs/adr/0003-x-details.md", "x");
     assert_eq!(problems(&with_commit(own, message)), Vec::<String>::new());
+}
+
+/// Verifies RQ-VER-049.
+#[test]
+fn refuses_a_verifies_line_in_a_file_its_crate_never_reaches() {
+    let snapshot = with_file(snapshot(), "verify/runner/Cargo.toml", "");
+    let snapshot = with_file(snapshot, "verify/runner/src/lib.rs", "pub mod run;\n");
+    let snapshot = with_file(snapshot, "verify/runner/src/run.rs", "");
+    let snapshot = with_file(
+        snapshot,
+        "verify/runner/src/orphan.rs",
+        "/// Verifies RQ-VER-002.\n#[test]\nfn never_runs() {\n    assert!(false);\n}\n",
+    );
+    assert_eq!(
+        problems(&snapshot),
+        [
+            "verify/runner/src/orphan.rs:1: check-trace: the test below this Verifies line is in a file that no `mod` of its crate reaches, so it never runs. Declare the file with `mod` in its crate, or cite the requirement from a test that runs."
+        ]
+    );
+    assert_eq!(assess(&snapshot).unwrap().citations, Vec::<Citation>::new());
 }
