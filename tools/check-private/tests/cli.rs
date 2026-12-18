@@ -6,6 +6,7 @@ use std::io;
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
+use check::git::CommitId;
 use check::sandbox::ThrowawayRepository;
 
 /// A list file outside the repository, removed when dropped.
@@ -36,6 +37,10 @@ fn repository(name: &str) -> io::Result<ThrowawayRepository> {
 }
 
 fn run(sandbox: &ThrowawayRepository, list: Option<&std::path::Path>) -> io::Result<Output> {
+    check_private(sandbox, list).output()
+}
+
+fn check_private(sandbox: &ThrowawayRepository, list: Option<&std::path::Path>) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_check-private"));
     command
         .current_dir(sandbox.root())
@@ -43,7 +48,17 @@ fn run(sandbox: &ThrowawayRepository, list: Option<&std::path::Path>) -> io::Res
     if let Some(path) = list {
         command.env("RATTLE_SVM_PRIVATE_WORDS", path);
     }
-    command.output()
+    command
+}
+
+/// A repository whose last commit names zorblat in its body, and whose files name no word.
+fn repository_with_a_word_in_a_body(name: &str) -> io::Result<(ThrowawayRepository, CommitId)> {
+    let sandbox = ThrowawayRepository::create(name)?;
+    sandbox.write("docs/a.md", "plain\n")?;
+    sandbox.commit("first\n\nA body.\n")?;
+    sandbox.write("docs/b.md", "plain\n")?;
+    let stored = sandbox.commit("second\n\nReviewed by zorblat.\n")?;
+    Ok((sandbox, stored))
 }
 
 fn text(bytes: &[u8]) -> String {
@@ -134,4 +149,46 @@ fn passes_a_repository_with_no_private_word() {
     let output = run(&sandbox, Some(&list.0)).unwrap();
     assert_eq!(output.status.code(), Some(0));
     assert_eq!(text(&output.stdout), "");
+}
+
+/// Verifies RQ-VER-052.
+#[test]
+fn fails_on_a_word_in_a_commit_message_that_a_replace_ref_hides() {
+    let (sandbox, stored) = repository_with_a_word_in_a_body("cli-replaced").unwrap();
+    let clean = sandbox
+        .commit_aside("second\n\nReviewed by nobody.\n", &[])
+        .unwrap();
+    sandbox.replace(&stored, &clean).unwrap();
+    let list = ListFile::create("replaced", "zorblat\n").unwrap();
+    let output = run(&sandbox, Some(&list.0)).unwrap();
+    assert_eq!(
+        text(&output.stdout),
+        format!(
+            "commit {}:3: check-private: the message holds word 1 of the private-word list. Reword the commit before it lands.\n",
+            stored.short()
+        )
+    );
+    assert_eq!(output.status.code(), Some(1));
+}
+
+/// Verifies RQ-VER-052.
+#[test]
+fn judges_its_own_repository_whatever_git_dir_the_caller_sets() {
+    let (sandbox, stored) = repository_with_a_word_in_a_body("cli-git-dir").unwrap();
+    let other = ThrowawayRepository::create("cli-git-dir-other").unwrap();
+    other.write("docs/a.md", "plain\n").unwrap();
+    other.commit("first\n\nA body.\n").unwrap();
+    let list = ListFile::create("git-dir", "zorblat\n").unwrap();
+    let output = check_private(&sandbox, Some(&list.0))
+        .env("GIT_DIR", other.root().join(".git"))
+        .output()
+        .unwrap();
+    assert_eq!(
+        text(&output.stdout),
+        format!(
+            "commit {}:3: check-private: the message holds word 1 of the private-word list. Reword the commit before it lands.\n",
+            stored.short()
+        )
+    );
+    assert_eq!(output.status.code(), Some(1));
 }

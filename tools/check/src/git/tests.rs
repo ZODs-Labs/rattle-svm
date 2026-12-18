@@ -110,3 +110,40 @@ fn reads_no_commit_in_a_repository_without_one() {
     let repository = Repository::open(sandbox.root()).unwrap();
     assert_eq!(repository.commits().unwrap(), Vec::<Commit>::new());
 }
+
+/// Verifies RQ-VER-052.
+#[test]
+fn reads_each_commit_as_stored_whatever_a_replace_ref_shows() {
+    let sandbox = ThrowawayRepository::create("replaced").unwrap();
+    sandbox.write("a.md", "1").unwrap();
+    let base = sandbox.commit("base\n").unwrap();
+    sandbox.write("a.md", "2").unwrap();
+    let stored = sandbox.commit("stored\n\nThe body as stored.\n").unwrap();
+    let shown = sandbox
+        .commit_aside("shown\n\nAnother body.\n", std::slice::from_ref(&base))
+        .unwrap();
+    sandbox.replace(&stored, &shown).unwrap();
+    let repository = Repository::open(sandbox.root()).unwrap();
+    let messages: Vec<String> = (repository.commits().unwrap().into_iter())
+        .map(|commit| commit.message)
+        .collect();
+    assert_eq!(messages, ["base\n", "stored\n\nThe body as stored.\n"]);
+}
+
+/// Verifies RQ-VER-052.
+#[test]
+fn reads_the_history_as_stored_whatever_a_graft_says() {
+    let sandbox = ThrowawayRepository::create("grafted").unwrap();
+    sandbox.write("a.md", "1").unwrap();
+    let first = sandbox.commit("first\n").unwrap();
+    sandbox.write("a.md", "2").unwrap();
+    sandbox.commit("hidden\n").unwrap();
+    sandbox.write("a.md", "3").unwrap();
+    let last = sandbox.commit("last\n").unwrap();
+    sandbox.graft(&last, &[first]).unwrap();
+    let repository = Repository::open(sandbox.root()).unwrap();
+    let messages: Vec<String> = (repository.commits().unwrap().into_iter())
+        .map(|commit| commit.message)
+        .collect();
+    assert_eq!(messages, ["first\n", "hidden\n", "last\n"]);
+}

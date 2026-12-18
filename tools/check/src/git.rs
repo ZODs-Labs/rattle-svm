@@ -17,14 +17,47 @@ use records::{LOG_FORMAT, parse_log, parse_numstat, parse_paths, parse_tree};
 /// The largest tracked file a check reads: 32 MiB.
 pub const MAX_FILE_BYTES: u64 = 32 * 1024 * 1024;
 
-/// Settings that keep git's output the same whatever the user's configuration says.
-const STABLE_OUTPUT: [&str; 6] = [
+/// Settings that keep git's output the same whatever the repository's configuration says. Git
+/// warns on every read of a graft file, which [`ISOLATED`] names, so that warning is off.
+const STABLE_OUTPUT: [&str; 8] = [
     "-c",
     "core.quotePath=false",
     "-c",
     "log.showSignature=false",
     "-c",
     "i18n.logOutputEncoding=UTF-8",
+    "-c",
+    "advice.graftFileDeprecated=false",
+];
+
+/// Variables by which a caller could point git at another repository, other objects, other
+/// configuration or another view of the history.
+const CALLER_VARIABLES: [&str; 14] = [
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_COMMON_DIR",
+    "GIT_CEILING_DIRECTORIES",
+    "GIT_NAMESPACE",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_CONFIG_COUNT",
+    "GIT_CONFIG",
+    "GIT_ATTR_SOURCE",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_SHALLOW_FILE",
+];
+
+/// Settings that make git read only the repository as stored: no system or global configuration,
+/// and no replace ref or graft, either of which shows another commit in place of the one stored.
+const ISOLATED: [(&str, &str); 6] = [
+    ("GIT_CONFIG_NOSYSTEM", "1"),
+    ("GIT_CONFIG_GLOBAL", "/dev/null"),
+    ("GIT_ATTR_NOSYSTEM", "1"),
+    ("GIT_TERMINAL_PROMPT", "0"),
+    ("GIT_NO_REPLACE_OBJECTS", "1"),
+    ("GIT_GRAFT_FILE", "/dev/null"),
 ];
 
 /// A git repository, reached by running `git` in its top folder.
@@ -47,7 +80,7 @@ impl Repository {
     /// # Errors
     /// When git is missing or `folder` is in no repository.
     pub fn open(folder: &Path) -> Result<Self, CannotRun> {
-        let output = run(Command::new("git")
+        let output = run(isolated_git()
             .arg("-C")
             .arg(folder)
             .args(["rev-parse", "--show-toplevel"]))?;
@@ -185,14 +218,20 @@ impl Repository {
     }
 
     fn command(&self, arguments: &[&str]) -> Command {
-        let mut command = Command::new("git");
-        command
-            .arg("-C")
-            .arg(&self.root)
-            .args(STABLE_OUTPUT)
-            .args(arguments);
+        let mut command = isolated_git();
+        command.arg("-C").arg(&self.root).args(arguments);
         command
     }
+}
+
+/// `git`, run with [`ISOLATED`] settings, none of [`CALLER_VARIABLES`], and [`STABLE_OUTPUT`].
+fn isolated_git() -> Command {
+    let mut command = Command::new("git");
+    for variable in CALLER_VARIABLES {
+        command.env_remove(variable);
+    }
+    command.envs(ISOLATED).args(STABLE_OUTPUT);
+    command
 }
 
 fn run(command: &mut Command) -> Result<Vec<u8>, CannotRun> {

@@ -101,6 +101,29 @@ impl ThrowawayRepository {
         Ok(commit)
     }
 
+    /// Makes git show `replacement` wherever `original` is read, by a replace ref.
+    ///
+    /// # Errors
+    /// When git fails.
+    pub fn replace(&self, original: &CommitId, replacement: &CommitId) -> io::Result<()> {
+        self.git(&["replace", original.as_str(), replacement.as_str()], None)
+            .map(drop)
+    }
+
+    /// Makes git read `parents` as the parents of `commit`, by the repository's graft file.
+    ///
+    /// # Errors
+    /// When the file cannot be written.
+    pub fn graft(&self, commit: &CommitId, parents: &[CommitId]) -> io::Result<()> {
+        let mut line = commit.as_str().to_owned();
+        for parent in parents {
+            line.push(' ');
+            line.push_str(parent.as_str());
+        }
+        line.push('\n');
+        self.write(".git/info/grafts", line)
+    }
+
     fn head(&self) -> io::Result<Option<CommitId>> {
         let output = self
             .command(&["rev-parse", "--verify", "--quiet", "HEAD"])
