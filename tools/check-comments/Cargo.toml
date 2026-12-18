@@ -1,0 +1,13 @@
+[package]
+name = "check-comments"
+description = "Refuses the comments the standard forbids, and ticket IDs in any tracked text file."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+check = { path = "../check" }
+
+[lints]
+workspace = true
