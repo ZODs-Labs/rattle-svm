@@ -8,8 +8,9 @@ Each row is one testable requirement. Tables are grouped by area, one table unde
 - **Requirement**: one sentence that a test, proof, analysis or inspection can settle. No cell holds a `|`.
 - **Parent**: the one requirement it refines, or `—` for a requirement at the top.
 - **Hazard**: one or more hazards of `HAZARDS.md` that it guards against.
-- **Tier**: the tier it is verified at, `T0` to `T3`, as the standard defines them. A requirement verified only by
-  Inspection or Analysis is at `T0`.
+- **Tier**: the tier that its verification is to reach, `T0` to `T3`, as the standard defines them. It is a target,
+  not a claim: what has been verified, and by what, is in `TRACE.md`, and a requirement with no test or proof there
+  is not verified yet. A requirement verified only by Inspection or Analysis is at `T0`.
 - **Method**: one or more of `Proof`, `Test`, `Analysis` and `Inspection`.
 
 A requirement is never deleted. One that no longer applies starts its sentence with `Withdrawn:` and keeps its ID.

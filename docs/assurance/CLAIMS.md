@@ -1,7 +1,7 @@
 # Claims
 
-Every claim that the public `README.md` makes, with its tier and the evidence for it. Nothing of ours has run yet,
-so every claim is at T0. A claim about Rattle cites Rattle's own files at the pinned commit; we have read them, not
+Every claim that the public `README.md` makes, with its tier and the evidence for it. The README's claims are about a
+compiler, a model and proofs, none of which exists yet, so every claim is at T0. A claim about Rattle cites Rattle's own files at the pinned commit; we have read them, not
 run them, so those claims are at T0 too.
 
 | Claim | Where in the README | Tier | Evidence |

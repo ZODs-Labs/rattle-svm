@@ -1,8 +1,8 @@
 # Trusted base
 
 What we believe without proof, why, when it comes into use, and what that belief does not cover. A guarantee of ours
-is only as good as every row here. Nothing of ours runs yet, so no row backs a claim today: "In use" says Planned,
-and from when, unless something in this repository uses the row now. The files of our own model in `spec/` join this
+is only as good as every row here. "In use" names what in this repository uses the row now; a row that nothing uses
+yet says Planned, and from when. The files of our own model in `spec/` join this
 list when they are written, since a model is believed, and is tested against real validators instead of proved.
 
 | What | Version | In use | Why it is believed | What it does not cover |
