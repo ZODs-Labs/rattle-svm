@@ -18,7 +18,10 @@ use solana_compute_budget::compute_budget::ComputeBudget;
 use solana_instruction::AccountMeta;
 use solana_message::Message;
 use solana_message::inner_instruction::InnerInstruction;
-use solana_sdk_ids::system_program;
+use solana_sdk_ids::{
+    bpf_loader, bpf_loader_deprecated, bpf_loader_upgradeable, loader_v4, native_loader,
+    system_program, sysvar,
+};
 use solana_transaction::Transaction;
 use solana_transaction_error::TransactionError;
 use std::collections::BTreeSet;
@@ -36,6 +39,16 @@ const MOST_TRANSACTION_KEYS: usize = 256;
 
 /// The message header counts the signers in one byte (`solana-message` 4.6.0, `src/compiled_keys.rs`).
 const MOST_TRANSACTION_SIGNERS: usize = 255;
+
+/// `LiteSVM` caches these owners' accounts on load, so an account line over one goes unseen (litesvm 0.18.4, `accounts_db.rs`).
+const RUNTIME_OWNERS: [Address; 6] = [
+    bpf_loader_deprecated::ID,
+    bpf_loader::ID,
+    bpf_loader_upgradeable::ID,
+    loader_v4::ID,
+    native_loader::ID,
+    sysvar::ID,
+];
 
 /// The first runner: `LiteSVM` with its mainnet feature list, no log limit, and signatures not checked.
 #[derive(Debug, Clone, Copy, Default)]
@@ -55,6 +68,12 @@ pub enum RunError {
     TooManySigners {
         /// The number of signers.
         signers: usize,
+    },
+    /// The request gives a state for a program, its program data or a sysvar, which only the
+    /// runtime and the loaders may set.
+    RuntimeAccount {
+        /// The account.
+        pubkey: Address,
     },
     /// `LiteSVM` refused an account state.
     SetAccount {
@@ -112,6 +131,7 @@ impl Runner for LiteSvmRunner {
         check_keys(request, programs, &keys)?;
         let mut svm = runtime(request.compute_unit_limit())?;
         deploy(&mut svm, programs)?;
+        check_states(&svm, request.accounts())?;
         set_states(&mut svm, request.accounts())?;
         let code = program::code_of(&svm, instruction.program_id)?;
         let accounts = states(&svm, &keys);
@@ -219,6 +239,20 @@ fn deploy(svm: &mut LiteSVM, programs: &[Program]) -> Result<(), RunError> {
     Ok(())
 }
 
+fn check_states(svm: &LiteSVM, accounts: &[KeyedAccount]) -> Result<(), RunError> {
+    let is_runtime_account =
+        |account: &Account| account.executable || RUNTIME_OWNERS.contains(&account.owner);
+    for keyed in accounts {
+        let held = svm.get_account(&keyed.pubkey);
+        if is_runtime_account(&keyed.account) || held.as_ref().is_some_and(is_runtime_account) {
+            return Err(RunError::RuntimeAccount {
+                pubkey: keyed.pubkey,
+            });
+        }
+    }
+    Ok(())
+}
+
 fn set_states(svm: &mut LiteSVM, accounts: &[KeyedAccount]) -> Result<(), RunError> {
     for keyed in accounts {
         svm.set_account(keyed.pubkey, keyed.account.clone())
@@ -318,6 +352,7 @@ impl fmt::Display for RunError {
                 formatter,
                 "the transaction would need {signers} signers, more than {MOST_TRANSACTION_SIGNERS}: mark fewer accounts as signers"
             ),
+            Self::RuntimeAccount { pubkey } => write_runtime_account(formatter, pubkey),
             Self::SetAccount { pubkey, reason } => write!(
                 formatter,
                 "LiteSVM refused the state of account {pubkey}: {reason}"
@@ -362,13 +397,20 @@ impl fmt::Display for RunError {
 
 impl std::error::Error for RunError {}
 
+fn write_runtime_account(formatter: &mut fmt::Formatter<'_>, pubkey: &Address) -> fmt::Result {
+    write!(
+        formatter,
+        "the request sets the state of {pubkey}, a program, program data or sysvar account: deploy a program with <key>=<program.so>, and leave sysvars to the runtime"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use runner::{ErrorValue, Event, Fields};
     use solana_instruction::Instruction;
+    use solana_loader_v3_interface::state::UpgradeableLoaderState;
     use solana_message::compiled_instruction::CompiledInstruction;
-    use solana_sdk_ids::{bpf_loader_upgradeable, native_loader};
     use std::str::FromStr;
 
     const TOKEN: &str = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
@@ -388,6 +430,30 @@ mod tests {
             AccountMeta::new(Address::new_from_array(bytes), false)
         };
         (0..count).map(meta).collect()
+    }
+
+    fn program_data(program: Address) -> Address {
+        Address::find_program_address(&[program.as_ref()], &bpf_loader_upgradeable::ID).0
+    }
+
+    fn shipped_state(pubkey: Address) -> KeyedAccount {
+        KeyedAccount {
+            pubkey,
+            account: LiteSVM::new().get_account(&pubkey).unwrap(),
+        }
+    }
+
+    fn request_with_states(program: Address, accounts: Vec<KeyedAccount>) -> Request {
+        let metas = accounts
+            .iter()
+            .map(|keyed| AccountMeta::new_readonly(keyed.pubkey, false))
+            .collect();
+        let instruction = Instruction {
+            program_id: program,
+            accounts: metas,
+            data: Vec::new(),
+        };
+        Request::new(instruction, ComputeUnits(200_000), accounts).unwrap()
     }
 
     fn request_for(program: Address, accounts: Vec<AccountMeta>) -> Request {
@@ -525,6 +591,90 @@ mod tests {
             LiteSvmRunner.run(&request, &[]),
             Err(RunError::TooManySigners { signers: 256 })
         );
+    }
+
+    /// Verifies RQ-VER-053.
+    #[test]
+    fn refuses_to_set_the_program_data_of_a_deployed_program() {
+        let memo = program::code_of(&LiteSVM::new(), address(MEMO)).unwrap();
+        let copy = Program {
+            key: key(9),
+            elf: memo.elf,
+        };
+        let token_elf = shipped_state(program_data(address(TOKEN))).account;
+        let swapped = KeyedAccount {
+            pubkey: program_data(copy.key),
+            account: token_elf,
+        };
+        let request = request_with_states(copy.key, vec![swapped]);
+        let refused = RunError::RuntimeAccount {
+            pubkey: program_data(key(9)),
+        };
+        assert_eq!(LiteSvmRunner.run(&request, &[copy]), Err(refused));
+    }
+
+    /// Verifies RQ-VER-053.
+    #[test]
+    fn refuses_to_set_the_program_data_of_a_shipped_program() {
+        let memo = program::code_of(&LiteSVM::new(), address(MEMO)).unwrap();
+        let mut forged = shipped_state(program_data(address(TOKEN)));
+        forged
+            .account
+            .data
+            .truncate(UpgradeableLoaderState::size_of_programdata_metadata());
+        forged.account.data.extend_from_slice(&memo.elf);
+        let refused = RunError::RuntimeAccount {
+            pubkey: forged.pubkey,
+        };
+        let request = request_with_states(address(TOKEN), vec![forged]);
+        assert_eq!(LiteSvmRunner.run(&request, &[]), Err(refused));
+    }
+
+    /// Verifies RQ-VER-053.
+    #[test]
+    fn refuses_to_set_a_program_a_sysvar_or_an_executable_account() {
+        let funded = Account {
+            lamports: 1,
+            ..Account::default()
+        };
+        let states = [
+            KeyedAccount {
+                pubkey: address(TOKEN),
+                account: funded.clone(),
+            },
+            KeyedAccount {
+                pubkey: sysvar::clock::ID,
+                account: funded.clone(),
+            },
+            KeyedAccount {
+                pubkey: key(8),
+                account: Account {
+                    owner: sysvar::ID,
+                    ..funded.clone()
+                },
+            },
+            KeyedAccount {
+                pubkey: key(8),
+                account: Account {
+                    executable: true,
+                    ..funded.clone()
+                },
+            },
+            KeyedAccount {
+                pubkey: key(8),
+                account: Account {
+                    owner: bpf_loader_upgradeable::ID,
+                    ..funded
+                },
+            },
+        ];
+        for state in states {
+            let refused = RunError::RuntimeAccount {
+                pubkey: state.pubkey,
+            };
+            let request = request_with_states(address(MEMO), vec![state]);
+            assert_eq!(LiteSvmRunner.run(&request, &[]), Err(refused));
+        }
     }
 
     /// Verifies RQ-VER-018.
