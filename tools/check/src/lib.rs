@@ -8,6 +8,9 @@ pub mod report;
 #[cfg(any(test, feature = "sandbox"))]
 pub mod sandbox;
 
+/// The last commit made before the standard: the checks judge only the commits after it.
+pub const BASE_COMMIT: &str = "83d1e2ebd4e5aa502315321b5b25af0905c0c7cc";
+
 pub use lines::{LineCount, LineNumber};
 pub use report::{
     CannotRun, Conclusion, Finding, Location, Report, Severity, Verdict, conclude, emit,
