@@ -402,6 +402,35 @@ fn cannot_run_on_a_project_file_it_cannot_read_and_says_where() {
 
 /// Verifies RQ-VER-004.
 #[test]
+fn refuses_rattle_and_bazel_files_outright() {
+    let files = tree(&["spec/a.rt", "spec/BUILD.bazel"]);
+    assert_eq!(
+        rendered(&files),
+        [
+            "spec/BUILD.bazel: check-layers: check-layers cannot read the imports of a Bazel file yet. Extend check-layers to read them before adding one.",
+            "spec/a.rt: check-layers: check-layers cannot read the imports of a Rattle file yet. Extend check-layers to read them before adding one.",
+        ]
+    );
+}
+
+/// Verifies RQ-VER-004.
+#[test]
+fn refuses_a_rust_file_in_no_cargo_package() {
+    let files = with_text(
+        tree(&["tools/a/src/lib.rs", "tools/loose.rs"]),
+        "tools/a/Cargo.toml",
+        "[package]\nname = \"a\"\n",
+    );
+    assert_eq!(
+        rendered(&files),
+        [
+            "tools/loose.rs: check-layers: this Rust file is in no Cargo package, so check-layers cannot read its imports. Move it into a package, or extend check-layers to read the crate that holds it."
+        ]
+    );
+}
+
+/// Verifies RQ-VER-004.
+#[test]
 fn reads_every_antt_project_file() {
     assert!(needs_text("toolchain/tests/false/antt-project.json"));
 }

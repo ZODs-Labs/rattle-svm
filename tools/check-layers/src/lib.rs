@@ -8,13 +8,14 @@
 //! are the mounts of its `antt-project.json`, judged for its own folder and for the folder of each
 //! `AnTT` file it holds.
 //!
-//! Until check-layers can read its imports, it refuses an `AnTT` file in no project, so that adding
-//! one forces it to be extended.
+//! Until check-layers can read their imports, it refuses Rattle and Bazel files, a Rust file in no
+//! Cargo package and an `AnTT` file in no project, so that adding one forces it to be extended.
 
 mod antt;
 mod cargo;
 mod imports;
 mod json;
+mod kinds;
 mod paths;
 mod table;
 mod toml;
@@ -26,6 +27,7 @@ use check::{CannotRun, Finding, Location};
 
 use antt::{PROJECT_FILE, is_in_rattle, read_mounts};
 use imports::{Import, judge_import, unjudged_imports};
+use kinds::unread_kind;
 use paths::{file_name, folder_of, is_within};
 use table::{Layers, Row};
 
@@ -67,6 +69,7 @@ pub fn judge(files: &[Tracked]) -> Result<Vec<Finding>, CannotRun> {
         findings.extend(judge_manifest(&layers, manifest)?);
     }
     findings.extend(judge_antt(&layers, files)?);
+    findings.extend(judge_unread_files(files));
     Ok(findings)
 }
 
@@ -219,6 +222,31 @@ fn judge_project(
         }
     }
     Ok(findings)
+}
+
+/// The findings on Rattle and Bazel files, and on Rust files in no Cargo package.
+fn judge_unread_files(files: &[Tracked]) -> Vec<Finding> {
+    let packages: Vec<&str> = (files.iter())
+        .filter(|file| file_name(&file.path) == CARGO_MANIFEST)
+        .map(|file| folder_of(&file.path))
+        .collect();
+    let refuse = |path: &str, problem: String, remedy: &str| {
+        Finding::refusal(Location::file(path), problem, remedy)
+    };
+    files
+        .iter()
+        .filter_map(|file| {
+            if let Some(kind) = unread_kind(&file.path) {
+                let problem = format!("check-layers cannot read the imports of {kind} yet");
+                return Some(refuse(&file.path, problem, "Extend check-layers to read them before adding one"));
+            }
+            let is_outside = has_extension(&file.path, "rs") && !packages.iter().any(|p| is_within(&file.path, p));
+            is_outside.then(|| {
+                let problem = "this Rust file is in no Cargo package, so check-layers cannot read its imports".to_owned();
+                refuse(&file.path, problem, "Move it into a package, or extend check-layers to read the crate that holds it")
+            })
+        })
+        .collect()
 }
 
 /// The folder that holds `path`, with its final `/`; None for a file at the root.
