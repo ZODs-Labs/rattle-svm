@@ -12,6 +12,7 @@ that limiter, with a deadline.
 |---|---|---|
 | Runs every check of the standard, prints which ran, passed, failed or were skipped, and succeeds only when every check ran and passed | `tools/check-all` | The repository root |
 | Runs only the checks named | `tools/check-all check-layers check-trace` | The repository root |
+| Refuses an axiom, a hole or a native extension in an AnTT file or project file that `tools/allowed-axioms.txt` or `tools/allowed-native-extensions.txt` does not allow for that file | `tools/check-all check-proofs` | The repository root |
 | Regenerates `docs/assurance/TRACE.md` from the requirements, hazards and nonconformances, the doc lines of tests and proofs, and commit trailers | `tools/trace` | The repository root |
 | Checks that a Rattle checkout is at the commit and tree that `toolchain/rattle.rev` pins | `RATTLE_DIR=<checkout> toolchain/check-rattle` | The repository root. About 10 seconds |
 | Builds AnTT from the pinned Rattle checkout in a container pinned by digest, and records time, memory and the binaries' SHA-256 | `RATTLE_DIR=<checkout> TOOLCHAIN_OUT=<empty folder outside every repository> toolchain/build-antt` | The repository root. About 9 minutes, 9.4 GiB, 6 CPUs; the one command allowed past the 600-second limit |
