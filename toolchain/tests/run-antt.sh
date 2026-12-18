@@ -1,6 +1,6 @@
 #!/bin/sh
-# Shows that run-antt runs only the programs of a finished build of this pin, passes on their exit status, and keeps
-# its cache where asked. It needs RATTLE_DIR and TOOLCHAIN_OUT, and changes only copies of TOOLCHAIN_OUT under TMPDIR.
+# Shows that run-antt runs only the pinned programs of a build of this pin, passes on their exit status, and keeps its
+# cache where asked. It needs RATTLE_DIR and TOOLCHAIN_OUT, and changes only copies, under TMPDIR.
 # shellcheck source-path=SCRIPTDIR
 set -eu
 set -o pipefail
@@ -50,16 +50,34 @@ keeps_its_cache_where_asked() {
   [ -n "$(ls -A "$work/cache")" ]
 }
 
-leaves_no_cache_behind() {
-  before=$(ls "$out")
+leaves_nothing_behind() {
+  before=$(ls "$out" "${TMPDIR:-/tmp}")
   "$run_antt" "$work/accepted" antt check src >/dev/null 2>&1
-  [ "$before" = "$(ls "$out")" ]
+  [ "$before" = "$(ls "$out" "${TMPDIR:-/tmp}")" ]
 }
+
+# forge NAME: a folder like the one an attack forged: bin/antt and bin/antt-core are scripts that admit everything,
+# its bin.sha256 matches them, and its rattle.rev and image.id are the real build's.
+forge() {
+  mkdir -p "$work/$1/bin"
+  for program in antt antt-core; do
+    printf '#!/bin/sh\necho "src/Lib.antt: 1 declaration(s) admitted, 0 rejected"\nexit 0\n' >"$work/$1/bin/$program"
+    chmod +x "$work/$1/bin/$program"
+  done
+  (cd "$work/$1/bin" && sha256sum antt antt-core) >"$work/$1/bin.sha256"
+  cp "$out/rattle.rev" "$out/image.id" "$work/$1/"
+}
+
+# A copy of this toolchain folder, in a repository of its own, whose antt.sha256 pins no program for this platform.
+mkdir "$work/repo"
+cp -R "$(cd "$tests/.." && pwd -P)" "$work/repo/toolchain"
+printf 'linux/none  %064d  antt\nlinux/none  %064d  antt-core\n' 0 0 >"$work/repo/toolchain/antt.sha256"
 
 copy_of_build other-pin && sed 's/^commit .*/commit 0000000000000000000000000000000000000000/' "$out/rattle.rev" \
   >"$work/other-pin/rattle.rev"
 copy_of_build changed-program && printf 'x' >>"$work/changed-program/bin/antt"
-copy_of_build lost-image && printf 'sha256:%064d\n' 0 >"$work/lost-image/image.id"
+copy_of_build unknown-image && printf 'sha256:%064d\n' 0 >"$work/unknown-image/image.id"
+forge forged
 mkdir "$work/no-build"
 
 check "fewer than two arguments is a usage error" refuses "usage: run-antt FOLDER" "$run_antt" "$work/accepted"
@@ -73,11 +91,15 @@ check "a TOOLCHAIN_OUT with no finished build is refused" \
 check "a build of another pin is refused" \
   refuses "is of another pin" env TOOLCHAIN_OUT="$work/other-pin" "$run_antt" "$work/accepted" antt check src
 check "a program changed since the build is refused" \
-  refuses "are not the ones that build-antt wrote" \
+  refuses "differ from the ones that toolchain/antt.sha256 pins" \
   env TOOLCHAIN_OUT="$work/changed-program" "$run_antt" "$work/accepted" antt check src
-check "a build whose image docker no longer holds is refused" \
-  refuses "no longer holds the build's image" \
-  env TOOLCHAIN_OUT="$work/lost-image" "$run_antt" "$work/accepted" antt check src
+check "a forged folder whose bin.sha256 matches its own programs is refused" \
+  refuses "differ from the ones that toolchain/antt.sha256 pins" \
+  env TOOLCHAIN_OUT="$work/forged" "$run_antt" "$work/refused" antt check --no-cache src
+check "a platform that antt.sha256 pins no programs for is refused" \
+  refuses "pins no programs for" "$work/repo/toolchain/run-antt" "$work/accepted" antt check src
+check "the build's image.id plays no part, since the programs run in the pinned base image" \
+  exits_with 0 env TOOLCHAIN_OUT="$work/unknown-image" "$run_antt" "$work/accepted" antt check --no-cache src
 check "an ANTT_CACHE_DIR inside this repository is refused" \
   refuses "lies inside the repository" env ANTT_CACHE_DIR="$tests" "$run_antt" "$work/accepted" antt check src
 check "an ANTT_CACHE_DIR that does not exist is refused" \
@@ -91,5 +113,5 @@ check "a refused check exits with antt's status 1" exits_with 1 "$run_antt" "$wo
 check "a folder of the Rattle checkout runs at its place, where its links resolve" \
   exits_with 0 "$run_antt" "$rattle/antt/lib" antt check --no-cache src/Path.antt
 check "a check leaves its cache in ANTT_CACHE_DIR" keeps_its_cache_where_asked
-check "without ANTT_CACHE_DIR, no cache is left in TOOLCHAIN_OUT" leaves_no_cache_behind
+check "without ANTT_CACHE_DIR, nothing is left in TOOLCHAIN_OUT or TMPDIR" leaves_nothing_behind
 finish

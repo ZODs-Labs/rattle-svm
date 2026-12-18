@@ -29,35 +29,43 @@ else
 fi
 [ -n "${TOOLCHAIN_OUT:-}" ] || refuse "TOOLCHAIN_OUT is not set. Set it to the folder that build-antt filled."
 out=$(cd "$TOOLCHAIN_OUT" && pwd -P) || refuse "TOOLCHAIN_OUT=$TOOLCHAIN_OUT is not a folder."
-[ -f "$out/bin.sha256" ] && [ -f "$out/image.id" ] && [ -f "$out/rattle.rev" ] ||
+[ -f "$out/bin/antt" ] && [ -f "$out/bin/antt-core" ] && [ -f "$out/rattle.rev" ] ||
   refuse "TOOLCHAIN_OUT=$out holds no finished build. Run toolchain/build-antt first."
 cmp -s "$out/rattle.rev" "$toolchain/rattle.rev" ||
   refuse "the build in $out is of another pin than toolchain/rattle.rev. Build again."
-(cd "$out/bin" && sha256sum --check --status ../bin.sha256) ||
-  refuse "the programs in $out/bin are not the ones that build-antt wrote. Build again."
-image=$(cat "$out/image.id")
-docker image inspect "$image" >/dev/null 2>&1 ||
-  refuse "docker no longer holds the build's image $image. Build again."
+platform=$(docker_platform)
+pins=$(pinned_programs "$platform") || exit 1
+
+# The programs are copied before they are hashed, so that what runs is what was hashed; nothing in TOOLCHAIN_OUT
+# vouches for them, since whoever writes that folder can write its hashes too.
+own=$(mktemp -d "${TMPDIR:-/tmp}/run-antt.XXXXXX")
+trap 'rm -rf "$own"' EXIT
+mkdir "$own/bin" "$own/cache"
+cp "$out/bin/antt" "$out/bin/antt-core" "$own/bin/"
+[ "$(cd "$own/bin" && sha256sum antt antt-core)" = "$pins" ] ||
+  refuse "the programs in $out/bin differ from the ones that toolchain/antt.sha256 pins for $platform."
 
 if [ -n "${ANTT_CACHE_DIR:-}" ]; then
   cache=$(outside_repositories ANTT_CACHE_DIR "$ANTT_CACHE_DIR" "$rattle")
   [ -d "$cache" ] || refuse "ANTT_CACHE_DIR=$ANTT_CACHE_DIR is not a folder."
 else
-  cache=$(mktemp -d "$out/cache.XXXXXX")
-  trap 'rm -rf "$cache"' EXIT
+  cache=$own/cache
 fi
+# The programs link only what the base image holds, so they run in the image the Dockerfile names by digest, with this
+# folder's measure; no image or script from TOOLCHAIN_OUT takes part.
+base=$(sed -n 's/^FROM //p' "$toolchain/Dockerfile")
 
 case $folder/ in
   "$rattle"/*) workdir=/rattle${folder#"$rattle"} ;;
   *) workdir=/work ;;
 esac
 
-platform=$(docker_platform)
 status=0
 docker run --rm --platform "$platform" --network none \
   --cpus="$container_cpus" --memory="$container_memory" --memory-swap="$container_memory" \
   --user "$(id -u):$(id -g)" --env HOME=/tmp --env ANTT_CACHE_DIR=/cache \
   --mount "type=bind,src=$folder,dst=/work,readonly" --mount "type=bind,src=$rattle,dst=/rattle,readonly" \
-  --mount "type=bind,src=$out/bin,dst=/opt/antt,readonly" --mount "type=bind,src=$cache,dst=/cache" \
-  --workdir "$workdir" "$image" measure "/opt/antt/$program" "$@" || status=$?
+  --mount "type=bind,src=$own/bin,dst=/opt/antt,readonly" --mount "type=bind,src=$cache,dst=/cache" \
+  --mount "type=bind,src=$toolchain/measure,dst=/opt/toolchain/measure,readonly" \
+  --workdir "$workdir" "$base" /opt/toolchain/measure "/opt/antt/$program" "$@" || status=$?
 exit "$status"
