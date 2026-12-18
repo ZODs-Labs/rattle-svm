@@ -3818,6 +3818,7 @@ name = "vectors"
 version = "0.0.0"
 dependencies = [
  "solana-address 2.8.0",
+ "solana-sdk-ids",
 ]
 
 [[package]]

@@ -6,12 +6,15 @@ mod case;
 mod decode;
 #[cfg(test)]
 mod fixtures;
+mod rebuild;
 mod refusal;
 mod wire;
+mod xxh64;
 
 pub use case::{
     Account, AccountAddresses, Case, Expected, Feature, InstructionAccount, Layout, Region,
 };
 pub use decode::{ENTRY_POINT, read_case};
+pub use rebuild::{NotRebuilt, Rules, agrees};
 pub use refusal::{Place, Refusal};
 pub use wire::WireError;
