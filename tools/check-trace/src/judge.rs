@@ -4,7 +4,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use check::ids::{Id, IdKind};
+use check::git::{Change, Commit, CommitId};
+use check::ids::{Id, IdKind, parse_list};
+use check::message::{Message, TrailerKey};
 use check::{CannotRun, Finding, LineNumber, Location};
 
 use crate::citations::{Citation, read_citations};
@@ -20,6 +22,19 @@ pub struct Snapshot {
     pub files: BTreeMap<String, String>,
     /// Every tracked path, text or not.
     pub tracked: BTreeSet<String>,
+    /// The commits after the base, oldest first.
+    pub commits: Vec<TracedCommit>,
+}
+
+/// A commit after the base, as the trace reads it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TracedCommit {
+    /// Its hash.
+    pub id: CommitId,
+    /// Its message.
+    pub message: String,
+    /// Whether the trace file is the only file it changes.
+    pub changes_only_the_trace: bool,
 }
 
 impl Snapshot {
@@ -33,6 +48,32 @@ impl Snapshot {
     }
 }
 
+impl TracedCommit {
+    /// A commit as the trace reads it, given the files it changes. A commit that changes only the
+    /// trace is left out of it, so that regenerating right after it gives the same bytes.
+    #[must_use]
+    pub fn new(commit: Commit, changes: &[Change]) -> Self {
+        let changes_only_the_trace = !changes.is_empty()
+            && changes
+                .iter()
+                .all(|change| change.path == crate::TRACE_PATH);
+        Self {
+            id: commit.id,
+            message: commit.message,
+            changes_only_the_trace,
+        }
+    }
+}
+
+/// A commit that names requirements in its `Req` trailer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CommitCitation {
+    /// The commit's short hash and subject.
+    pub commit: String,
+    /// The requirements it names.
+    pub requirements: Vec<Id>,
+}
+
 /// The records and citations read, and everything wrong with them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Assessment {
@@ -44,6 +85,8 @@ pub struct Assessment {
     pub nonconformances: Vec<Entry>,
     /// The citations of tests and proofs.
     pub citations: Vec<Citation>,
+    /// The commits whose `Req` trailers the trace lists, oldest first.
+    pub commits: Vec<CommitCitation>,
     /// What is wrong.
     pub findings: Vec<Finding>,
 }
@@ -103,11 +146,14 @@ pub fn assess(snapshot: &Snapshot) -> Result<Assessment, CannotRun> {
     findings.extend(parent_cycles(&requirements.rows));
     let (citations, citation_findings) = read_all_citations(snapshot, &known);
     findings.extend(citation_findings);
+    let (commits, commit_findings) = read_commit_citations(&snapshot.commits, &known);
+    findings.extend(commit_findings);
     Ok(Assessment {
         requirements: requirements.rows,
         hazards: hazards.rows,
         nonconformances: nonconformances.rows,
         citations,
+        commits,
         findings,
     })
 }
@@ -258,6 +304,37 @@ fn read_all_citations(snapshot: &Snapshot, known: &Known<'_>) -> (Vec<Citation>,
         citations.extend(found);
     }
     (citations, findings)
+}
+
+fn read_commit_citations(
+    commits: &[TracedCommit],
+    known: &Known<'_>,
+) -> (Vec<CommitCitation>, Vec<Finding>) {
+    let mut cited = Vec::new();
+    let mut findings = Vec::new();
+    for commit in commits {
+        let message = Message::read(&commit.message);
+        let mut requirements = Vec::new();
+        for trailer in message.trailers() {
+            let Some(kind) = TrailerKey::parse(trailer.key).and_then(TrailerKey::id_kind) else {
+                continue;
+            };
+            let ids = parse_list(trailer.value, kind).unwrap_or_default();
+            let at = Location::commit_line(&commit.id, trailer.line);
+            findings.extend(ids.iter().filter_map(|id| known.missing(id, &at)));
+            requirements.extend(
+                ids.into_iter()
+                    .filter(|id| id.kind() == IdKind::Requirement),
+            );
+        }
+        if !commit.changes_only_the_trace && !requirements.is_empty() {
+            cited.push(CommitCitation {
+                commit: format!("{} {}", commit.id.short(), message.subject.text),
+                requirements,
+            });
+        }
+    }
+    (cited, findings)
 }
 
 #[cfg(test)]

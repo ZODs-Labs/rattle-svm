@@ -4,6 +4,8 @@ const REQUIREMENTS: &str = "| ID | Requirement | Parent | Hazard | Tier | Method
 const HAZARDS: &str = "| ID | Hazard | Cause | Control |\n|---|---|---|---|\n| HZ-1 | Funds move. | A bug. | Proof. |\n| HZ-6 | A reader is misled. | Prose. | Review. |\n";
 const NONCONFORMANCES: &str = "| ID | Fault | Cause | Should have been caught by | Guard added | Requirement |\n|---|---|---|---|---|---|\n";
 const DEVIATIONS: &str = "| ID | Rule | Why | Accepted by | Until |\n|---|---|---|---|---|\n| DEV-001 | A rule. | A reason. | the owner | the next milestone |\n";
+const HASH: &str = "0123456789abcdef0123456789abcdef01234567";
+
 fn snapshot() -> Snapshot {
     let mut snapshot = Snapshot::default();
     for (path, text) in [
@@ -25,6 +27,15 @@ fn with_file(mut snapshot: Snapshot, path: &str, text: &str) -> Snapshot {
     snapshot
 }
 
+fn with_commit(mut snapshot: Snapshot, message: &str) -> Snapshot {
+    snapshot.commits.push(TracedCommit {
+        id: CommitId::parse(HASH).unwrap(),
+        message: message.to_owned(),
+        changes_only_the_trace: false,
+    });
+    snapshot
+}
+
 fn problems(snapshot: &Snapshot) -> Vec<String> {
     assess(snapshot)
         .unwrap()
@@ -41,6 +52,10 @@ fn passes_records_whose_every_citation_exists() {
         snapshot(),
         "tools/a.rs",
         "/// Verifies RQ-VER-002.\n#[test]\nfn t() {}\n",
+    );
+    let snapshot = with_commit(
+        snapshot,
+        "feat(a): b\n\nWhy.\n\nReq: RQ-VER-001\nHazard: HZ-6\nADR: ADR-0001\nDeviation: DEV-001\n",
     );
     assert_eq!(problems(&snapshot), Vec::<String>::new());
 }
@@ -131,4 +146,38 @@ fn refuses_a_test_that_verifies_a_missing_requirement() {
             "tools/a.rs:1: check-trace: RQ-VER-099 is cited and does not exist in docs/assurance/REQUIREMENTS.md. Cite an ID that exists, or add it."
         ]
     );
+}
+
+/// Verifies RQ-VER-006.
+#[test]
+fn refuses_each_kind_of_trailer_citation_that_does_not_exist() {
+    for (trailer, record) in [
+        ("Req: RQ-VER-099", "REQUIREMENTS.md"),
+        ("Hazard: HZ-9", "HAZARDS.md"),
+        ("ADR: ADR-0002", "docs/adr/"),
+        ("Deviation: DEV-002", "DEVIATIONS.md"),
+    ] {
+        let found = problems(&with_commit(
+            snapshot(),
+            &format!("feat(a): b\n\nWhy.\n\n{trailer}\n"),
+        ));
+        assert_eq!(found.len(), 1, "{trailer}");
+        assert!(
+            found[0].starts_with("commit 0123456789ab:5: check-trace: "),
+            "{found:?}"
+        );
+        assert!(found[0].contains(record), "{found:?}");
+    }
+}
+
+/// Verifies RQ-VER-006.
+#[test]
+fn finds_an_adr_only_by_its_own_file_in_docs_adr() {
+    let message = "feat(a): b\n\nWhy.\n\nADR: ADR-0003\n";
+    let nested = with_file(snapshot(), "docs/adr/0003-x/inner.md", "x");
+    assert_eq!(problems(&with_commit(nested, message)).len(), 1);
+    let other = with_file(snapshot(), "docs/adr/0003-x.txt", "x");
+    assert_eq!(problems(&with_commit(other, message)).len(), 1);
+    let own = with_file(snapshot(), "docs/adr/0003-x-details.md", "x");
+    assert_eq!(problems(&with_commit(own, message)), Vec::<String>::new());
 }
