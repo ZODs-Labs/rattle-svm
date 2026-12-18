@@ -45,8 +45,9 @@ every run would pay for starting a validator. Running the same input 100 times b
   committed. Build output stays outside the repository.
 - `verify/` depends directly only on LiteSVM and on crates already in its tree, at the versions it resolves:
   `agave-feature-set`, `serde`, `solana-account`, `solana-address`, `solana-compute-budget`, `solana-instruction`,
-  `solana-loader-v3-interface`, `solana-message`, `solana-sdk-ids`, `solana-sha256-hasher`, `solana-transaction` and
-  `solana-transaction-error`. A trace holds no JSON numbers, so a reader and writer of our own replace a JSON crate.
+  `solana-loader-v3-interface`, `solana-message`, `solana-program-runtime`, `solana-sdk-ids`, `solana-sha256-hasher`,
+  `solana-transaction` and `solana-transaction-error`. A trace holds no JSON numbers, so a reader and writer of our own
+  replace a JSON crate.
 - The environment is `LiteSVM::new()`: its mainnet feature list, sysvars and bundled programs. The runner sets no log
   limit, takes the compute unit limit from the request, does not check signatures, and pays fees from a key fixed in its
   source. It never uses LiteSVM's airdrop key, which `new_inner` makes with `Keypair::new()`, random for each instance.
@@ -58,8 +59,7 @@ every run would pay for starting a validator. Running the same input 100 times b
 
 ## What it makes harder
 
-- An upgrade of LiteSVM moves Agave and the feature list together. Golden traces may change, and each upgrade is a
-  commit of its own that says why.
+- Upgrading LiteSVM moves Agave and the feature list together: golden traces may change, in a commit that says why.
 - `verify/Cargo.lock` pins 364 packages, which must be kept pinned (HZ-7). Building them took 20 seconds on six cores.
 - A call's privileges never reach a trace, and the runner must hide the transaction around the instruction.
 
