@@ -21,6 +21,8 @@ fn reads_the_syntax_of_a_file_from_its_name() {
             "toolchain/antt.Dockerfile",
             Syntax::Hash(HashStyle::Container),
         ),
+        ("theory/src/A.antt", Syntax::Antt),
+        ("docs/ARCHITECTURE.md", Syntax::Markdown),
         ("a/b.json", Syntax::Plain),
         (".gitignore", Syntax::Plain),
     ] {

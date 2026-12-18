@@ -4,11 +4,15 @@ use std::collections::BTreeSet;
 
 use check::LineNumber;
 
+mod antt;
 mod clike;
 mod hash;
+mod markdown;
 
+pub(crate) use antt::lex_antt;
 pub(crate) use clike::lex_clike;
 pub(crate) use hash::{HashStyle, lex_hash};
+pub(crate) use markdown::lex_markdown;
 
 /// What a comment is for, which decides the rules it meets.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,7 +21,7 @@ pub(crate) enum Kind {
     Doc,
     /// A comment that runs to the end of its line.
     Line,
-    /// A comment between an opener and a closer.
+    /// A comment between an opener and a closer, or an HTML comment in Markdown.
     Block,
 }
 

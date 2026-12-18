@@ -1,6 +1,6 @@
 //! Which comment syntax a tracked file uses, read from its name and, for a script, its first line.
 
-use crate::lex::{HashStyle, Lexed, lex_clike, lex_hash};
+use crate::lex::{HashStyle, Lexed, lex_antt, lex_clike, lex_hash, lex_markdown};
 
 /// The comment syntax of a file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -9,6 +9,10 @@ pub(crate) enum Syntax {
     CLike,
     /// `#` comments, in one of their families.
     Hash(HashStyle),
+    /// `AnTT`.
+    Antt,
+    /// Markdown.
+    Markdown,
     /// A file whose comments this check cannot read: only its ticket IDs are judged.
     Plain,
 }
@@ -34,6 +38,8 @@ impl Syntax {
             Some("yml" | "yaml") => Self::Hash(HashStyle::Yaml),
             Some("bzl") => Self::Hash(HashStyle::Starlark),
             Some("Dockerfile" | "dockerfile") => Self::Hash(HashStyle::Container),
+            Some("antt") => Self::Antt,
+            Some("md") => Self::Markdown,
             None if is_shell_script(text) => Self::Hash(HashStyle::Shell),
             Some(_) | None => Self::Plain,
         }
@@ -44,6 +50,8 @@ impl Syntax {
         match self {
             Self::CLike => lex_clike(text),
             Self::Hash(style) => lex_hash(text, style),
+            Self::Antt => lex_antt(text),
+            Self::Markdown => lex_markdown(text),
             Self::Plain => Lexed::default(),
         }
     }

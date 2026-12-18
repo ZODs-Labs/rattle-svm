@@ -13,6 +13,9 @@ fn one_line_comments(body: &str) -> Vec<(&'static str, String)> {
         ("ci.yml", format!("a: 1\n#{body}\n")),
         ("BUILD.bazel", format!("x = 1\n#{body}\n")),
         ("Containerfile", format!("FROM x\n#{body}\n")),
+        ("A.antt", format!("x : ℕ\n--{body}\n")),
+        ("B.antt", format!("x : ℕ\n{{-{body} -}}\n")),
+        ("README.md", format!("text\n<!--{body} -->\n")),
     ]
 }
 
@@ -26,6 +29,8 @@ fn long_comments() -> Vec<(&'static str, &'static str)> {
         ("a.yaml", "x: 1\n# a\n# b\n# c\n# d\n"),
         ("a.bzl", "x = 1\n# a\n# b\n# c\n# d\n"),
         ("Dockerfile", "FROM x\n# a\n# b\n# c\n# d\n"),
+        ("a.antt", "x : ℕ\n-- a\n-- b\n{- c\nd -}\n"),
+        ("a.md", "text\n<!-- a\nb\nc\nd -->\n"),
     ]
 }
 
@@ -73,9 +78,9 @@ fn refuses_a_local_path_in_a_comment_of_every_syntax() {
 fn refuses_commented_out_code_in_a_line_comment_of_every_syntax_with_one() {
     let files: Vec<_> = one_line_comments(" let x = 1;")
         .into_iter()
-        .filter(|(path, _)| !["src/a.rt"].contains(path))
+        .filter(|(path, _)| !["src/a.rt", "B.antt", "README.md"].contains(path))
         .collect();
-    assert_eq!(files.len(), 7);
+    assert_eq!(files.len(), 8);
     assert_one_finding_on_line_2(&files);
 }
 
