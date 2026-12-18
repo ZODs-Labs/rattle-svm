@@ -15,6 +15,7 @@ use runner::{
 use solana_account::Account;
 use solana_address::Address;
 use solana_compute_budget::compute_budget::ComputeBudget;
+use solana_compute_budget::compute_budget_limits::MAX_COMPUTE_UNIT_LIMIT;
 use solana_instruction::AccountMeta;
 use solana_message::Message;
 use solana_message::inner_instruction::InnerInstruction;
@@ -68,6 +69,11 @@ pub enum RunError {
     TooManySigners {
         /// The number of signers.
         signers: usize,
+    },
+    /// The request asks for more compute units than any validator runs an instruction with.
+    ComputeUnitLimitTooHigh {
+        /// The limit the request asks for.
+        limit: u64,
     },
     /// The request gives a state for a program, its program data or a sysvar, which only the
     /// runtime and the loaders may set.
@@ -134,6 +140,7 @@ impl Runner for LiteSvmRunner {
         let instruction = request.instruction();
         let keys = distinct_keys(&instruction.accounts);
         check_keys(request, programs, &keys)?;
+        check_compute_unit_limit(request.compute_unit_limit())?;
         let mut svm = runtime(request.compute_unit_limit())?;
         deploy(&mut svm, programs)?;
         check_states(&svm, request.accounts())?;
@@ -241,6 +248,14 @@ fn deploy(svm: &mut LiteSVM, programs: &[Program]) -> Result<(), RunError> {
                 program: program.key,
                 reason: error.to_string(),
             })?;
+    }
+    Ok(())
+}
+
+/// A validator lowers a larger limit to this one (`solana-program-runtime` 4.3.2 and Agave v4.5.0, `execution_budget.rs`).
+fn check_compute_unit_limit(limit: ComputeUnits) -> Result<(), RunError> {
+    if limit.0 > u64::from(MAX_COMPUTE_UNIT_LIMIT) {
+        return Err(RunError::ComputeUnitLimitTooHigh { limit: limit.0 });
     }
     Ok(())
 }
@@ -358,6 +373,7 @@ impl fmt::Display for RunError {
                 formatter,
                 "the transaction would need {signers} signers, more than {MOST_TRANSACTION_SIGNERS}: mark fewer accounts as signers"
             ),
+            Self::ComputeUnitLimitTooHigh { limit } => write_limit_too_high(formatter, *limit),
             Self::RuntimeAccount { pubkey } => write_runtime_account(formatter, pubkey),
             Self::SetAccount { pubkey, reason } => write!(
                 formatter,
@@ -415,6 +431,13 @@ fn write_unloaded_code(formatter: &mut fmt::Formatter<'_>, program: &Address) ->
     write!(
         formatter,
         "the program data of {program} holds another ELF than the one the runtime loaded, so a trace would name code that did not run"
+    )
+}
+
+fn write_limit_too_high(formatter: &mut fmt::Formatter<'_>, limit: u64) -> fmt::Result {
+    write!(
+        formatter,
+        "the request asks for {limit} compute units, more than the {MAX_COMPUTE_UNIT_LIMIT} a validator runs an instruction with: ask for fewer"
     )
 }
 
@@ -688,6 +711,37 @@ mod tests {
             };
             let request = request_with_states(address(MEMO), vec![state]);
             assert_eq!(LiteSvmRunner.run(&request, &[]), Err(refused));
+        }
+    }
+
+    /// Verifies RQ-VER-054.
+    #[test]
+    fn runs_with_the_largest_compute_unit_limit_a_validator_accepts() {
+        let largest = u64::from(MAX_COMPUTE_UNIT_LIMIT);
+        let instruction = Instruction {
+            program_id: address(MEMO),
+            accounts: Vec::new(),
+            data: b"cu".to_vec(),
+        };
+        let request = Request::new(instruction, ComputeUnits(largest), Vec::new()).unwrap();
+        let trace = LiteSvmRunner.run(&request, &[]).unwrap();
+        assert_eq!(trace.input.compute_unit_limit, ComputeUnits(1_400_000));
+    }
+
+    /// Verifies RQ-VER-054.
+    #[test]
+    fn refuses_a_compute_unit_limit_above_the_largest_a_validator_accepts() {
+        for limit in [1_400_001, u64::from(u32::MAX) + 1, u64::MAX] {
+            let instruction = Instruction {
+                program_id: address(MEMO),
+                accounts: Vec::new(),
+                data: b"cu".to_vec(),
+            };
+            let request = Request::new(instruction, ComputeUnits(limit), Vec::new()).unwrap();
+            assert_eq!(
+                LiteSvmRunner.run(&request, &[]),
+                Err(RunError::ComputeUnitLimitTooHigh { limit })
+            );
         }
     }
 
