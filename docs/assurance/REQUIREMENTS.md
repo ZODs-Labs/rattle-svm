@@ -83,3 +83,7 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | RQ-VER-044 | `check-layers` shall refuse an absolute path in a Cargo manifest or an AnTT project file, except an AnTT mount below `/rattle/`, which names the pinned Rattle checkout inside the toolchain's container. | RQ-VER-003 | HZ-1, HZ-7 | T1 | Test |
 | RQ-VER-045 | A finding of `check-private` shall never print a private word, and shall print a path that holds one with the word masked. | RQ-VER-009 | HZ-7 | T1 | Test |
 | RQ-VER-043 | Two clean builds of the toolchain shall give the same bytes. | RQ-VER-011 | HZ-4, HZ-7 | T1 | Test |
+| RQ-VER-040 | The runner shall print no trace when the calls that the runtime recorded do not pair one for one, by program and depth, with the runtime's invoke log entries. | RQ-VER-019 | HZ-1 | T1 | Test |
+| RQ-VER-041 | The runner shall print no trace when the runtime holds different account states after a failed run than before it. | RQ-VER-020 | HZ-1, HZ-2 | T1 | Test |
+| RQ-VER-042 | The runner shall refuse an input account that has zero lamports together with any data, an owner other than the all-zero key, or the executable flag. | RQ-VER-018 | HZ-2 | T1 | Test |
+| RQ-VER-046 | `verify/` shall keep beside its recorded traces a record of the environment that made them, and a test shall fail when the runner's environment differs from it. | RQ-VER-021 | HZ-7 | T1 | Test |
