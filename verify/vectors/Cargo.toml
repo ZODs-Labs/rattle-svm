@@ -6,6 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[[bin]]
+name = "read-vectors"
+path = "src/main.rs"
+
 [dependencies]
 solana-address.workspace = true
 solana-sdk-ids.workspace = true

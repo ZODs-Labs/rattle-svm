@@ -1,0 +1,22 @@
+vectors: 1000
+read: 1000
+refused: 0
+program owned by BPFLoader1111111111111111111111111111111111: 326
+program owned by BPFLoader2111111111111111111111111111111111: 318
+program owned by BPFLoaderUpgradeab1e11111111111111111111111: 356
+program owned by another account: 0
+no program account: 0
+with virtual_address_space_adjustments: 1000
+with account_data_direct_mapping: 1000
+with direct_account_pointers_in_program_input: 518
+expecting serialization to fail: 0
+with an account passed twice: 537
+passing the program's own account writable: 324
+laid out as Agave's source says, with both flag rules: 1000
+laid out as Agave's source says, without ORing a repeated account's flags: 1000
+laid out as Agave's source says, without demoting the program's own account: 676
+laid out as Agave's source says, with neither flag rule: 676
+not laid out, as serialization is expected to fail: 0
+not laid out, as an address-space feature is off: 0
+not laid out, as no account holds the program: 0
+not laid out, as there are more than 255 instruction accounts: 0
