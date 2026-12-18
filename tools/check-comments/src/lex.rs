@@ -23,6 +23,8 @@ pub(crate) enum Kind {
     Line,
     /// A comment between an opener and a closer, or an HTML comment in Markdown.
     Block,
+    /// Free text judged as a comment, such as the header of a patch.
+    Prose,
 }
 
 /// The part of one comment that stands on one line, without its markers.
@@ -56,6 +58,15 @@ impl Lexed {
         self.code_lines
             .extend(numbers.map(|number| LineNumber::at_index(number - 1)));
     }
+}
+
+/// Every line of `text` as free text, numbered from 1.
+pub(crate) fn lex_prose(text: &str) -> Lexed {
+    let mut lexed = Lexed::default();
+    for (index, line) in text.lines().enumerate() {
+        lexed.comment(LineNumber::at_index(index), Kind::Prose, line);
+    }
+    lexed
 }
 
 /// A position in a text, counted in characters, with the index of the line it is on.

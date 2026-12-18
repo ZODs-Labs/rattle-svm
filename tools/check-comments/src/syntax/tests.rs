@@ -23,6 +23,7 @@ fn reads_the_syntax_of_a_file_from_its_name() {
         ),
         ("theory/src/A.antt", Syntax::Antt),
         ("docs/ARCHITECTURE.md", Syntax::Markdown),
+        ("toolchain/patches/0001-x.patch", Syntax::Patch),
         ("a/b.json", Syntax::Plain),
         (".gitignore", Syntax::Plain),
     ] {
@@ -47,4 +48,12 @@ fn reads_an_extensionless_script_as_shell_when_its_first_line_names_a_shell() {
         Syntax::of("tools/run", "no first line mark\n"),
         Syntax::Plain
     );
+}
+
+/// Verifies RQ-VER-008.
+#[test]
+fn judges_a_patch_only_above_its_first_diff() {
+    let text = "Why the patch exists.\n\ndiff --git a/x b/x\n// below\n";
+    assert_eq!(Syntax::Patch.judged_part(text), "Why the patch exists.\n\n");
+    assert_eq!(Syntax::Patch.judged_part("only prose\n"), "only prose\n");
 }

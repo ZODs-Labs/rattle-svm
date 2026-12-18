@@ -1,6 +1,6 @@
 //! Which comment syntax a tracked file uses, read from its name and, for a script, its first line.
 
-use crate::lex::{HashStyle, Lexed, lex_antt, lex_clike, lex_hash, lex_markdown};
+use crate::lex::{HashStyle, Lexed, lex_antt, lex_clike, lex_hash, lex_markdown, lex_prose};
 
 /// The comment syntax of a file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -13,6 +13,8 @@ pub(crate) enum Syntax {
     Antt,
     /// Markdown.
     Markdown,
+    /// A patch: only the prose above its first `diff --git` is judged, as a comment.
+    Patch,
     /// A file whose comments this check cannot read: only its ticket IDs are judged.
     Plain,
 }
@@ -40,18 +42,28 @@ impl Syntax {
             Some("Dockerfile" | "dockerfile") => Self::Hash(HashStyle::Container),
             Some("antt") => Self::Antt,
             Some("md") => Self::Markdown,
+            Some("patch") => Self::Patch,
             None if is_shell_script(text) => Self::Hash(HashStyle::Shell),
             Some(_) | None => Self::Plain,
         }
     }
 
-    /// The comments of a file.
-    pub(crate) fn lex(self, text: &str) -> Lexed {
+    /// The part of `text` that is judged: all of it, or a patch's header.
+    pub(crate) fn judged_part(self, text: &str) -> &str {
         match self {
-            Self::CLike => lex_clike(text),
-            Self::Hash(style) => lex_hash(text, style),
-            Self::Antt => lex_antt(text),
-            Self::Markdown => lex_markdown(text),
+            Self::Patch => patch_header(text),
+            Self::CLike | Self::Hash(_) | Self::Antt | Self::Markdown | Self::Plain => text,
+        }
+    }
+
+    /// The comments of the judged part of a file.
+    pub(crate) fn lex(self, judged: &str) -> Lexed {
+        match self {
+            Self::CLike => lex_clike(judged),
+            Self::Hash(style) => lex_hash(judged, style),
+            Self::Antt => lex_antt(judged),
+            Self::Markdown => lex_markdown(judged),
+            Self::Patch => lex_prose(judged),
             Self::Plain => Lexed::default(),
         }
     }
@@ -74,6 +86,17 @@ fn is_shell_script(text: &str) -> bool {
 
 fn base_name(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
+}
+
+fn patch_header(text: &str) -> &str {
+    let mut at = 0;
+    for line in text.split_inclusive('\n') {
+        if line.starts_with("diff --git") {
+            return &text[..at];
+        }
+        at += line.len();
+    }
+    text
 }
 
 #[cfg(test)]

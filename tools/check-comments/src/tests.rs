@@ -16,6 +16,10 @@ fn one_line_comments(body: &str) -> Vec<(&'static str, String)> {
         ("A.antt", format!("x : ℕ\n--{body}\n")),
         ("B.antt", format!("x : ℕ\n{{-{body} -}}\n")),
         ("README.md", format!("text\n<!--{body} -->\n")),
+        (
+            "0001-x.patch",
+            format!("Why.\n{body}\ndiff --git a/x b/x\n"),
+        ),
     ]
 }
 
@@ -78,7 +82,7 @@ fn refuses_a_local_path_in_a_comment_of_every_syntax() {
 fn refuses_commented_out_code_in_a_line_comment_of_every_syntax_with_one() {
     let files: Vec<_> = one_line_comments(" let x = 1;")
         .into_iter()
-        .filter(|(path, _)| !["src/a.rt", "B.antt", "README.md"].contains(path))
+        .filter(|(path, _)| !["src/a.rt", "B.antt", "README.md", "0001-x.patch"].contains(path))
         .collect();
     assert_eq!(files.len(), 8);
     assert_one_finding_on_line_2(&files);
@@ -117,6 +121,27 @@ fn judges_nothing_in_a_binary_file() {
     let ticket = format!("M{}-{}", 0, 1);
     let contents = [b"\x89PNG\0".as_slice(), ticket.as_bytes()].concat();
     assert_eq!(judge_file("a.png", &contents), Vec::<Finding>::new());
+}
+
+/// Verifies RQ-VER-008.
+#[test]
+fn judges_a_patch_only_above_its_first_diff() {
+    let ticket = format!("M{}-{}", 0, 1);
+    let text = format!("Why.\n\ndiff --git a/x b/x\n+// {MARKER} {ticket} let x = 1;\n");
+    assert_eq!(
+        judge_file("0001-x.patch", text.as_bytes()),
+        Vec::<Finding>::new()
+    );
+}
+
+/// Verifies RQ-VER-008.
+#[test]
+fn judges_no_prose_of_a_patch_header_as_code_or_as_too_long() {
+    let text = "Why the patch exists.\nIt moves a call;\nso the build runs.\nOne more line.\nAnd one more.\n";
+    assert_eq!(
+        judge_file("0001-x.patch", text.as_bytes()),
+        Vec::<Finding>::new()
+    );
 }
 
 /// Verifies RQ-VER-008.

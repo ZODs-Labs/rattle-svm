@@ -30,8 +30,9 @@ pub fn judge_file(path: &str, contents: &[u8]) -> Vec<Finding> {
     }
     let text = String::from_utf8_lossy(contents);
     let syntax = Syntax::of(path, &text);
-    let mut findings = rules::judge_ticket_ids(path, &text);
-    findings.extend(rules::judge_comments(path, &syntax.lex(&text)));
+    let judged = syntax.judged_part(&text);
+    let mut findings = rules::judge_ticket_ids(path, judged);
+    findings.extend(rules::judge_comments(path, &syntax.lex(judged)));
     findings
 }
 
