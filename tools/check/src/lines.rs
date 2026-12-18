@@ -30,5 +30,29 @@ impl fmt::Display for LineNumber {
     }
 }
 
+/// A number of lines, such as the lines a commit adds.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct LineCount(usize);
+
+impl LineCount {
+    /// A count of `lines`.
+    #[must_use]
+    pub const fn new(lines: usize) -> Self {
+        Self(lines)
+    }
+
+    /// The count.
+    #[must_use]
+    pub const fn get(self) -> usize {
+        self.0
+    }
+}
+
+impl fmt::Display for LineCount {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}", self.0)
+    }
+}
+
 #[cfg(test)]
 mod tests;

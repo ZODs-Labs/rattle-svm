@@ -1,5 +1,8 @@
-//! The records git prints: commits, from `git log`.
+//! The records git prints: commits and the files a commit changes.
 
+use std::collections::BTreeSet;
+
+use crate::lines::LineCount;
 use crate::report::CannotRun;
 
 /// Fields of one commit in the output of `git log` with [`LOG_FORMAT`].
@@ -62,6 +65,17 @@ pub struct Commit {
     pub message: String,
 }
 
+/// One file a commit changes, with the lines it adds and deletes. A binary file counts no lines.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Change {
+    /// The file's path.
+    pub path: String,
+    /// Lines added.
+    pub added_lines: LineCount,
+    /// Lines deleted.
+    pub deleted_lines: LineCount,
+}
+
 /// Reads the output of `git log -z` with `LOG_FORMAT`.
 ///
 /// # Errors
@@ -74,6 +88,36 @@ pub(super) fn parse_log(output: &[u8]) -> Result<Vec<Commit>, CannotRun> {
         return Err(unexpected("log"));
     }
     commits.iter().map(parse_commit).collect()
+}
+
+/// Reads the output of `git diff-tree -z --numstat` without rename detection.
+///
+/// # Errors
+/// When a record is malformed.
+pub(super) fn parse_numstat(output: &[u8]) -> Result<Vec<Change>, CannotRun> {
+    let text = String::from_utf8_lossy(output);
+    split_records(&text)
+        .map(|record| {
+            let mut parts = record.splitn(3, '\t');
+            let (Some(added), Some(deleted), Some(path)) =
+                (parts.next(), parts.next(), parts.next())
+            else {
+                return Err(unexpected("diff-tree"));
+            };
+            Ok(Change {
+                path: path.to_owned(),
+                added_lines: count_lines(added)?,
+                deleted_lines: count_lines(deleted)?,
+            })
+        })
+        .collect()
+}
+
+/// Reads the output of `git ls-tree -z --name-only`.
+pub(super) fn parse_paths(output: &[u8]) -> BTreeSet<String> {
+    split_records(&String::from_utf8_lossy(output))
+        .map(str::to_owned)
+        .collect()
 }
 
 /// The records of NUL-terminated output.
@@ -108,6 +152,16 @@ fn parse_commit(fields: &[&str; LOG_FIELDS]) -> Result<Commit, CannotRun> {
         },
         message: (*message).to_owned(),
     })
+}
+
+fn count_lines(field: &str) -> Result<LineCount, CannotRun> {
+    if field == "-" {
+        return Ok(LineCount::default());
+    }
+    field
+        .parse()
+        .map(LineCount::new)
+        .map_err(|_| unexpected("diff-tree"))
 }
 
 fn unexpected(command: &str) -> CannotRun {

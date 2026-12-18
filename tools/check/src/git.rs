@@ -2,6 +2,7 @@
 //!
 //! Everything here runs `git`; reading what git prints is pure, in `records`.
 
+use std::collections::BTreeSet;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -10,8 +11,8 @@ use crate::report::CannotRun;
 
 mod records;
 
-pub use records::{Commit, CommitId, Identity};
-use records::{LOG_FORMAT, parse_log};
+pub use records::{Change, Commit, CommitId, Identity};
+use records::{LOG_FORMAT, parse_log, parse_numstat, parse_paths};
 
 /// Settings that keep git's output the same whatever the user's configuration says.
 const STABLE_OUTPUT: [&str; 6] = [
@@ -99,6 +100,34 @@ impl Repository {
             return Ok(Vec::new());
         }
         parse_log(&self.git(&["log", "-z", "--reverse", LOG_FORMAT, "HEAD"])?)
+    }
+
+    /// The files a commit changes against its first parent, or against nothing for a root commit.
+    /// A merge commit changes nothing here.
+    ///
+    /// # Errors
+    /// When git fails.
+    pub fn changes(&self, commit: &CommitId) -> Result<Vec<Change>, CannotRun> {
+        let arguments = [
+            "diff-tree",
+            "-r",
+            "-z",
+            "--numstat",
+            "--no-renames",
+            "--no-commit-id",
+            "--root",
+        ];
+        let output = self.git(&[&arguments[..], &[commit.as_str()]].concat())?;
+        parse_numstat(&output)
+    }
+
+    /// Every file and folder path in a commit's tree.
+    ///
+    /// # Errors
+    /// When git fails.
+    pub fn tree_paths(&self, commit: &CommitId) -> Result<BTreeSet<String>, CannotRun> {
+        let output = self.git(&["ls-tree", "-r", "-t", "-z", "--name-only", commit.as_str()])?;
+        Ok(parse_paths(&output))
     }
 
     fn git(&self, arguments: &[&str]) -> Result<Vec<u8>, CannotRun> {

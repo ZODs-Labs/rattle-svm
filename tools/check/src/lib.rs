@@ -4,7 +4,7 @@ pub mod git;
 pub mod lines;
 pub mod report;
 
-pub use lines::LineNumber;
+pub use lines::{LineCount, LineNumber};
 pub use report::{
     CannotRun, Conclusion, Finding, Location, Report, Severity, Verdict, conclude, emit,
 };

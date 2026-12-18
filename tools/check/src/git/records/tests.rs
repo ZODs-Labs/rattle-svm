@@ -27,6 +27,15 @@ fn refuses_a_log_cut_inside_a_commit() {
 
 /// Verifies RQ-VER-001.
 #[test]
+fn counts_no_lines_for_a_binary_file() {
+    let changes = parse_numstat(b"3\t1\ta.md\0-\t-\tpicture.png\0").unwrap();
+    let counts = |change: &Change| (change.added_lines.get(), change.deleted_lines.get());
+    assert_eq!(counts(&changes[0]), (3, 1));
+    assert_eq!(counts(&changes[1]), (0, 0));
+}
+
+/// Verifies RQ-VER-001.
+#[test]
 fn reads_only_a_full_lowercase_hash() {
     assert!(CommitId::parse(HASH_A).is_some());
     assert!(CommitId::parse(&HASH_A[..39]).is_none());

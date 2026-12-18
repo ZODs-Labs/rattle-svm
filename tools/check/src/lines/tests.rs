@@ -19,3 +19,11 @@ fn orders_line_numbers_as_numbers() {
 fn never_overflows_at_the_last_index() {
     assert_eq!(LineNumber::at_index(usize::MAX).get(), usize::MAX);
 }
+
+/// Verifies RQ-VER-001.
+#[test]
+fn counts_lines_from_zero() {
+    assert_eq!(LineCount::default(), LineCount::new(0));
+    assert_eq!(LineCount::new(200).to_string(), "200");
+    assert!(LineCount::new(201) > LineCount::new(200));
+}
