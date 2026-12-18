@@ -441,6 +441,8 @@ stay untracked.
 | An AnTT file imports only what its project's mounts allow. Files whose imports can't be read yet are refused | 2 | `tools/check-layers`, RQ-VER-004 |
 | `TRACE.md` is generated, never typed | 9 | `tools/check-trace`, RQ-VER-005 |
 | Requirement rows keep their form, IDs are unique, parents form no cycle, and every cited ID exists | 9 | `tools/check-trace`, RQ-VER-006 |
+| A `Verifies` line counts only on a test that runs: not marked `#[ignore]`, and in a file that a `mod` of its crate reaches | 9 | `tools/check-trace`, RQ-VER-049 |
+| No axiom, hole or native extension in our AnTT files and project files unless `tools/allowed-axioms.txt` or `tools/allowed-native-extensions.txt` allows it for that file | 8 | `tools/check-proofs`, RQ-VER-048 |
 | Commit messages keep their form, with no merge, `wip:`, `fixup!` or `squash!` commit | 11 | `tools/check-commits`, RQ-VER-007 |
 | In comments: no requirement ID outside tests and proofs, no `TODO`, `FIXME`, `XXX` or `HACK`, no date, local path or commented-out code, and no comment longer than three lines. In any tracked text file: no ticket ID | 5 | `tools/check-comments`, RQ-VER-008 |
 | In comments: nothing that says what the next line does; no milestone, plan, review, finding or nonconformance number; no name of a person or agent, and no history; nothing from private notes; no joke, emphasis or apology; and only the references that section 5 allows | 5 | By hand: a checker |
