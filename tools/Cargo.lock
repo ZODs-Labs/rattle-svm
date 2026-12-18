@@ -7,6 +7,13 @@ name = "check"
 version = "0.0.0"
 
 [[package]]
+name = "check-all"
+version = "0.0.0"
+dependencies = [
+ "check",
+]
+
+[[package]]
 name = "check-comments"
 version = "0.0.0"
 dependencies = [

@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+tools=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+cd "$tools"
+cargo build --locked --quiet --manifest-path "$tools/Cargo.toml" --bins
+exec cargo run --locked --quiet --manifest-path "$tools/Cargo.toml" --bin check-all -- "$@"
