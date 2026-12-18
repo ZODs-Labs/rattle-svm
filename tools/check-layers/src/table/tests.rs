@@ -30,6 +30,28 @@ fn finds_the_longest_folder_that_holds_a_path() {
     assert_eq!(layers.row_of("late/a.md"), None);
 }
 
+/// Verifies RQ-VER-003.
+#[test]
+fn allows_an_import_of_its_own_row_or_of_a_row_it_names() {
+    let layers = Layers::parse(TABLE).unwrap();
+    let row = |path| layers.row_of(path).unwrap();
+    assert!(Layers::allows(row("theory/"), row("theory/x/")));
+    assert!(Layers::allows(row("theory/"), row("spec/")));
+    assert!(Layers::allows(row("compiler/"), row("spec/solana/")));
+}
+
+/// Verifies RQ-VER-003.
+#[test]
+fn refuses_an_import_the_table_does_not_list() {
+    let layers = Layers::parse(TABLE).unwrap();
+    let row = |path| layers.row_of(path).unwrap();
+    assert!(!Layers::allows(row("compiler/"), row("spec/")));
+    assert!(!Layers::allows(row("spec/"), row("theory/")));
+    assert!(!Layers::allows(row("spec/"), row("spec/solana/")));
+    assert!(!Layers::allows(row("tools/"), row("spec/")));
+    assert!(!Layers::allows(row("theory/"), row("spec/solana/")));
+}
+
 /// Verifies RQ-VER-002.
 #[test]
 fn cannot_read_a_file_without_the_heading() {

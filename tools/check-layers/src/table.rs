@@ -77,6 +77,12 @@ impl Layers {
             .max_by_key(|row| row.folder.len())
     }
 
+    /// Whether code of `importer`'s layer may import code of `target`'s layer: only its own, or one
+    /// its row names. A row inside another's folder is a layer of its own, named or refused like any other.
+    pub(crate) fn allows(importer: &Row, target: &Row) -> bool {
+        importer.folder == target.folder || importer.may_import.contains(&target.folder)
+    }
+
     fn check_imports_name_rows(&self, start: usize) -> Result<(), TableError> {
         for (index, row) in self.rows.iter().enumerate() {
             if let Some(unknown) = row
