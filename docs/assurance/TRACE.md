@@ -299,7 +299,7 @@ The Solana loader shall serialize the invoked program's own account as read-only
 The repository shall check by machine every rule of `docs/STANDARD.md` that a machine can check, and `docs/STANDARD.md` shall say which rules are checked by hand.
 
 - Parent: —
-- Children: RQ-VER-002, RQ-VER-003, RQ-VER-004, RQ-VER-005, RQ-VER-006, RQ-VER-007, RQ-VER-008, RQ-VER-009, RQ-VER-010, RQ-VER-026, RQ-VER-027, RQ-VER-048, RQ-VER-049
+- Children: RQ-VER-002, RQ-VER-003, RQ-VER-004, RQ-VER-005, RQ-VER-006, RQ-VER-007, RQ-VER-008, RQ-VER-009, RQ-VER-010, RQ-VER-026, RQ-VER-027, RQ-VER-048, RQ-VER-049, RQ-VER-052
 - Hazards: HZ-1, HZ-6
 - Tests and proofs:
   - tools/check/src/git/records/tests.rs::counts_no_lines_for_a_binary_file
@@ -411,14 +411,11 @@ The repository shall check by machine every rule of `docs/STANDARD.md` that a ma
 `check-layers` shall judge an AnTT file by the mounts of its project's `antt-project.json`, and shall refuse an AnTT file outside a project, any Rattle or Bazel file, and any `.rs` file outside a Cargo package, until it can read their imports.
 
 - Parent: RQ-VER-001
-- Children: —
+- Children: RQ-VER-050
 - Hazards: HZ-1
 - Tests and proofs:
   - tools/check-layers/src/antt/tests.rs::reads_each_mount_with_its_line
   - tools/check-layers/src/antt/tests.rs::refuses_a_project_file_without_mounts_or_with_mounts_that_are_not_paths
-  - tools/check-layers/src/json/tests.rs::reads_every_escape_including_a_surrogate_pair
-  - tools/check-layers/src/json/tests.rs::reads_objects_arrays_and_strings_with_the_line_of_each_key
-  - tools/check-layers/src/json/tests.rs::refuses_text_that_is_not_json_and_says_where
   - tools/check-layers/src/kinds/tests.rs::names_no_kind_for_files_whose_imports_are_read_elsewhere_or_that_have_none
   - tools/check-layers/src/kinds/tests.rs::names_rattle_and_bazel_files_in_any_case
   - tools/check-layers/src/tests.rs::cannot_run_on_a_project_file_it_cannot_read_and_says_where
@@ -669,7 +666,7 @@ The repository shall check by machine every rule of `docs/STANDARD.md` that a ma
 `check-private` shall refuse any word from the list named by `RATTLE_SVM_PRIVATE_WORDS` in a tracked file's path or content or in any commit's message or identity, and any tracked `*.local.md` file; without a readable list, it shall report SKIPPED.
 
 - Parent: RQ-VER-001
-- Children: RQ-VER-045
+- Children: RQ-VER-045, RQ-VER-051
 - Hazards: HZ-7
 - Tests and proofs:
   - tools/check-private/src/tests.rs::passes_a_file_with_no_private_word
@@ -1171,7 +1168,7 @@ Two clean builds of the toolchain shall give the same bytes.
 
 ### RQ-VER-044
 
-`check-layers` shall refuse an absolute path in a Cargo manifest or an AnTT project file, except an AnTT mount below `/rattle/`, which names the pinned Rattle checkout inside the toolchain's container.
+`check-layers` shall refuse an absolute path in a Cargo manifest or an AnTT project file, except an AnTT path below `/rattle/` that a part of Rattle named on its row holds, `/rattle/` being the pinned Rattle checkout inside the toolchain's container.
 
 - Parent: RQ-VER-003
 - Children: —
@@ -1181,10 +1178,13 @@ Two clean builds of the toolchain shall give the same bytes.
   - tools/check-layers/src/tests.rs::passes_a_mount_of_the_rattle_checkout_in_the_toolchain_container
   - tools/check-layers/src/tests.rs::refuses_an_absolute_mount
   - tools/check-layers/src/tests.rs::refuses_an_absolute_path_dependency
+  - tools/check-layers/src/tests.rs::refuses_an_absolute_src
   - tools/check-layers/src/tests.rs::refuses_every_other_absolute_mount
 - Commits:
   - 8557da7375e2 feat(check-layers): judge the mounts of AnTT projects against the rule
   - 57e730a16d18 docs(assurance): require absolute paths refused and private words masked
+  - 37d32e0fd98d fix(check-layers): judge an AnTT project's src as it judges a mount
+  - c93e55a8f3f0 docs(assurance): record that the checks read every path and all history
 - Nonconformances: —
 
 ### RQ-VER-045
@@ -1299,6 +1299,75 @@ The vector fetch shall refuse a checkout that holds a link, a special file, or a
   - 8590b0a2659f docs(assurance): record that axioms are refused and evidence must run
 - Nonconformances: NC-007
 
+### RQ-VER-050
+
+`check-layers` shall judge every path in an AnTT project file, refuse one that leads out of the repository, and allow a mount of the pinned Rattle only where the row names the part of Rattle that holds it.
+
+- Parent: RQ-VER-004
+- Children: —
+- Hazards: HZ-1
+- Tests and proofs:
+  - tools/check-layers/src/antt/tests.rs::reads_the_src_and_each_mount_in_the_order_written
+  - tools/check-layers/src/antt/tests.rs::refuses_a_src_that_is_not_a_path_in_quotes
+  - tools/check-layers/src/table/tests.rs::allows_a_rattle_path_only_in_a_part_its_row_names
+  - tools/check-layers/src/table/tests.rs::cannot_read_a_part_of_rattle_it_does_not_know
+  - tools/check-layers/src/tests.rs::passes_a_rattle_path_that_a_part_the_row_names_holds
+  - tools/check-layers/src/tests.rs::passes_a_src_in_its_own_folder
+  - tools/check-layers/src/tests.rs::refuses_a_rattle_mount_where_the_row_names_no_part_that_holds_it
+  - tools/check-layers/src/tests.rs::refuses_a_rattle_src_where_the_row_names_no_part_that_holds_it
+  - tools/check-layers/src/tests.rs::refuses_a_src_in_a_folder_its_row_may_not_import
+  - tools/check-layers/src/tests.rs::refuses_an_absolute_src
+  - tools/check-layers/src/tests.rs::refuses_an_antt_path_that_leads_out_of_the_repository
+  - tools/check/src/rattle/tests.rs::holds_its_folders_and_every_path_below_them
+  - tools/check/src/rattle/tests.rs::holds_no_path_outside_its_folders
+  - tools/check/src/rattle/tests.rs::holds_no_path_that_climbs_with_two_dots
+  - tools/check/src/rattle/tests.rs::names_each_part_as_a_row_writes_it
+- Commits:
+  - 37d32e0fd98d fix(check-layers): judge an AnTT project's src as it judges a mount
+  - b7051628b731 feat(check): name the parts of Rattle and the folders each one holds
+  - af32f6a21766 fix(check-layers): allow a Rattle mount only for a part the row names
+  - 21eea1834fb5 fix(check-layers): refuse an AnTT path that leads out of the repository
+  - c93e55a8f3f0 docs(assurance): record that the checks read every path and all history
+- Nonconformances: NC-008
+
+### RQ-VER-051
+
+`check-private` shall find an entry of the private-word list wherever a text holds its runs of letters and digits in order, separated by any run of other characters, line breaks included.
+
+- Parent: RQ-VER-009
+- Children: —
+- Hazards: HZ-7
+- Tests and proofs:
+  - tools/check-private/src/tests.rs::refuses_an_entry_of_two_words_broken_across_a_line_of_a_commit_message
+  - tools/check-private/src/tests.rs::refuses_an_entry_of_two_words_broken_across_a_line_or_spaced_another_way
+  - tools/check-private/src/words/tests.rs::finds_an_entry_of_two_words_across_any_run_of_spaces_marks_or_line_breaks
+  - tools/check-private/src/words/tests.rs::finds_no_entry_of_two_words_joined_split_by_a_word_or_inside_a_longer_word
+  - tools/check-private/src/words/tests.rs::keeps_the_marks_before_and_after_an_entry_as_written
+  - tools/check-private/src/words/tests.rs::masks_an_entry_of_two_words_across_its_marks
+  - tools/check-private/src/words/tests.rs::matches_a_mark_inside_an_entry_as_any_run_of_other_characters
+  - tools/check-private/src/words/tests.rs::names_each_line_that_an_occurrence_starts_on_once
+- Commits:
+  - 08129541a9d0 fix(check-private): find a multi-word entry across lines and marks
+  - c93e55a8f3f0 docs(assurance): record that the checks read every path and all history
+- Nonconformances: NC-009
+
+### RQ-VER-052
+
+Every git command that the checks run shall ignore replace refs, grafts, the system and global git configuration, and the caller's git environment variables.
+
+- Parent: RQ-VER-001
+- Children: —
+- Hazards: HZ-1, HZ-7
+- Tests and proofs:
+  - tools/check-private/tests/cli.rs::fails_on_a_word_in_a_commit_message_that_a_replace_ref_hides
+  - tools/check-private/tests/cli.rs::judges_its_own_repository_whatever_git_dir_the_caller_sets
+  - tools/check/src/git/tests.rs::reads_each_commit_as_stored_whatever_a_replace_ref_shows
+  - tools/check/src/git/tests.rs::reads_the_history_as_stored_whatever_a_graft_says
+- Commits:
+  - 7058eb100a5a fix(check): run git without replace refs, grafts or the caller's setup
+  - c93e55a8f3f0 docs(assurance): record that the checks read every path and all history
+- Nonconformances: NC-010
+
 ### RQ-VER-053
 
 The runner shall refuse a request that sets the state of a program, its program data or a sysvar, and the trace's `elf_sha256` shall be the hash of the ELF that ran.
@@ -1367,7 +1436,7 @@ Every build and run of the toolchain shall name its container platform, and refu
 
 Compiled code does something its source does not, and funds move
 
-- Requirements: RQ-COMP-001, RQ-COMP-002, RQ-COMP-003, RQ-COMP-004, RQ-COMP-005, RQ-COMP-006, RQ-COMP-007, RQ-PLAT-011, RQ-VER-001, RQ-VER-002, RQ-VER-003, RQ-VER-004, RQ-VER-007, RQ-VER-010, RQ-VER-018, RQ-VER-019, RQ-VER-020, RQ-VER-021, RQ-VER-022, RQ-VER-026, RQ-VER-027, RQ-VER-040, RQ-VER-041, RQ-VER-044, RQ-VER-053
+- Requirements: RQ-COMP-001, RQ-COMP-002, RQ-COMP-003, RQ-COMP-004, RQ-COMP-005, RQ-COMP-006, RQ-COMP-007, RQ-PLAT-011, RQ-VER-001, RQ-VER-002, RQ-VER-003, RQ-VER-004, RQ-VER-007, RQ-VER-010, RQ-VER-018, RQ-VER-019, RQ-VER-020, RQ-VER-021, RQ-VER-022, RQ-VER-026, RQ-VER-027, RQ-VER-040, RQ-VER-041, RQ-VER-044, RQ-VER-050, RQ-VER-052, RQ-VER-053
 
 ### HZ-2
 
@@ -1403,4 +1472,4 @@ A reader understands a guarantee to say more than it does
 
 A dependency or a build step is changed by someone else
 
-- Requirements: RQ-VER-009, RQ-VER-011, RQ-VER-012, RQ-VER-013, RQ-VER-016, RQ-VER-024, RQ-VER-043, RQ-VER-044, RQ-VER-045, RQ-VER-046, RQ-VER-047, RQ-VER-055, RQ-VER-056
+- Requirements: RQ-VER-009, RQ-VER-011, RQ-VER-012, RQ-VER-013, RQ-VER-016, RQ-VER-024, RQ-VER-043, RQ-VER-044, RQ-VER-045, RQ-VER-046, RQ-VER-047, RQ-VER-051, RQ-VER-052, RQ-VER-055, RQ-VER-056
