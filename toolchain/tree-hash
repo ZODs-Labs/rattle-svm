@@ -1,0 +1,33 @@
+#!/bin/sh
+# tree-hash DIR: prints the SHA-256 of the files and links under DIR, leaving out DIR/.git.
+# It hashes one line per file or link, sorted by path, from the bytes on disk, never from git's SHA-1 object names.
+set -eu
+set -o pipefail
+
+fail() {
+  printf 'tree-hash: %s\n' "$*" >&2
+  exit 1
+}
+
+[ "$#" -eq 1 ] || fail "usage: tree-hash DIR"
+[ -d "$1" ] || fail "$1 is not a directory"
+cd "$1"
+LC_ALL=C
+export LC_ALL
+
+command -v sha256sum >/dev/null 2>&1 || fail "sha256sum is not installed"
+
+# A newline or a backslash in a name would make a line of the listing ambiguous.
+odd=$(find . -path ./.git -prune -o \( -name '*
+*' -o -name '*\\*' \) -print)
+[ -z "$odd" ] || fail "a path holds a newline or a backslash: $odd"
+other=$(find . -path ./.git -prune -o ! -type f ! -type l ! -type d -print)
+[ -z "$other" ] || fail "neither a file, a link nor a directory: $other"
+
+{
+  find . -path ./.git -prune -o -type f ! -perm -0100 -print0 | xargs -0 -r sha256sum | sed 's/^/f /'
+  find . -path ./.git -prune -o -type f -perm -0100 -print0 | xargs -0 -r sha256sum | sed 's/^/x /'
+  find . -path ./.git -prune -o -type l -print | while IFS= read -r link; do
+    printf 'l %s  %s\n' "$(readlink "$link" | tr -d '\n' | sha256sum | cut -c1-64)" "$link"
+  done
+} | sort -k3 | sha256sum | cut -c1-64

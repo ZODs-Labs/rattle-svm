@@ -1,0 +1,3 @@
+# The Rattle commit that every build uses, and the SHA-256 that toolchain/tree-hash gives for its files.
+commit 3237c1496bb7566637d2bacf51c67d8c984d4e56
+tree-sha256 a9ef47d89872178340b7eb9801adf024167c5e5df9acd9d22dff80b20721257c
