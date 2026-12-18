@@ -1,6 +1,7 @@
 //! What every check of the repository shares: its tracked files, its history, and one way to report.
 
 pub mod git;
+pub mod ids;
 pub mod lines;
 pub mod report;
 #[cfg(any(test, feature = "sandbox"))]
