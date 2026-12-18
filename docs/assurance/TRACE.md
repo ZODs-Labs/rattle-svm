@@ -72,13 +72,14 @@ The Solana loader shall allow an input with no accounts, an input with empty ins
 
 ### RQ-PLAT-007
 
-The Solana system-call table shall describe a program's whole effect on Solana as three kinds of event: the log event, the invoke event and the finish event.
+The Solana system-call table shall describe a program's whole effect on Solana as four kinds of event: the log event, the invoke event, the return-data event and the finish event.
 
 - Parent: RQ-PLAT-001
-- Children: RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011
+- Children: RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-017
 - Hazards: HZ-2, HZ-6
 - Tests and proofs: —
-- Commits: —
+- Commits:
+  - 72dae4aa8af7 docs(assurance): state the return-data event and guard the call rows
 - Nonconformances: —
 
 ### RQ-PLAT-008
@@ -141,7 +142,7 @@ The Solana system-call table shall have a row for `report`, the system call for 
 Each row of the Solana system-call table shall allow every reply that a validator gives to its system call in the conformance vectors that we use.
 
 - Parent: RQ-VER-023
-- Children: —
+- Children: RQ-PLAT-016
 - Hazards: HZ-2
 - Tests and proofs: —
 - Commits: —
@@ -168,6 +169,30 @@ The counter's guarantee shall have a witness that the loader allows and on which
 - Hazards: HZ-3
 - Tests and proofs: —
 - Commits: —
+- Nonconformances: —
+
+### RQ-PLAT-016
+
+Each row of the Solana system-call table shall refuse every reply in a kept set of replies that no validator gives and that the row exists to refuse.
+
+- Parent: RQ-PLAT-013
+- Children: —
+- Hazards: HZ-2
+- Tests and proofs: —
+- Commits:
+  - 72dae4aa8af7 docs(assurance): state the return-data event and guard the call rows
+- Nonconformances: —
+
+### RQ-PLAT-017
+
+Each system call that a crate may declare shall be proved to fit its row of the Solana system-call table.
+
+- Parent: RQ-PLAT-007
+- Children: —
+- Hazards: HZ-2
+- Tests and proofs: —
+- Commits:
+  - 72dae4aa8af7 docs(assurance): state the return-data event and guard the call rows
 - Nonconformances: —
 
 ### RQ-VER-001
@@ -836,7 +861,7 @@ Compiled code does something its source does not, and funds move
 
 A guarantee is true of our model and false of Solana
 
-- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-VER-018, RQ-VER-023, RQ-VER-025
+- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-VER-018, RQ-VER-023, RQ-VER-025
 
 ### HZ-3
 
