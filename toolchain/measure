@@ -1,0 +1,48 @@
+#!/bin/sh
+# measure COMMAND...: runs COMMAND, then prints its exit status, wall time and this container's peak memory
+# on standard error.
+# Anonymous memory (heap and stacks) is sampled every 0.2 s; memory.peak is the kernel's own peak, page cache too.
+set -eu
+
+cgroup=/sys/fs/cgroup
+if [ ! -r "$cgroup/memory.stat" ] || [ ! -r "$cgroup/memory.peak" ]; then
+  printf 'measure: %s has no memory.stat or memory.peak, so this is not a cgroup v2 container\n' "$cgroup" >&2
+  exit 2
+fi
+[ "$#" -gt 0 ] || {
+  printf 'usage: measure COMMAND...\n' >&2
+  exit 2
+}
+
+peak_file=$(mktemp)
+echo 0 >"$peak_file"
+
+sample_anonymous_memory() {
+  peak=0
+  while :; do
+    anonymous=$(sed -n 's/^anon //p' "$cgroup/memory.stat")
+    if [ "$anonymous" -gt "$peak" ]; then
+      peak=$anonymous
+      echo "$peak" >"$peak_file.next" && mv "$peak_file.next" "$peak_file"
+    fi
+    sleep 0.2
+  done
+}
+
+sample_anonymous_memory &
+sampler=$!
+start=$(date +%s.%N)
+status=0
+"$@" || status=$?
+end=$(date +%s.%N)
+kill "$sampler"
+wait "$sampler" 2>/dev/null || true
+
+awk -v status="$status" -v start="$start" -v end="$end" \
+  -v anonymous="$(cat "$peak_file")" -v peak="$(cat "$cgroup/memory.peak")" 'BEGIN {
+  mib = 1024 * 1024
+  printf "measure: exit %d, wall %.1f s, peak anonymous memory %.0f MiB, memory.peak %.0f MiB\n",
+    status, end - start, anonymous / mib, peak / mib
+}' >&2
+rm -f "$peak_file"
+exit "$status"
