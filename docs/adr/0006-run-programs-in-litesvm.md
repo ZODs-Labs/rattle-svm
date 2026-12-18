@@ -1,6 +1,6 @@
 # ADR-0006: Run programs in LiteSVM 0.18.4 behind the Runner port
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 
