@@ -1,0 +1,13 @@
+[package]
+name = "vectors"
+description = "Reads the conformance vectors that record how validators serialize a program's input."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+solana-address.workspace = true
+
+[lints]
+workspace = true
