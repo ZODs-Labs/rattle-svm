@@ -1,0 +1,6 @@
+from std.Nat use suc, zero, ℕ
+
+-- Verifies RQ-VER-014.
+spin : ℕ → ℕ
+spin zero = zero
+spin (suc n) = spin (suc n)

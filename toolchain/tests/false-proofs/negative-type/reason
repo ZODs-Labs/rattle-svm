@@ -1,0 +1,1 @@
+NotStrictlyPositive: a sort being declared may occur only as the target of a field, not to the left of an arrow inside one (strict positivity) (in `Liar`)

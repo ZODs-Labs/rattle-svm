@@ -1,0 +1,2 @@
+data Big : Type 1 where
+  box : Type 0 → Big

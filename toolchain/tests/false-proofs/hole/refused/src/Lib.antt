@@ -1,0 +1,6 @@
+from std.Nat use zero
+from std.Path use refl, ◌≡◌
+
+-- Verifies RQ-VER-014.
+zero_is_zero : zero ≡ zero
+zero_is_zero = ?gap

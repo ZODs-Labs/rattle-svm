@@ -1,0 +1,1 @@
+InvalidSignature: constructor `probe.box`: field `_` lives in `Type 1`, which does not fit in the sort's `Type 0` (in `Big`)

@@ -1,0 +1,5 @@
+from std.Nat use suc, zero, ℕ
+
+spin : ℕ → ℕ
+spin zero = zero
+spin (suc n) = spin n

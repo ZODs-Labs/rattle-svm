@@ -1,0 +1,6 @@
+from Prim.Native.Nat use ◌+◌
+from std.Path use refl, ◌≡◌
+
+-- Verifies RQ-VER-014.
+claim : 18446744073709551615 + 1 ≡ 0
+claim = refl

@@ -1,0 +1,6 @@
+from std.Nat use suc, zero
+from std.Path use refl, ◌≡◌
+
+-- Verifies RQ-VER-014.
+claim : suc zero ≡ zero
+claim = refl

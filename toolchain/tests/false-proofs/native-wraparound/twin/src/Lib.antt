@@ -1,0 +1,5 @@
+from Prim.Native.Nat use ◌+◌
+from std.Path use refl, ◌≡◌
+
+claim : 18446744073709551615 + 1 ≡ 18446744073709551616
+claim = refl

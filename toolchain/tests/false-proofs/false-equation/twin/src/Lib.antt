@@ -1,0 +1,5 @@
+from std.Nat use suc, zero
+from std.Path use refl, ◌≡◌
+
+claim : suc zero ≡ suc zero
+claim = refl

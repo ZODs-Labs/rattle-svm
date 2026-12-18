@@ -1,0 +1,2 @@
+data Liar : Type 0 where
+  liar : (⊥ → Liar) → Liar

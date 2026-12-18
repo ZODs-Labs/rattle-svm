@@ -1,0 +1,5 @@
+from Prim.Native.Nat use ℕ, ◌*◌
+
+-- Verifies RQ-VER-014.
+square : ℕ → ℕ
+square n = n * n

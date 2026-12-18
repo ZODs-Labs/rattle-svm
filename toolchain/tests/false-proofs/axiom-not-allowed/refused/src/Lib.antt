@@ -1,0 +1,4 @@
+from std.Nat use ℕ
+
+-- Verifies RQ-VER-014.
+axiom chosen : ℕ
