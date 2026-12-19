@@ -1,6 +1,6 @@
 # ADR-0012: A Solana crate's theorem gets Solana's platform from numbered patches to one copy of the pinned Rattle
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 
