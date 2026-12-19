@@ -203,3 +203,104 @@ fn reads_the_text_of_the_list_and_the_architecture_only() {
     assert!(needs_text(TRUSTED_LIST) && needs_text(ARCHITECTURE));
     assert!(!needs_text(TARGET) && !needs_text("docs/assurance/TRACE.md"));
 }
+
+/// The refusal of a path that the row at line 7 names outside its Version cell.
+fn untracked(path: &str) -> String {
+    format!(
+        "docs/assurance/TRUSTED.md:7: check-trusted: the row names `{path}`, which is neither a tracked file nor a folder that holds one. Correct the path, or take it out of the row."
+    )
+}
+
+/// Verifies RQ-VER-058.
+#[test]
+fn refuses_a_path_that_a_row_names_and_git_does_not_track() {
+    let why = "Run by `toolchain/run-antt`, as `docs/gone.md` says";
+    let files = tree(&[row("AnTT", "Ours", why)], &["toolchain/run-antt"]);
+    assert_eq!(rendered(&files), [untracked("docs/gone.md")]);
+}
+
+/// Verifies RQ-VER-058.
+#[test]
+fn refuses_a_path_that_only_starts_the_name_of_a_tracked_file() {
+    let why = "Pinned in `toolchain/rattle`";
+    let files = tree(&[row("Rattle", "Ours", why)], &["toolchain/rattle.rev"]);
+    assert_eq!(rendered(&files), [untracked("toolchain/rattle")]);
+}
+
+/// Verifies RQ-VER-058.
+#[test]
+fn refuses_a_pin_that_git_does_not_track() {
+    let version = "As Rattle builds it, pinned by `toolchain/antt.sha256`";
+    let files = tree(
+        &[row("AnTT", version, "Its kernel")],
+        &["toolchain/rattle.rev"],
+    );
+    assert_eq!(
+        rendered(&files),
+        [
+            "docs/assurance/TRUSTED.md:7: check-trusted: the Version cell names `toolchain/antt.sha256`, which is neither a tracked file nor a folder that holds one, so the version that the row trusts is not pinned. Name the tracked file that holds the pin."
+        ]
+    );
+}
+
+/// Verifies RQ-VER-058.
+#[test]
+fn passes_a_named_file_a_named_folder_and_a_pin_that_git_tracks() {
+    let rows = [row(
+        "The base image, built in `toolchain/`",
+        "Pinned by its digest in `toolchain/Dockerfile`",
+        "Built by `toolchain/build-antt`",
+    )];
+    let files = tree(&rows, &["toolchain/Dockerfile", "toolchain/build-antt"]);
+    assert_eq!(rendered(&files), Vec::<String>::new());
+}
+
+/// Verifies RQ-VER-058.
+#[test]
+fn refuses_a_file_named_as_a_folder_and_a_folder_that_holds_no_tracked_file() {
+    let rows = [row(
+        "`toolchain/run-antt/`",
+        "Ours",
+        "As `docs/empty/` says",
+    )];
+    let files = tree(&rows, &["toolchain/run-antt", "docs/emptyish.md"]);
+    assert_eq!(
+        rendered(&files),
+        [untracked("docs/empty/"), untracked("toolchain/run-antt/")]
+    );
+}
+
+/// Verifies RQ-VER-058.
+#[test]
+fn reads_the_first_word_of_a_code_span_as_its_path() {
+    let why = "Run as `toolchain/run-antt <folder> antt check`, never as `toolchain/gone <folder>`";
+    let files = tree(&[row("AnTT", "Ours", why)], &["toolchain/run-antt"]);
+    assert_eq!(rendered(&files), [untracked("toolchain/gone")]);
+}
+
+/// Verifies RQ-VER-058.
+#[test]
+fn reads_a_path_written_from_the_current_folder_without_its_leading_dot() {
+    let why = "Run as `./toolchain/run-antt <folder>`, never as `./toolchain/gone`";
+    let files = tree(&[row("AnTT", "Ours", why)], &["toolchain/run-antt"]);
+    assert_eq!(rendered(&files), [untracked("toolchain/gone")]);
+}
+
+/// Verifies RQ-VER-058.
+#[test]
+fn reads_the_folders_of_ours_from_the_dependency_table() {
+    let why = "Read in `docs/gone.md` and `verify/gone.md`, a folder that has no row";
+    let files = tree(&[row("AnTT", "Ours", why)], &[]);
+    assert_eq!(rendered(&files), [untracked("docs/gone.md")]);
+}
+
+/// Verifies RQ-VER-058.
+#[test]
+fn reads_no_path_but_the_first_word_of_a_closed_code_span_and_none_of_rattle() {
+    let rows = [row(
+        "Rattle's model, `rattle/docs/THREAT_MODEL.md`, `antt/README.md`",
+        "`anthropics/rattle` at `3237c1496bb7566637d2bacf51c67d8c984d4e56`",
+        "As docs/gone.md, `RATTLE_DIR=x docs/gone.md`, `specs/`, `stable/` and `docs/open.md say",
+    )];
+    assert_eq!(rendered(&tree(&rows, &[])), Vec::<String>::new());
+}

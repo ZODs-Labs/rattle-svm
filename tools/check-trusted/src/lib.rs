@@ -4,6 +4,10 @@
 //! in the row's What or Version cell. A row that names `spec/` alone lists none of them, so a
 //! passing mention of the layer cannot list the whole of it.
 //!
+//! Every path of ours that a row names must be a tracked file or a folder that holds one, so that
+//! no row vouches for a file that is gone. A path in the Version cell is read as the row's pin, the
+//! file that fixes the version the row trusts; whether a pin still holds that version is not read.
+//!
 //! What a row names is read narrowly: the first word of each code span in its cells, less a
 //! leading `./`, when a row of the dependency table in `docs/ARCHITECTURE.md`, read as check-layers
 //! reads it, holds that word. A path in plain text, after another word in a code span, as in
@@ -21,7 +25,7 @@ use check::tables::read_rows;
 use check::tracked::{Tracked, text_of};
 use check::{CannotRun, Finding, Location};
 
-use spans::{NamedPath, named_paths};
+use spans::{Cell, NamedPath, named_paths};
 
 /// The name this check reports under.
 pub const CHECK: &str = "check-trusted";
@@ -65,6 +69,7 @@ pub fn judge(files: &[Tracked]) -> Result<Vec<Finding>, CannotRun> {
         .flat_map(|row| named_paths(row, &layers))
         .collect();
     findings.extend(unlisted_trusted_files(files, &named));
+    findings.extend(untracked_named_paths(files, &named));
     Ok(findings)
 }
 
@@ -100,6 +105,37 @@ fn unlisted_trusted_files(files: &[Tracked], named: &[NamedPath<'_>]) -> Vec<Fin
 fn is_below_trusted_layer(path: &str) -> bool {
     path.strip_prefix(TRUSTED_LAYER)
         .is_some_and(|rest| !rest.trim_end_matches('/').is_empty())
+}
+
+/// A refusal for each path of ours that a row names and that is neither a tracked file nor a
+/// folder that holds one.
+fn untracked_named_paths(files: &[Tracked], named: &[NamedPath<'_>]) -> Vec<Finding> {
+    named
+        .iter()
+        .filter(|named_path| !files.iter().any(|file| named_path.names(&file.path)))
+        .map(untracked)
+        .collect()
+}
+
+fn untracked(named: &NamedPath<'_>) -> Finding {
+    let at = Location::line(TRUSTED_LIST, named.line);
+    let path = named.path;
+    match named.cell {
+        Cell::Version => Finding::refusal(
+            at,
+            format!(
+                "the Version cell names `{path}`, which is neither a tracked file nor a folder that holds one, so the version that the row trusts is not pinned"
+            ),
+            "Name the tracked file that holds the pin",
+        ),
+        Cell::What | Cell::Other => Finding::refusal(
+            at,
+            format!(
+                "the row names `{path}`, which is neither a tracked file nor a folder that holds one"
+            ),
+            "Correct the path, or take it out of the row",
+        ),
+    }
 }
 
 #[cfg(test)]

@@ -1,5 +1,6 @@
 //! The paths of ours that the code spans of a trusted row name, each with the cell that names it.
 
+use check::LineNumber;
 use check::layers::Layers;
 use check::tables::Row;
 
@@ -39,6 +40,8 @@ pub(crate) struct NamedPath<'a> {
     pub(crate) path: &'a str,
     /// The cell that names it.
     pub(crate) cell: Cell,
+    /// The row's line in the list.
+    pub(crate) line: LineNumber,
 }
 
 impl NamedPath<'_> {
@@ -66,6 +69,7 @@ pub(crate) fn named_paths<'a>(row: &Row<'a>, layers: &Layers) -> Vec<NamedPath<'
                 named.push(NamedPath {
                     path,
                     cell: Cell::at(index),
+                    line: row.line,
                 });
             }
         }
