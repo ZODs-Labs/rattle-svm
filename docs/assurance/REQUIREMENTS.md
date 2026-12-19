@@ -45,6 +45,7 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | RQ-PLAT-023 | The Solana loader's statics shall give every serialized input in the conformance vectors that we use the regions, the fields' addresses and the buffer hash that the vector records, and data regions that hold each account's own bytes. | RQ-PLAT-004 | HZ-2 | T1 | Test |
 | RQ-PLAT-024 | The Solana loader shall refuse each input in a kept set of inputs that no validator gives, one for each clause it has to refuse. | RQ-PLAT-005 | HZ-2 | T1 | Test |
 | RQ-PLAT-025 | For every conformance vector that we use, the Solana loader shall refuse each loader twin that the case writer makes, and each comparator of the conformance harness shall refuse its off-by-one twin. | RQ-PLAT-005 | HZ-2 | T1 | Test |
+| RQ-PLAT-026 | `spec/solana` shall state, for each input that the loader allows, the VM address at which Agave v4.5.0 places each of the loader's statics, and it shall be proved that Rattle's `allocate` admits each static at that address. | RQ-PLAT-004 | HZ-2, HZ-3 | T2 | Proof, Test |
 
 ## Compiler
 
