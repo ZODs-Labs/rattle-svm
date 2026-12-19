@@ -1,0 +1,14 @@
+#!/bin/sh
+# Fetches the benchmark's entrants at the commits in ./pins, into the folder entrants/ of the folder
+# named by RATTLE_SVM_BENCH, through verify/fetch.
+set -eu
+
+here=$(dirname -- "$0")
+fail() {
+  printf 'fetch: %s\n' "$*" >&2
+  exit 1
+}
+[ "$#" -eq 0 ] || fail "takes no arguments; set RATTLE_SVM_BENCH to the benchmark's folder"
+[ -n "${RATTLE_SVM_BENCH-}" ] || fail "RATTLE_SVM_BENCH is not set; set it to a folder outside every git repository"
+case $RATTLE_SVM_BENCH in /*) ;; *) fail "RATTLE_SVM_BENCH must be an absolute path, not $RATTLE_SVM_BENCH" ;; esac
+exec "$here/../fetch" "$here/pins" "${RATTLE_SVM_BENCH%/}/entrants"
