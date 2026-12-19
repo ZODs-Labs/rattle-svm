@@ -81,6 +81,27 @@ fn refuses_each_entry_that_is_not_a_vector_and_says_why() {
 
 /// Verifies RQ-VER-025.
 #[test]
+fn refuses_a_name_that_no_case_module_can_have_before_reading_it() {
+    let folder = scratch_folder("names").unwrap();
+    fs::write(folder.join("a.b.fix"), b"").unwrap();
+    fs::write(folder.join("ok_1.fix"), b"").unwrap();
+    let output = read_vectors(&[&folder]).unwrap();
+    fs::remove_dir_all(&folder).unwrap();
+    let report = String::from_utf8(output.stdout).unwrap();
+    let refusals: Vec<&str> = report.lines().take(2).collect();
+    assert_eq!(
+        refusals,
+        [
+            "refused a.b.fix: its name, less .fix, holds a character other than ASCII letters, \
+             digits and _, so no case module can be named for it",
+            "refused ok_1.fix: VMSerializationFixture has no metadata",
+        ]
+    );
+    assert!(report.contains("\nrefused as a name that no case module can have: 1\n"));
+}
+
+/// Verifies RQ-VER-025.
+#[test]
 fn prints_counts_of_zero_for_an_empty_folder() {
     let folder = scratch_folder("empty").unwrap();
     let output = read_vectors(&[&folder]).unwrap();

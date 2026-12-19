@@ -29,7 +29,7 @@ fn report(arguments: &[OsString]) -> Result<String, CommandError> {
     let mut tally = Tally::default();
     for entry in read_folder(Path::new(folder)).map_err(CommandError::Folder)? {
         match entry.read {
-            Ok(case) => tally.add_read(&case),
+            Ok(vector) => tally.add_read(vector.case()),
             Err(refusal) => tally.add_refused(&entry.name, refusal.kind(), &refusal.to_string()),
         }
     }

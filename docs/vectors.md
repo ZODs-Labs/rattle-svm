@@ -300,4 +300,6 @@ counts of the table above, which agree with the commands there.
   across transactions.
 
 `read-vectors`, in `verify/vectors`, reads every serialization vector, or refuses it with a stated reason, and prints
-these counts (RQ-VER-025). At the pin it reads all 1,000 and refuses none.
+these counts (RQ-VER-025). It also refuses a vector that the case format cannot state (`docs/seams/cases.md`): one with
+`virtual_address_space_adjustments` or `account_data_direct_mapping` off, and one whose file name, less `.fix`, holds a
+character other than ASCII letters, digits and `_`. At the pin it reads all 1,000 and refuses none.

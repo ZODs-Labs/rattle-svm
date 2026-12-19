@@ -18,7 +18,7 @@ pub use case::{
 };
 pub use counts::Tally;
 pub use decode::{ENTRY_POINT, read_case};
-pub use folder::{Entry, EntryRefusal, FolderError, read_folder};
+pub use folder::{Entry, EntryRefusal, FolderError, Vector, read_folder};
 pub use rebuild::{NotRebuilt, Rules, agrees};
 pub use refusal::{Place, Refusal};
 pub use wire::WireError;
