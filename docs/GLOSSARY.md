@@ -49,7 +49,7 @@ and NASA, keep their usual meaning and are not listed.
 | Host fact | A fact about the platform that a crate theorem imports by its number, such as that the target has system calls or that a call fits its row. The link proves each for its host [13] |
 | Instruction data | The data that an instruction carries beside the accounts it names, as input for the program [2] |
 | Instruction table | The sBPF instructions as data: opcode, operands and meaning. Seam S2. The encoder, the decoder, the printer and the model all read it |
-| Invoke event | The event that records a call to another program: which program, which accounts, the data, and the accounts' state as sent and as returned. Its row is `invoke`'s in `spec/solana` (ADR-0005, as ADR-0011 amends it) |
+| Invoke event | The event that records a call to another program: which program, which accounts, the data, and the state of each account passed writable as sent and as returned. Its row is `invoke`'s in `spec/solana` (ADR-0005, as ADR-0011 and ADR-0014 amend it) |
 | IV&V | Independent verification and validation: verification by an organization that is independent of the developers. We do not have it |
 | Kernel | The small part of AnTT that rechecks every term. The fast kernel is the one `antt check` trusts; the slow kernel was verified, and is used to recheck an important result [5] |
 | Lamport | Solana's smallest unit of its native token: 0.000000001 SOL [2] |
