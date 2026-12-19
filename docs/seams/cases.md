@@ -1,6 +1,6 @@
 # Case format
 
-Status: Draft. This document is seam S7. Once frozen, it changes only by an ADR.
+Status: Frozen. This document is seam S7, and changes only by an ADR.
 
 A case is one conformance vector written as AnTT data, with claims about our model on it, each decided by evaluation
 (ADR-0010). `write-cases`, in `verify/vectors`, writes one for each serialization vector that the vector reader reads.
@@ -145,7 +145,9 @@ and `context.proto` name it, and as the reader reads it (`verify/vectors/src/cas
 No vector records `data_region_bytes`: it rests on Agave's source, which maps each account's data as a region of its
 own (`docs/vectors.md`, `write_account`). A case leaves out what the model does not read or the vector does not
 record: the compute units (`InstrContext.cu_avail`), the features beyond the two that every case has on and the
-one that `has_account_pointers` gives, the registers and the rent epoch.
+one that `has_account_pointers` gives, and the registers. Nor does it hold the account's rent epoch: Agave v4.5.0
+writes `u64::MAX` in its place for every account (`program-runtime/src/serialization.rs`, lines 423 and 583), and
+the model writes the same.
 
 ## The comparators
 

@@ -20,10 +20,11 @@ and NASA, keep their usual meaning and are not listed.
 | Cache | The results of earlier AnTT checks, kept for reuse. `antt check` trusts it; a check with `--no-cache` uses none [5] |
 | Call table | The system-call table of a platform: for each system call's name, a row that says what memory it touches and which replies it may give |
 | Call to another program | A request by one program that the runtime run another. Solana's documents call it a cross-program invocation [2]. In our model it is the invoke event |
-| Case | One conformance vector written as AnTT data, with claims about our model on it, each decided by evaluation. Written afresh for each run and never kept, since it copies the vector's data. Seam S7 is their format |
+| Case | One conformance vector written as AnTT data, with claims about our model on it, each decided by evaluation. Written afresh for each run and never kept, since it copies the vector's data. Seam S7 is their format. Not the cases of `toolchain/check-cases`, each a broken twin beside its harmless twin and the reason it must be refused |
 | Checker | The reviewer of a branch, who did not write it and reads it against the standard. This is peer review, not independent verification and validation |
 | Claim | A statement that something about a program, a proof or the compiler is true. Every public claim names its tier and is listed with its evidence |
 | Commit | A git commit. Its message follows the Commits section of the standard. Only git's word: the event at the end of a successful run is the finish event |
+| Comparator | A function of the conformance harness that compares what our model gives for a case with what the case records, and answers `true` or `false`. Seam S7 names five |
 | Compute unit | Solana's "smallest unit of measure for consumption of computational resources" [2]. We measure it for every example program |
 | Conformance vector | A recorded input and its expected result, kept in `firedancer-io/test-vectors`. Those in its `stable/` folder are the ones that Agave's `master` and Firedancer's `main` branches must both pass [3] |
 | Contract | What a function or program promises, stated in Rattle as `requires`, `ensures` and invariants, and proved |
@@ -53,6 +54,7 @@ and NASA, keep their usual meaning and are not listed.
 | Lane | One line of work, on a branch of its own, that runs beside others |
 | Linked program | Rattle's `Program`: the crates of a build linked with a `main`, which `IsVerified` judges [8] |
 | Loader | What a platform gives a linked program as its input, as more statics. Rattle's `Loader` has `may_give`, `statics` and `exports` [8] |
+| Loader twin | A copy of a case whose input is edited into one that no validator gives, so the loader must refuse it. Its counterpart, a comparator twin, puts one recorded value off by one, so its comparator must refuse it. Seam S7 lists both |
 | Log event | The event that records the bytes a program logs |
 | MC/DC | Modified condition/decision coverage: tests that show each condition in a decision changing its outcome on its own |
 | Milestone | A numbered stage of the work, from 0. Each ends with an attack, a review and an annotated tag such as `m1` |

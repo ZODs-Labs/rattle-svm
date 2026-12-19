@@ -109,7 +109,7 @@ that uses it is told first.
 | S4 Runtime routine ABI | `compiler/select` and `compiler/runtime` | `docs/seams/runtime-routines.md` | not yet written; ours (ADR-0004) |
 | S5 Trace format, one JSON object per line | built programs, the simulator, the reference run | `docs/seams/trace.md` | frozen |
 | S6 Program package | `programs/*` and every tool that reads them | `docs/seams/program-package.md` | not yet written |
-| S7 Case format, one conformance vector as AnTT data with claims about the model | `verify/vectors` and `theory/conformance` | `docs/seams/cases.md` | not yet written; ours (ADR-0010) |
+| S7 Case format, one conformance vector as AnTT data with claims about the model | `verify/vectors` and `theory/conformance` | `docs/seams/cases.md` | frozen; ours (ADR-0010) |
 
 ## Patterns we use, and where
 
