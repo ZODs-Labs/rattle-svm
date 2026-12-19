@@ -1,6 +1,6 @@
 # ADR-0020: Run programs in Agave's own transaction processor, at its latest release, behind the Runner port
 
-Status: Proposed
+Status: Accepted, by the owner
 
 ## Context
 

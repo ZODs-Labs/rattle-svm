@@ -1,6 +1,6 @@
 # ADR-0006: Run programs in LiteSVM 0.18.4 behind the Runner port
 
-Status: Accepted
+Status: Accepted; ADR-0020 replaces its runtime, and its Runner port, fee payer, unlimited log and environment record stand
 
 ## Context
 
