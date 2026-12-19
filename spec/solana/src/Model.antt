@@ -1,0 +1,118 @@
+-- The model of an input that `main`'s claim reads, as Rattle keeps Linux's `started_with` beside its inputs: each
+-- field of the input as a tree of numbers (rattle/logic/ownership/src/Model.antt, lines 10 to 12), from which
+-- `input_in` reads the input back whole, so a claim loses nothing of what the loader gave.
+
+from Prim.Native.Nat use ℕ
+from RattleOwnership.Model use Model, listed, model_at, number, number_of, unlisted
+from Solana.Input use Account, Input, InstructionAccount
+from native.Bool use eqb
+from std.Bool use Bool, cond, false, not, true
+from std.List use List, [], map, ◌∷◌
+from std.Path use refl, ◌≡◌
+
+abbrev pub bool_model : Bool → Model
+bool_model b = number (cond b 1 0)
+
+abbrev pub bool_in : Model → Bool
+bool_in m = not (eqb (number_of m) 0)
+
+abbrev pub bytes_model : List ℕ → Model
+bytes_model bytes = listed (map number bytes)
+
+abbrev pub bytes_in : Model → List ℕ
+bytes_in m = map number_of (unlisted m)
+
+abbrev pub account_model : Account → Model
+account_model it =
+    listed
+      [ bytes_model it.address, number it.lamports, bool_model it.is_executable, bytes_model it.owner,
+        bytes_model it.data_bytes ]
+
+abbrev pub account_in : Model → Account
+account_in m =
+    let fields = unlisted m in
+    record {
+      address = bytes_in (model_at fields 0);
+      lamports = number_of (model_at fields 1);
+      is_executable = bool_in (model_at fields 2);
+      owner = bytes_in (model_at fields 3);
+      data_bytes = bytes_in (model_at fields 4);
+    }
+
+abbrev pub place_model : InstructionAccount → Model
+place_model it = listed [ number it.account_index, bool_model it.is_signer, bool_model it.is_writable ]
+
+abbrev pub place_in : Model → InstructionAccount
+place_in m =
+    let fields = unlisted m in
+    record {
+      account_index = number_of (model_at fields 0);
+      is_signer = bool_in (model_at fields 1);
+      is_writable = bool_in (model_at fields 2);
+    }
+
+-- The model that the launcher gives `main`'s claim for an input.
+abbrev pub model_of : Input → Model
+model_of input =
+    listed
+      [ bytes_model input.program_id, listed (map account_model input.accounts),
+        listed (map place_model input.instruction_accounts), bytes_model input.instruction_data,
+        bool_model input.has_account_pointers ]
+
+-- The input that a model stands for, as a claim reads it.
+abbrev pub input_in : Model → Input
+input_in m =
+    let fields = unlisted m in
+    record {
+      program_id = bytes_in (model_at fields 0);
+      accounts = map account_in (unlisted (model_at fields 1));
+      instruction_accounts = map place_in (unlisted (model_at fields 2));
+      instruction_data = bytes_in (model_at fields 3);
+      has_account_pointers = bool_in (model_at fields 4);
+    }
+
+-- A flag reads back as itself.
+pub bool_back : (b : Bool) → bool_in (bool_model b) ≡ b
+bool_back true = refl
+bool_back false = refl
+
+-- Bytes read back as themselves.
+pub bytes_back : (bytes : List ℕ) → bytes_in (bytes_model bytes) ≡ bytes
+bytes_back [] = refl
+bytes_back (byte ∷ rest) = λ i. byte ∷ bytes_back rest i
+
+-- An account reads back as itself.
+pub account_back : (it : Account) → account_in (account_model it) ≡ it
+account_back it = λ i. record it {
+  address = bytes_back it.address i;
+  is_executable = bool_back it.is_executable i;
+  owner = bytes_back it.owner i;
+  data_bytes = bytes_back it.data_bytes i;
+}
+
+-- A list of accounts reads back as itself.
+pub accounts_back : (all : List Account) → map account_in (unlisted (listed (map account_model all))) ≡ all
+accounts_back [] = refl
+accounts_back (one ∷ rest) = λ i. account_back one i ∷ accounts_back rest i
+
+-- A place reads back as itself.
+pub place_back : (it : InstructionAccount) → place_in (place_model it) ≡ it
+place_back it = λ i. record it {
+  is_signer = bool_back it.is_signer i;
+  is_writable = bool_back it.is_writable i;
+}
+
+-- A list of places reads back as itself.
+pub places_back : (all : List InstructionAccount) → map place_in (unlisted (listed (map place_model all))) ≡ all
+places_back [] = refl
+places_back (one ∷ rest) = λ i. place_back one i ∷ places_back rest i
+
+-- The claim reads every field of the input back from its model.
+pub reads_back : (input : Input) → input_in (model_of input) ≡ input
+reads_back input = λ i. record input {
+  program_id = bytes_back input.program_id i;
+  accounts = accounts_back input.accounts i;
+  instruction_accounts = places_back input.instruction_accounts i;
+  instruction_data = bytes_back input.instruction_data i;
+  has_account_pointers = bool_back input.has_account_pointers i;
+}

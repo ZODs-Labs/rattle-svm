@@ -10,6 +10,7 @@ pub mod CallRules
 mod Target
 mod Limits
 mod Giving
+mod Model
 mod Compiling
 mod Layouts
 mod Statics

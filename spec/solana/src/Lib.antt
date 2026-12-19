@@ -4,6 +4,7 @@ pub mod Target
 pub mod TargetFacts
 pub mod Limits
 pub mod Input
+pub mod Model
 pub mod Compiled
 pub mod Serialization
 pub mod Layout

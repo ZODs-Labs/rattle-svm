@@ -4,14 +4,14 @@ What Rattle's logic needs to know about Solana, in AnTT, so that `IsVerified` ca
 (ADR-0001). It is trusted: it is believed, not proved, and is to be tested against real validators. So far it holds the
 target, `solana` in `src/Target.antt`, with `src/TargetFacts.antt`, which proves what Rattle's logic asks of it, the
 limits of a build, `solana_limits` in `src/Limits.antt`, and the loader's inputs: `src/Input.antt` says which a
-validator may give a program, and `src/Compiled.antt` the flags of a top-level instruction compiled alone;
-`src/Serialization.antt` lays an input out as Agave does, and `src/Loader.antt` gives it as statics, the loader that
-`IsVerified` takes, and reads from them what a serialization vector records. `src/Table.antt` is the system-call table
-that `IsVerified` takes, whose rows read what `src/Lists.antt`, `src/Invoke.antt` and `src/ReturnData.antt` define, and
-`src/Finishing.antt` says what every claim must imply of a `finish`. `src/Layout.antt` is the one definition of the
-layout's words, which the loader writes and the rows read. `signatures/src/` holds the signature a crate assumes of each
-system call, and `theory/fits` proves that each fits its row. Seam S3, `docs/seams/events-and-calls.md`, states the
-calls for the library, the programs and `verify`.
+validator may give a program, `src/Model.antt` gives the model of an input that `main`'s claim reads, and
+`src/Compiled.antt` the flags of a top-level instruction compiled alone; `src/Serialization.antt` lays an input out as
+Agave does, and `src/Loader.antt` gives it as statics, the loader that `IsVerified` takes, and reads from them what a
+serialization vector records. `src/Table.antt` is the system-call table that `IsVerified` takes, whose rows read what
+`src/Lists.antt`, `src/Invoke.antt` and `src/ReturnData.antt` define, and `src/Finishing.antt` says what every claim
+must imply of a `finish`. `src/Layout.antt` is the one definition of the layout's words, which the loader writes and the
+rows read. `signatures/src/` holds the signature a crate assumes of each system call, and `theory/fits` proves that each
+fits its row. Seam S3, `docs/seams/events-and-calls.md`, states the calls for the library, the programs and `verify`.
 
 ## Checking it
 
@@ -93,11 +93,13 @@ An `Input` is what Agave holds for one instruction when it serializes the progra
 `virtual_address_space_adjustments` and `account_data_direct_mapping` on, as in every serialization vector
 (`docs/vectors.md`): every account of the transaction, the instruction's places with the flags that the instruction
 gives them, its data, and whether `direct_account_pointers_in_program_input` is on. Its fields are those of a case in
-`docs/seams/cases.md`, so the conformance harness builds one from a case field by field and then applies
-`as_compiled` (below). `may_give` allows an input only if each of these holds; a negative fact in
+`docs/seams/cases.md`, so the conformance harness builds one from a case field by field and then applies `as_compiled`
+(below). A claim on Rattle's statements route reads the input through `model_of` (`src/Model.antt`), a tree of numbers
+that holds every field, as Rattle's descriptions keep Linux's `started_with`; `input_in` reads it back, and `reads_back`
+proves that nothing is lost. `may_give` allows an input only if each of these holds; a negative fact in
 `tests/src/Giving.antt` refuses an input that breaks one alone, and for each bound a fact allows an input at it: 10,240
-bytes of instruction data, 255 places, a balance of 2^64 - 1, and, for every account, since a list of 10 MiB is too
-long to evaluate, data of 10,485,760 bytes.
+bytes of instruction data, 255 places, a balance of 2^64 - 1, and, for every account, since a list of 10 MiB is too long
+to evaluate, data of 10,485,760 bytes.
 
 | Clause | Why | Source |
 |---|---|---|

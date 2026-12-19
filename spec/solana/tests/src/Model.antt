@@ -1,0 +1,13 @@
+-- The model of an input that a claim reads, on hand-built inputs: it reads back whole.
+
+from Solana.Model use input_in, model_of, reads_back
+from SolanaTests.Inputs use bare, given
+from std.Path use ◌≡◌
+
+-- The program's account alone, with no places and no data, reads back from its model.
+reads_back_a_bare_input : input_in (model_of bare) ≡ bare
+reads_back_a_bare_input = reads_back bare
+
+-- So does an input with three accounts and places that pass one of them twice.
+reads_back_a_given_input : input_in (model_of given) ≡ given
+reads_back_a_given_input = reads_back given
