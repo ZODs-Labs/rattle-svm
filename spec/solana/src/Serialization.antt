@@ -1,0 +1,218 @@
+-- How Agave lays out a program's input in the VM, with `virtual_address_space_adjustments` and
+-- `account_data_direct_mapping` on: the pieces of its buffer and each account's data between them, each after the
+-- address space that no piece fills. spec/solana/README.md, Serialization, names the source of each rule.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌
+from RattleLanguage.Options use repeat
+from Solana.Input use Account, Input, InstructionAccount, account_of, first_place, no_account, same_bytes
+from native.Bool use ltb
+from native.List use length
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List, [], ◌++◌, ◌∷◌
+
+-- `MM_INPUT_START`, where the VM maps a program's input.
+abbrev pub input_start : ℕ
+input_start = 17179869184
+
+-- `MAX_PERMITTED_DATA_INCREASE`: in the aligned layout, the address space after each account's data.
+abbrev pub room_to_grow : ℕ
+room_to_grow = 10240
+
+-- `NON_DUP_MARKER`, which begins an account's entry.
+abbrev pub not_a_repeat : ℕ
+not_a_repeat = 255
+
+-- The rent epoch that Agave writes for every account, `u64::MAX`.
+abbrev pub rent_epoch : ℕ
+rent_epoch = 18446744073709551615
+
+-- BPFLoader1111111111111111111111111111111111, decoded from base58: its programs get the old layout.
+abbrev pub deprecated_loader : List ℕ
+deprecated_loader = [ 2, 168, 246, 145, 78, 136, 161, 107, 189, 35, 149, 133, 95, 100, 4, 217, 180, 244, 86, 183, 130,
+    27, 176, 20, 87, 73, 66, 140, 0, 0, 0, 0 ]
+
+-- `count` bytes of `value`, least significant first.
+abbrev pub le_bytes : (count value : ℕ) → List ℕ
+le_bytes zero _ = []
+le_bytes (suc count) value = (value % 256) ∷ le_bytes count (value / 256)
+
+abbrev pub le8 : ℕ → List ℕ
+le8 value = le_bytes 8 value
+
+abbrev pub zeros : ℕ → List ℕ
+zeros count = repeat count 0
+
+abbrev pub byte_of : Bool → ℕ
+byte_of true = 1
+byte_of false = 0
+
+-- The bytes from `offset` to the next multiple of 8.
+abbrev pub to_eight : ℕ → ℕ
+to_eight offset = (8 - offset % 8) % 8
+
+-- The first account whose address is `key`.
+abbrev pub find_account : List ℕ → List Account → Account
+find_account _ [] = no_account
+find_account key (account ∷ rest) = cond (same_bytes account.address key) account (find_account key rest)
+
+abbrev pub program_account : Input → Account
+program_account input = find_account input.program_id input.accounts
+
+pub data InputLayout : Type 0 where
+  aligned_layout old_layout : InputLayout
+
+-- A program that the deprecated loader owns gets the old layout, and every other program the aligned one.
+abbrev pub input_layout : Input → InputLayout
+input_layout input = cond (same_bytes (program_account input).owner deprecated_loader) old_layout aligned_layout
+
+abbrev pub is_aligned : InputLayout → Bool
+is_aligned aligned_layout = true
+is_aligned old_layout = false
+
+-- `can_data_be_changed`: the place is writable, and the program owns the account.
+abbrev pub can_change : Input → InstructionAccount → Bool
+can_change input place = place.is_writable && same_bytes (account_of input place).owner input.program_id
+
+-- An entry up to its data. Aligned: marker, signer, writable, executable, 4 zero bytes, key, owner, lamports and data
+-- length. Old: marker, signer, writable, key, lamports and data length.
+abbrev pub entry_bytes : InputLayout → Account → InstructionAccount → List ℕ
+entry_bytes aligned_layout account place =
+    [ not_a_repeat, byte_of place.is_signer, byte_of place.is_writable, byte_of account.is_executable, 0, 0, 0, 0 ]
+    ++ account.address ++ account.owner ++ le8 account.lamports ++ le8 (length account.data_bytes)
+entry_bytes old_layout account place =
+    [ not_a_repeat, byte_of place.is_signer, byte_of place.is_writable ]
+    ++ account.address ++ le8 account.lamports ++ le8 (length account.data_bytes)
+
+-- How many bytes an entry has up to the data.
+abbrev pub entry_length : InputLayout → ℕ
+entry_length aligned_layout = 88
+entry_length old_layout = 51
+
+-- After an account's data: in the aligned layout, those of the 8 zero bytes that Agave writes there which a region
+-- maps, then the rent epoch; in the old layout, the owner, executable and rent epoch.
+abbrev pub after_data : InputLayout → Account → List ℕ
+after_data aligned_layout account = zeros (to_eight (length account.data_bytes)) ++ le8 rent_epoch
+after_data old_layout account = account.owner ++ (byte_of account.is_executable ∷ le8 rent_epoch)
+
+-- Those of the 8 zero bytes after an account's data in the aligned layout that no region maps.
+abbrev pub skipped_after_data : InputLayout → Account → ℕ
+skipped_after_data aligned_layout account = 8 - to_eight (length account.data_bytes)
+skipped_after_data old_layout _ = 0
+
+abbrev pub gap_after_data : InputLayout → ℕ
+gap_after_data aligned_layout = room_to_grow
+gap_after_data old_layout = 0
+
+-- A repeated place: the position of the first place of its account, padded to 8 bytes in the aligned layout.
+abbrev pub repeat_bytes : InputLayout → ℕ → List ℕ
+repeat_bytes aligned_layout first = first ∷ zeros 7
+repeat_bytes old_layout first = [ first ]
+
+pub data PieceKind : Type 0 where
+  buffer_piece data_piece : PieceKind
+
+abbrev pub is_data_piece : PieceKind → Bool
+is_data_piece data_piece = true
+is_data_piece _ = false
+
+-- A region of the VM's input: the address space before it that no region fills, the zero bytes of Agave's buffer
+-- just before it that no region maps, its bytes, and how many words at its end are account pointers.
+pub record Piece : Type 0 where
+  pub gap : ℕ
+  pub skipped : ℕ
+  pub contents : List ℕ
+  pub is_writable : Bool
+  pub kind : PieceKind
+  pub pointer_words : ℕ
+
+-- What the walk has written since the last piece, and the place it is at.
+pub record Pending : Type 0 where
+  pub position : ℕ
+  pub bytes : List ℕ
+  pub gap : ℕ
+  pub skipped : ℕ
+
+mod _ (input : Input) (layout : InputLayout) where
+  -- The instruction data's length, the data and the program's key, which end the buffer.
+  abbrev pub ending : List ℕ
+  ending = le8 (length input.instruction_data) ++ input.instruction_data ++ input.program_id
+
+  -- The pieces for the places that remain. Each account that a place names first closes a buffer piece after its
+  -- entry, and maps its data as a piece of its own.
+  abbrev pub walk : Pending → List InstructionAccount → List Piece
+  walk pending [] = [ record {
+    gap = pending.gap;
+    skipped = pending.skipped;
+    contents = pending.bytes ++ ending;
+    is_writable = true;
+    kind = buffer_piece;
+    pointer_words = 0;
+  } ]
+  walk pending (place ∷ rest) =
+      let first = first_place input.instruction_accounts place.account_index in
+      let account = account_of input place in
+      cond (ltb first pending.position)
+        (walk
+          (record pending { position = suc pending.position; bytes = pending.bytes ++ repeat_bytes layout first })
+          rest)
+        (record {
+            gap = pending.gap;
+            skipped = pending.skipped;
+            contents = pending.bytes ++ entry_bytes layout account place;
+            is_writable = true;
+            kind = buffer_piece;
+            pointer_words = 0;
+          }
+          ∷ record {
+            gap = 0;
+            skipped = 0;
+            contents = account.data_bytes;
+            is_writable = can_change input place;
+            kind = data_piece;
+            pointer_words = 0;
+          }
+          ∷ walk
+              (record {
+                position = suc pending.position;
+                bytes = after_data layout account;
+                gap = gap_after_data layout;
+                skipped = skipped_after_data layout account;
+              })
+              rest)
+
+-- The pieces before the account pointers: a buffer piece, then for each account that a place names first its data
+-- and a buffer piece. So the entry of the k-th such account ends piece 2k, and its data is piece 2k + 1.
+abbrev pub walked : Input → List Piece
+walked input =
+    walk input (input_layout input) (record {
+      position = 0;
+      bytes = le8 (length input.instruction_accounts);
+      gap = 0;
+      skipped = 0;
+    })
+    input.instruction_accounts
+
+-- How long Agave's buffer is: every piece but account data, with the zeros skipped before it.
+abbrev pub buffer_length : List Piece → ℕ
+buffer_length [] = 0
+buffer_length (piece ∷ rest) =
+    cond (is_data_piece piece.kind) 0 (piece.skipped + length piece.contents) + buffer_length rest
+
+-- The pieces with `extra` bytes at the end of the last, of which the last `words` words are account pointers.
+abbrev pub close_last : (extra : List ℕ) (words : ℕ) → List Piece → List Piece
+close_last _ _ [] = []
+close_last extra words (last ∷ []) = [ record last { contents = last.contents ++ extra; pointer_words = words } ]
+close_last extra words (piece ∷ next ∷ rest) = piece ∷ close_last extra words (next ∷ rest)
+
+-- With `direct_account_pointers_in_program_input`, in the aligned layout alone.
+abbrev pub has_pointers : Input → Bool
+has_pointers input = is_aligned (input_layout input) && input.has_account_pointers
+
+-- Every piece of the input, in the VM's order. With account pointers, the last ends with zeros to a multiple of 8,
+-- then a word for each place, whose value, its entry's address, the statics give.
+abbrev pub pieces_of : Input → List Piece
+pieces_of input =
+    let count = length input.instruction_accounts in
+    cond (has_pointers input)
+      (close_last (zeros (to_eight (buffer_length (walked input)) + 8 * count)) count (walked input))
+      (walked input)

@@ -3,8 +3,8 @@
 What Rattle's logic needs to know about Solana, in AnTT, so that `IsVerified` can judge a program that runs there
 (ADR-0001). It is trusted: it is believed, not proved, and is to be tested against real validators. So far it holds
 the target, `solana` in `src/Target.antt`, and the loader's inputs: `src/Input.antt` says which a validator may give a
-program, and `src/Compiled.antt` the flags of a top-level instruction compiled alone. The limits and the call table
-come later.
+program, and `src/Compiled.antt` the flags of a top-level instruction compiled alone; `src/Serialization.antt` lays an
+input out as Agave does. The limits and the call table come later.
 
 ## Checking it
 
@@ -80,6 +80,34 @@ account's places' flags, and the program's own account is read-only unless the u
 an account of the instruction. On chain the message also holds the transaction's other accounts and instructions, and
 `may_give` allows whatever flags they give. The upgradeable loader's address, `BPFLoaderUpgradeab1e11111111111111111111111`,
 is decoded from base58 ([7] `src/lib.rs`, line 17).
+
+## Serialization
+
+`src/Serialization.antt` lays an input out as Agave does with both address-space features on: as pieces, each a run
+of the VM's input addresses that one region maps, after the address space that no region maps, with the zero bytes of
+the buffer before it that no region maps. Lines are of [1] `program-runtime/src/serialization.rs` unless another file
+is named.
+
+| Rule | Source |
+|---|---|
+| The input starts at 2^34, `MM_INPUT_START` | [2] `src/ebpf.rs`, lines 41 and 51 |
+| A program that the deprecated loader, `BPFLoader1111111111111111111111111111111111`, owns gets the old layout, and every other program the aligned one | Lines 270 to 272 and 294 to 322; [7] `src/lib.rs`, line 13, decoded from base58 |
+| The buffer begins with the number of places, as 8 bytes | Lines 405 and 568 |
+| An account's entry, up to its data: in the aligned layout the marker 255, signer, writable, executable, 4 zero bytes, key, owner, lamports and data length; in the old layout the marker, signer, writable, key, lamports and data length | Lines 572 to 582 and 413 to 418; [4] `src/lib.rs`, line 42, `NON_DUP_MARKER` |
+| The flags are the place's own, which `may_give` holds equal for every place of an account | Lines 573 to 575 and 414 to 415 |
+| A repeated place writes the position of its account's first place, padded to 8 bytes in the aligned layout | Lines 596 to 597 and 410 |
+| Before an account's data the buffer's region closes, and the data is a region of its own, writable if the place is writable and the program owns the account (`can_data_be_changed`) | Lines 146 to 208 and 56 to 69; [1] `transaction-context/src/instruction_accounts.rs`, lines 337 to 356 |
+| In the aligned layout, 10,240 addresses after the data are in no region, `MAX_PERMITTED_DATA_INCREASE`; then Agave writes 8 zero bytes, and the next region starts at those of them that align the rest to 8 | Lines 170 to 205; `solana-account-info` 3.1.1, `src/lib.rs`, line 23, as `docs/vectors.md` reads it |
+| After the data, the aligned layout has the rent epoch; the old layout has the owner, executable and rent epoch | Lines 583 and 419 to 424 |
+| The old layout reserves nothing, and maps no region for an account with no data | Lines 170 to 188 |
+| Every rent epoch is `u64::MAX` | Lines 423 and 583 |
+| The buffer ends with the instruction data's length, the data and the program's key | Lines 436 to 438 and 601 to 606 |
+| With `direct_account_pointers_in_program_input`, in the aligned layout alone, the buffer then has zeros to a multiple of 8 and each place's entry address, in the last region | Lines 548 to 553 and 605 to 621 |
+| A field's address is where the VM maps the buffer byte that it starts at | Lines 111 to 144 and 210 to 217 |
+
+A shared account whose data can be changed is mapped read-only until its first store, which maps it writable
+(lines 56 to 69; `transaction-context/src/transaction.rs`, lines 678 to 790). The model makes it writable, as the
+program sees it; the vector reader's rule is the same, and agrees with all 1,000 vectors (`docs/vectors.md`).
 
 ## What the facts do not show
 
