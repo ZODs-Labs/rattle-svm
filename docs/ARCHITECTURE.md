@@ -50,7 +50,7 @@ docs/                      this file, the standard, the glossary, adr/ assurance
 assets/                    images for the README
 ```
 
-`compiler/` is provisional until ADR-0004 (open) decides how the first backend is built.
+`compiler/` follows ADR-0004: Rattle's steps from MIR to the words language, and our own code below them.
 
 ## The dependency rule
 
@@ -103,10 +103,10 @@ that uses it is told first.
 
 | Seam | Between | Document | State |
 |---|---|---|---|
-| S1 Words | `compiler/words` and `compiler/select` | `docs/seams/words.md` | not yet written; provisional until ADR-0004 (open) |
-| S2 Instruction table | `compiler/isa`, `compiler/select`, `compiler/link`, `spec/machine` | `docs/seams/instruction-table.md` | not yet written; provisional until ADR-0004 (open) |
+| S1 Words | `compiler/words` and `compiler/select` | `docs/seams/words.md` | not yet written; Rattle's `RattleMini.Words` (ADR-0004) |
+| S2 Instruction table | `compiler/isa`, `compiler/select`, `compiler/link`, `spec/machine` | `docs/seams/instruction-table.md` | not yet written; ours (ADR-0004) |
 | S3 Events and call table | `spec/solana`, `library/svm`, `programs`, `verify` | `docs/seams/events-and-calls.md` | not yet written |
-| S4 Runtime routine ABI | `compiler/select` and `compiler/runtime` | `docs/seams/runtime-routines.md` | not yet written; provisional until ADR-0004 (open) |
+| S4 Runtime routine ABI | `compiler/select` and `compiler/runtime` | `docs/seams/runtime-routines.md` | not yet written; ours (ADR-0004) |
 | S5 Trace format, one JSON object per line | built programs, the simulator, the reference run | `docs/seams/trace.md` | frozen |
 | S6 Program package | `programs/*` and every tool that reads them | `docs/seams/program-package.md` | not yet written |
 

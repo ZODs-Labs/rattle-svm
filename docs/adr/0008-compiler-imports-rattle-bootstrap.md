@@ -8,7 +8,8 @@ ADR-0004 decides that the first backend reuses Rattle's steps from MIR to the wo
 words-level proof is imported, else patched, else forked. Importing needs two imports that the layer table of
 `docs/ARCHITECTURE.md` does not allow: `compiler/` would import Rattle's bootstrap backend
 (`rattle/bootstrap/backend/`), and `compiler/proof/` its proof (`rattle/bootstrap/proof/`), whose project file mounts
-Rattle's x86 model, its Linux, threads and x86 proofs, and Rattle's logic. Every AnTT project also mounts AnTT's
+Rattle's x86 model, Linux's platform model, the threads proof and Rattle's logic, and reaches the Linux, x86 and
+runtime-theory proofs through `rattle/build/mounts/`, which `rattle/bootstrap/mounts/generate.sh` writes. Every AnTT project also mounts AnTT's
 library, which no row of `compiler/`, `compiler/proof/` or `programs/` names. The table comes from the standard, so
 only an ADR that the owner has accepted changes it.
 
@@ -30,8 +31,9 @@ Allow both. The rows become:
 
 - `compiler/`: `spec/`, `spec/solana/`, `spec/machine/`, Rattle MIR, Rattle bootstrap backend, Rattle AnTT library.
 - `compiler/proof/`: `spec/`, `spec/solana/`, `spec/machine/`, `theory/`, `compiler/`, Rattle logic, Rattle bootstrap
-  proof, Rattle AnTT library. The bootstrap proof mounts Rattle's x86 model and its Linux, threads and x86 proofs; they
-  come with it and are named in `TRUSTED.md` when first mounted.
+  proof, Rattle AnTT library. The bootstrap proof mounts Rattle's x86 model, Linux's platform model and the threads proof;
+  the Linux, x86 and runtime-theory proofs come through the generated `rattle/build/mounts/`. Each is named in
+  `TRUSTED.md` when first mounted.
 - `programs/`: `library/svm/`, `spec/solana/`, `theory/`, Rattle AnTT library.
 
 The rows change in the same commit that teaches `check-layers` the two new parts of Rattle and the folders each holds,
