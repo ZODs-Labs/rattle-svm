@@ -1,0 +1,32 @@
+-- Seam S7's second example (docs/seams/cases.md, Examples): a case that fails, as the program is no account.
+
+from Conformance.Case use Account, Case, fails
+from Conformance.Comparators use may_give_input
+from Prim.Native.Nat use ℕ
+from std.Bool use false
+from std.List use List, [], ◌∷◌
+from std.Path use refl, ◌≡◌
+
+abbrev pub account_data_0 : List ℕ
+account_data_0 = []
+
+abbrev pub account_0 : Account
+account_0 = record {
+    address = [ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 ];
+    lamports = 0;
+    is_executable = false;
+    owner = [ 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2 ];
+    data_bytes = account_data_0 }
+
+abbrev pub case : Case
+case = record {
+    program_id = [ 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2 ];
+    accounts = [ account_0 ];
+    instruction_accounts = [];
+    instruction_data = [];
+    has_account_pointers = false;
+    expected = fails }
+
+-- Verifies RQ-PLAT-030.
+pub allowed : may_give_input case ≡ false
+allowed = refl

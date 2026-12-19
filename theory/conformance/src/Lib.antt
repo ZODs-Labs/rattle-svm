@@ -1,4 +1,7 @@
--- The conformance harness of ADR-0010, which judges our model of Solana on each case of seam S7 (docs/seams/cases.md).
+-- The conformance harness (ADR-0010): the types that seam S7's cases are written in, the loader's input for a case,
+-- XXH64, and the comparators that decide a case's claims. docs/seams/cases.md fixes the names that a case uses.
 
 pub mod Case
+pub mod LoaderInput
 pub mod Xxh64
+pub mod Comparators

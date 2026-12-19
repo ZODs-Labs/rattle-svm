@@ -1,0 +1,165 @@
+-- Seam S7's first example (docs/seams/cases.md, Examples), with the XXH64 of its buffer for the seam's made-up one.
+
+from Conformance.Case use Account, Case, Layout, serialized
+from Conformance.Comparators use
+    gives_data_region_bytes, gives_recorded_addresses, gives_recorded_hash, gives_recorded_regions, may_give_input
+from Prim.Native.Nat use ℕ
+from native.List use drop
+from std.Bool use false, true
+from std.List use List, [], ◌∷◌
+from std.Path use refl, ◌≡◌
+
+abbrev pub account_data_0 : List ℕ
+account_data_0 = [ 7, 0, 255 ]
+
+abbrev pub account_0 : Account
+account_0 = record {
+    address = [ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 ];
+    lamports = 1000000;
+    is_executable = false;
+    owner = [ 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2 ];
+    data_bytes = account_data_0 }
+
+abbrev pub account_data_1 : List ℕ
+account_data_1 = [ 127, 69, 76, 70 ]
+
+abbrev pub account_1 : Account
+account_1 = record {
+    address = [ 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2 ];
+    lamports = 1;
+    is_executable = true;
+    owner = [ 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3 ];
+    data_bytes = account_data_1 }
+
+abbrev pub layout : Layout
+layout = record {
+    buffer_xxh64 = 11470596761151277821;
+    regions = [
+      record { vm_address = 17179869184; size_bytes = 96; is_writable = true },
+      record { vm_address = 17179869280; size_bytes = 3; is_writable = true },
+      record { vm_address = 17179879523; size_bytes = 55; is_writable = true } ];
+    account_addresses = [
+      record {
+        key_address = 17179869200;
+        owner_address = 17179869232;
+        lamports_address = 17179869264;
+        data_address = 17179869280;
+        original_data_bytes = 3 } ];
+    data_region_bytes = [ account_data_0 ] }
+
+abbrev pub case : Case
+case = record {
+    program_id = [ 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2 ];
+    accounts = [ account_0, account_1 ];
+    instruction_accounts = [ record { account_index = 0; is_signer = true; is_writable = true } ];
+    instruction_data = [ 1, 2 ];
+    has_account_pointers = false;
+    expected = serialized layout }
+
+-- Verifies RQ-PLAT-030.
+pub allowed : may_give_input case ≡ true
+allowed = refl
+
+-- Verifies RQ-PLAT-030.
+pub hashed : gives_recorded_hash case ≡ true
+hashed = refl
+
+-- Verifies RQ-PLAT-030.
+pub regions : gives_recorded_regions case ≡ true
+regions = refl
+
+-- Verifies RQ-PLAT-030.
+pub addresses : gives_recorded_addresses case ≡ true
+addresses = refl
+
+-- Verifies RQ-PLAT-030.
+pub holds_data : gives_data_region_bytes case ≡ true
+holds_data = refl
+
+abbrev pub twin_index_past_accounts : Case
+twin_index_past_accounts = record case {
+    instruction_accounts =
+      record { account_index = 2; is_signer = false; is_writable = false } ∷ case.instruction_accounts }
+
+pub twin_index_past_accounts_refused : may_give_input twin_index_past_accounts ≡ false
+twin_index_past_accounts_refused = refl
+
+abbrev pub twin_owner_of_31_bytes : Case
+twin_owner_of_31_bytes = record case {
+    accounts = [
+      record account_0 {
+        owner = [ 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2 ] },
+      account_1 ] }
+
+pub twin_owner_of_31_bytes_refused : may_give_input twin_owner_of_31_bytes ≡ false
+twin_owner_of_31_bytes_refused = refl
+
+abbrev pub twin_lamports_past_u64 : Case
+twin_lamports_past_u64 = record case {
+    accounts = [ record account_0 { lamports = 18446744073709551616 }, account_1 ] }
+
+pub twin_lamports_past_u64_refused : may_give_input twin_lamports_past_u64 ≡ false
+twin_lamports_past_u64_refused = refl
+
+abbrev pub twin_data_byte_past_255 : Case
+twin_data_byte_past_255 = record case {
+    accounts = [ record account_0 { data_bytes = 256 ∷ account_data_0 }, account_1 ] }
+
+pub twin_data_byte_past_255_refused : may_give_input twin_data_byte_past_255 ≡ false
+twin_data_byte_past_255_refused = refl
+
+abbrev pub twin_instruction_byte_past_255 : Case
+twin_instruction_byte_past_255 = record case { instruction_data = 256 ∷ case.instruction_data }
+
+pub twin_instruction_byte_past_255_refused : may_give_input twin_instruction_byte_past_255 ≡ false
+twin_instruction_byte_past_255_refused = refl
+
+abbrev pub twin_program_not_an_account : Case
+twin_program_not_an_account = record case {
+    program_id = [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ] }
+
+pub twin_program_not_an_account_refused : may_give_input twin_program_not_an_account ≡ false
+twin_program_not_an_account_refused = refl
+
+abbrev pub twin_hash_off_by_one : Case
+twin_hash_off_by_one = record case {
+    expected = serialized (record layout { buffer_xxh64 = 11470596761151277822 }) }
+
+-- Verifies RQ-PLAT-030.
+pub twin_hash_off_by_one_refused : gives_recorded_hash twin_hash_off_by_one ≡ false
+twin_hash_off_by_one_refused = refl
+
+abbrev pub twin_region_off_by_one : Case
+twin_region_off_by_one = record case {
+    expected = serialized (record layout {
+      regions = [
+        record { vm_address = 17179869184; size_bytes = 97; is_writable = true },
+        record { vm_address = 17179869280; size_bytes = 3; is_writable = true },
+        record { vm_address = 17179879523; size_bytes = 55; is_writable = true } ] }) }
+
+-- Verifies RQ-PLAT-030.
+pub twin_region_off_by_one_refused : gives_recorded_regions twin_region_off_by_one ≡ false
+twin_region_off_by_one_refused = refl
+
+abbrev pub twin_address_off_by_one : Case
+twin_address_off_by_one = record case {
+    expected = serialized (record layout {
+      account_addresses = [
+        record {
+          key_address = 17179869201;
+          owner_address = 17179869232;
+          lamports_address = 17179869264;
+          data_address = 17179869280;
+          original_data_bytes = 3 } ] }) }
+
+-- Verifies RQ-PLAT-030.
+pub twin_address_off_by_one_refused : gives_recorded_addresses twin_address_off_by_one ≡ false
+twin_address_off_by_one_refused = refl
+
+abbrev pub twin_data_off_by_one : Case
+twin_data_off_by_one = record case {
+    expected = serialized (record layout { data_region_bytes = [ 8 ∷ drop 1 account_data_0 ] }) }
+
+-- Verifies RQ-PLAT-030.
+pub twin_data_off_by_one_refused : gives_data_region_bytes twin_data_off_by_one ≡ false
+twin_data_off_by_one_refused = refl

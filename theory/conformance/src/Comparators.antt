@@ -1,0 +1,60 @@
+-- The five comparators of seam S7 (docs/seams/cases.md, The comparators). Each reads the Solana loader only through the
+-- interface that spec/solana/README.md names, What the conformance harness reads, and lays out nothing itself.
+
+from Conformance.Case use AccountAddresses, Case, Expected, Layout, Region, fails, serialized
+from Conformance.LoaderInput use input_of
+from Conformance.Xxh64 use xxh64
+from RattleTypeCheck.OpenTerms use pairwise
+from Solana.Input use same_bytes
+from Solana.Loader use
+    AccountAddresses as LoaderAddresses, Region as LoaderRegion, account_addresses, data_region_bytes, regions,
+    serialized_buffer, solana_loader
+from native.Bool use eqb
+from std.Bool use Bool, beq, false, ◌&&◌
+
+-- What `judge` says of the layout that a vector records, and false where the vector expects serialization to fail.
+abbrev pub on_layout : (Layout → Bool) → Expected → Bool
+on_layout _ fails = false
+on_layout judge (serialized layout) = judge layout
+
+-- The loader may give the case's input, by the `may_give` of the loader that Rattle's `IsVerified` takes.
+abbrev pub may_give_input : Case → Bool
+may_give_input case = solana_loader.may_give (input_of case)
+
+-- The XXH64 of the buffer that the loader's statics give, which holds no account data, is the recorded one.
+abbrev pub gives_recorded_hash : Case → Bool
+gives_recorded_hash case =
+    on_layout (λ (layout : Layout). eqb (xxh64 (serialized_buffer (input_of case))) layout.buffer_xxh64) case.expected
+
+abbrev pub same_region : LoaderRegion → Region → Bool
+same_region given recorded =
+    eqb given.vm_address recorded.vm_address
+    && eqb given.size_bytes recorded.size_bytes
+    && beq given.is_writable recorded.is_writable
+
+-- The loader gives the recorded regions, in order, each with its address, size and whether the program may write it.
+abbrev pub gives_recorded_regions : Case → Bool
+gives_recorded_regions case =
+    on_layout (λ (layout : Layout). pairwise same_region (regions (input_of case)) layout.regions) case.expected
+
+abbrev pub same_addresses : LoaderAddresses → AccountAddresses → Bool
+same_addresses given recorded =
+    eqb given.key_address recorded.key_address
+    && eqb given.owner_address recorded.owner_address
+    && eqb given.lamports_address recorded.lamports_address
+    && eqb given.data_address recorded.data_address
+    && eqb given.original_data_bytes recorded.original_data_bytes
+
+-- For each place, in order, the loader puts its key, owner, lamports and data at the recorded addresses, and gives
+-- its recorded original data length.
+abbrev pub gives_recorded_addresses : Case → Bool
+gives_recorded_addresses case =
+    on_layout
+      (λ (layout : Layout). pairwise same_addresses (account_addresses (input_of case)) layout.account_addresses)
+      case.expected
+
+-- For each place, in order, the static that holds its account's data holds exactly the bytes that the case lists.
+abbrev pub gives_data_region_bytes : Case → Bool
+gives_data_region_bytes case =
+    on_layout (λ (layout : Layout). pairwise same_bytes (data_region_bytes (input_of case)) layout.data_region_bytes)
+      case.expected

@@ -1,3 +1,5 @@
 -- Facts about the conformance harness, on our own data and never a vector's.
 
 mod Hashes
+pub mod Case_0123456789abcdef0123456789abcdef01234567_7
+pub mod Case_fedcba9876543210fedcba9876543210fedcba98_8

@@ -1,0 +1,34 @@
+-- The Solana loader's input for a case, which every comparator judges the model on.
+
+from Conformance.Case use Account, Case, InstructionAccount
+from Solana.Compiled use as_compiled
+from Solana.Input use Account as LoaderAccount, Input, InstructionAccount as LoaderPlace
+from std.List use map
+
+abbrev pub loader_account : Account → LoaderAccount
+loader_account account = record {
+  address = account.address;
+  lamports = account.lamports;
+  is_executable = account.is_executable;
+  owner = account.owner;
+  data_bytes = account.data_bytes;
+}
+
+abbrev pub loader_place : InstructionAccount → LoaderPlace
+loader_place place = record {
+  account_index = place.account_index;
+  is_signer = place.is_signer;
+  is_writable = place.is_writable;
+}
+
+-- The case's input field by field, then compiled as both vectors' harnesses compile the instruction alone: a vector
+-- records each place's flags before Agave merges them (docs/vectors.md, Serialization vectors; spec/solana/README.md,
+-- Flags).
+abbrev pub input_of : Case → Input
+input_of case = as_compiled (record {
+  program_id = case.program_id;
+  accounts = map loader_account case.accounts;
+  instruction_accounts = map loader_place case.instruction_accounts;
+  instruction_data = case.instruction_data;
+  has_account_pointers = case.has_account_pointers;
+})
