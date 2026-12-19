@@ -443,6 +443,8 @@ stay untracked.
 | Requirement rows keep their form, IDs are unique, parents form no cycle, and every cited ID exists | 9 | `tools/check-trace`, RQ-VER-006 |
 | A `Verifies` line counts only on a test that runs: not marked `#[ignore]`, and in a file that a `mod` of its crate reaches | 9 | `tools/check-trace`, RQ-VER-049 |
 | No axiom, hole or native extension in our AnTT files and project files unless `tools/allowed-axioms.txt` or `tools/allowed-native-extensions.txt` allows it for that file | 8 | `tools/check-proofs`, RQ-VER-048 |
+| Every tracked file in `spec/` is named, by its path or a folder below `spec/` that holds it, in the What or Version cell of a row of `docs/assurance/TRUSTED.md`; `spec/` alone names none. Every path written as the first word of a code span in a row, less a leading `./`, is tracked, the pins in Version cells among them. A path in plain text, after another word in a code span, or outside the rows is not read | 8 | `tools/check-trusted`, RQ-VER-058 |
+| Every external part that a claim rests on, such as AnTT or Rattle, has a row in `TRUSTED.md`, and each pin still holds the version that its row states. `tools/check-trusted` reads the parts from the rows, not from the proofs, so it cannot see a part that a proof uses and no row names, and it does not read what a pin holds | 8 | By hand: a checker |
 | Commit messages keep their form, with no merge, `wip:`, `fixup!` or `squash!` commit | 11 | `tools/check-commits`, RQ-VER-007 |
 | In comments: no requirement ID outside tests and proofs, no `TODO`, `FIXME`, `XXX` or `HACK`, no date, local path or commented-out code, and no comment longer than three lines. In any tracked text file: no ticket ID | 5 | `tools/check-comments`, RQ-VER-008 |
 | In comments: nothing that says what the next line does; no milestone, plan, review, finding or nonconformance number; no name of a person or agent, and no history; nothing from private notes; no joke, emphasis or apology; and only the references that section 5 allows | 5 | By hand: a checker |
@@ -454,7 +456,6 @@ stay untracked.
 Some rules that a machine could check have no check yet: the limits on the length of a file and the size of a folder
 (RQ-VER-027); the limits on functions beyond what clippy measures; the ban on `unwrap`, `expect`, `panic!` and
 `todo!` outside tests, which clippy's lints could enforce; layout by rustfmt, for which `cargo fmt --check` is run by
-hand today; the word-for-word copy of HZ-1 to HZ-7 in `docs/assurance/HAZARDS.md`; where `unsafe` may appear in
-Rattle; and the trusted-file rule of section 8 until `tools/check-trusted` exists. A checker reads for each of them
-by hand until a check does. RQ-VER-001 requires this standard to say which rules are checked by hand, which this
-section does, and every rule that a machine can check to be checked by one.
+hand today; the word-for-word copy of HZ-1 to HZ-7 in `docs/assurance/HAZARDS.md`; and where `unsafe` may appear in
+Rattle. A checker reads for each of them by hand until a check does. RQ-VER-001 requires this standard to say which
+rules are checked by hand, which this section does, and every rule that a machine can check to be checked by one.
