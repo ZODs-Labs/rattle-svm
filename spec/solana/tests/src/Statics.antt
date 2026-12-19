@@ -1,0 +1,149 @@
+-- Facts about the loader's statics, on hand-built inputs: how each region is cut into statics and typed, where Agave
+-- places each, what the layout points to, how many statics and layout words there are at 255 accounts, and that
+-- Rattle lays out each static's type at the size and alignment that the cut gives.
+
+from Prim.Native.Nat use suc, zero, ℕ
+from RattleDenotation.Context use type_layout
+from RattleLanguage.Layout use Layout
+from RattleLanguage.Options use bind, repeat
+from RattleLanguage.Syntax use Static, Ty, scalar_constant, static_constant, u64
+from RattleLanguage.Types use Declarations
+from Solana.Compiled use upgradeable_loader
+from Solana.Input use Input, InstructionAccount
+from Solana.Loader use
+    Part, buffer_role, bytes_shape, constants_for, data_region_bytes, input_statics, layout_id, layout_words, parts,
+    placed_at, pointers_shape, solana_loader, words_shape
+from Solana.Target use solana
+from SolanaTests.Inputs use account, given, key, place, program
+from native.List use drop, get_or, length
+from std.Bool use false, true
+from std.List use List, [], map, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use refl, ◌≡◌
+
+abbrev instruction_36 : List ℕ
+instruction_36 = repeat 36 9
+
+-- The aligned layout, one read-only account with 5 bytes of data, and 36 bytes of instruction data.
+abbrev aligned_one : Input
+aligned_one = record {
+  program_id = key 1;
+  accounts = [ program, account 2 3 500 [ 1, 2, 3, 4, 5 ] ];
+  instruction_accounts = [ place 1 true false ];
+  instruction_data = instruction_36;
+  has_account_pointers = false;
+}
+
+-- The first region is one static of words, the data of 5 bytes one of bytes, and the last region 3 bytes, 80 bytes of
+-- words from the rent epoch on, and 4 bytes, each at the address that Agave gives it.
+-- Verifies RQ-PLAT-004, RQ-PLAT-026.
+cuts_the_regions : placed_at aligned_one
+    ≡ [ (3001, 17179869184), (3002, 17179869280), (3003, 17179879525), (3004, 17179879528), (3005, 17179879608) ]
+cuts_the_regions = refl
+
+-- Verifies RQ-PLAT-004.
+types_the_cuts : map (λ (one : Part). one.shape) (parts aligned_one)
+    ≡ [ words_shape, bytes_shape, bytes_shape, words_shape, bytes_shape ]
+types_the_cuts = refl
+
+-- The data static holds the account's own bytes.
+-- Verifies RQ-PLAT-004.
+holds_the_data : data_region_bytes aligned_one ≡ [ [ 1, 2, 3, 4, 5 ] ]
+holds_the_data = refl
+
+-- After the counts and the 5 statics, the layout points to the place's entry, key, owner, lamports and size, inside
+-- the first region's words, and to the data's static, and gives the data's first size.
+-- Verifies RQ-PLAT-004.
+points_to_the_fields : drop 12 (layout_words aligned_one)
+    ≡ [ static_constant 3001 8, static_constant 3001 16, static_constant 3001 48, static_constant 3001 80,
+        static_constant 3001 88, static_constant 3002 0, scalar_constant Ty.raw_pointer 5 ]
+points_to_the_fields = refl
+
+-- The account pointers' static points to each entry, in the words of the region that holds it.
+abbrev with_pointers : Input
+with_pointers = record {
+  program_id = key 1;
+  accounts = [ record program { owner = upgradeable_loader; data_bytes = repeat 36 3 }, account 2 3 500 (repeat 39 6) ];
+  instruction_accounts = [ place 1 true false, place 0 false false ];
+  instruction_data = repeat 110 5;
+  has_account_pointers = true;
+}
+
+abbrev no_part : Part
+no_part = record {
+  piece = 0;
+  address = 0;
+  skipped = 0;
+  cells = [];
+  is_writable = false;
+  starts_piece = false;
+  role = buffer_role;
+  shape = bytes_shape;
+}
+
+-- Verifies RQ-PLAT-004.
+points_to_each_entry : (length (parts with_pointers) ≡ 8)
+    × ((get_or (parts with_pointers) 7 no_part).shape ≡ pointers_shape)
+    × (constants_for with_pointers (parts with_pointers) (get_or (parts with_pointers) 7 no_part)
+      ≡ [ static_constant 3001 8, static_constant 3004 8 ])
+points_to_each_entry = (refl, refl, refl)
+
+abbrev eight_bytes_of_data : Input
+eight_bytes_of_data = record aligned_one { accounts = [ program, account 2 3 500 [ 1, 0, 0, 0, 0, 0, 0, 0 ] ] }
+
+-- Data of 8 bytes is one word.
+-- Verifies RQ-PLAT-004.
+types_data_of_8_bytes_as_a_word : constants_for eight_bytes_of_data (parts eight_bytes_of_data)
+      (get_or (parts eight_bytes_of_data) 1 no_part)
+    ≡ [ scalar_constant (Ty.int u64) 1 ]
+types_data_of_8_bytes_as_a_word = refl
+
+-- The loader gives the input's statics and then the layout, which is all that code may name.
+-- Verifies RQ-PLAT-001.
+loads_the_layout : (length (solana_loader.statics aligned_one) ≡ 6) × (solana_loader.exports ≡ [ layout_id ])
+    × (solana_loader.may_give given ≡ true)
+loads_the_layout = (refl, refl, refl)
+
+-- Places from index `index` on, `count` of them, each naming the next account.
+abbrev places_from : (index count : ℕ) → List InstructionAccount
+places_from _ zero = []
+places_from index (suc count) = place index false false ∷ places_from (suc index) count
+
+-- 255 accounts of 1 byte of data each, named once each, and 1 byte of instruction data: each region after an account's
+-- data has bytes before its words, and the last bytes after them too.
+abbrev widest : Input
+widest = record {
+  program_id = key 1;
+  accounts = program ∷ repeat 255 (account 2 3 500 [ 7 ]);
+  instruction_accounts = places_from 1 255;
+  instruction_data = [ 7 ];
+  has_account_pointers = false;
+}
+
+-- ADR-0011's details, section 7: 1 + 3 × 255 + 1 statics, and a layout of 16 + 16 × 767 + 56 × 255 = 26,568 bytes.
+-- Verifies RQ-PLAT-004.
+counts_at_255_accounts : (length (input_statics widest) ≡ 767) × (length (layout_words widest) ≡ 3321)
+counts_at_255_accounts = (refl, refl)
+
+-- Declarations with no types of their own, on the Solana target.
+abbrev declarations : Declarations
+declarations = record {
+  target = solana;
+  limits = record { max_type_depth = 8 };
+  types = λ _. none;
+  impls = λ _. none;
+  any_trait = 0;
+  thread_locals = λ _. none;
+}
+
+-- A static's size and alignment, as Rattle lays out its type.
+abbrev laid_out : Static → Option (ℕ × ℕ)
+laid_out one =
+    bind (type_layout (record { declarations = declarations; environment = [] }) one.type)
+      λ (layout : Layout). some (layout.size, layout.align)
+
+-- Rattle lays out each static at the size of its bytes, words aligned to 8 and bytes to 1.
+-- Verifies RQ-PLAT-026.
+laid_out_as_cut : map laid_out (input_statics aligned_one)
+    ≡ [ some (96, 8), some (5, 1), some (3, 1), some (80, 8), some (4, 1) ]
+laid_out_as_cut = refl
