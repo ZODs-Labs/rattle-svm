@@ -54,7 +54,8 @@ from Solana.Table use solana_calls
 from Solana.Target use solana
 from SolanaHost.Host {𝓁} use solana_host
 from SolanaHost.Known {𝓁} use known_solana
-from SolanaHost.Loader {𝓁} use InputsLoad, known_solana_loader, solana_launcher
+from SolanaHost.Loader {𝓁} use known_solana_loader, solana_launcher
+from SolanaHost.Loading {𝓁} use inputs_load
 from std.Bool use false, true
 from std.List use List, [], ◌∷◌
 from std.Option use none
@@ -112,11 +113,10 @@ headers = record {
   imported = [];
 }
 
--- On Solana, through the host, every run of `main` meets its contract, given what the loader still owes.
-pub exits_correctly : (inputs : InputsLoad)
-    → ProgramIsCorrect solana_launcher solana_host crates (claiming unconfined)
-exits_correctly inputs =
-    linked_correctly solana_host (known_solana inputs) _
+-- On Solana, through the host, every run of `main` meets its contract.
+pub exits_correctly : ProgramIsCorrect solana_launcher solana_host crates (claiming unconfined)
+exits_correctly =
+    linked_correctly solana_host known_solana _
       [ staged
           (crate_is_proved (only exits_with_one) exits_uses [ calls_function contract ]
             (only_functions 1
@@ -127,18 +127,17 @@ exits_correctly inputs =
           refl ]
       _ 0 (refl, tt) refl refl refl refl refl
 
--- The program is verified on Solana's target, limits, table and loader, given what the loader still owes: it is
--- typed, it loads, and on every input the loader may give, every run meets `main`'s contract.
+-- The program is verified on Solana's target, limits, table and loader: it is typed, it loads, and on every input
+-- the loader may give, every run meets `main`'s contract.
 -- Verifies RQ-PLAT-038.
-pub exits_is_verified : (inputs : InputsLoad)
-    → IsVerified solana solana_limits solana_calls solana_loader crates main_id
+pub exits_is_verified : IsVerified solana solana_limits solana_calls solana_loader crates main_id
         (λ input. claim_of (claiming unconfined) (model_of input))
-exits_is_verified inputs = record {
+exits_is_verified = record {
   typed = record { each = next_crate _ headers refl no_crates; agree = refl };
   loads =
-      ((known_solana_loader inputs).loads (link solana solana_limits solana_calls crates) tt refl
+      ((known_solana_loader inputs_load).loads (link solana solana_limits solana_calls crates) tt refl
         λ _ _. refl).alone;
-  correct = (exits_correctly inputs).correct;
+  correct = exits_correctly.correct;
 }
 
 -- ---- A claim that reads the input's model
@@ -171,11 +170,10 @@ returns_proof G B g _ _ _ =
 abbrev pub reading_crates : List CrateCode
 reading_crates = [ code_of (only returns_seven) ]
 
--- On Solana, through the host, every run of `main` meets its contract, given what the loader still owes.
-pub reads_correctly : (inputs : InputsLoad)
-    → ProgramIsCorrect solana_launcher solana_host reading_crates reading_main
-reads_correctly inputs =
-    linked_correctly solana_host (known_solana inputs) _
+-- On Solana, through the host, every run of `main` meets its contract.
+pub reads_correctly : ProgramIsCorrect solana_launcher solana_host reading_crates reading_main
+reads_correctly =
+    linked_correctly solana_host known_solana _
       [ staged
           (crate_is_proved (only returns_seven) [] [ calls_function (main_function reading_main 0) ]
             (only_functions 1
@@ -186,16 +184,15 @@ reads_correctly inputs =
           refl ]
       _ 0 (refl, tt) refl refl refl refl refl
 
--- The program is verified on Solana's target, limits, table and loader, given what the loader still owes, under a
--- claim of the model that `spec/solana` defines: a launcher that gave another model would not meet it.
+-- The program is verified on Solana's target, limits, table and loader, under a claim of the model that
+-- `spec/solana` defines: a launcher that gave another model would not meet it.
 -- Verifies RQ-PLAT-038.
-pub reads_is_verified : (inputs : InputsLoad)
-    → IsVerified solana solana_limits solana_calls solana_loader reading_crates main_id
+pub reads_is_verified : IsVerified solana solana_limits solana_calls solana_loader reading_crates main_id
         (λ input. claim_of reading_main (model_of input))
-reads_is_verified inputs = record {
+reads_is_verified = record {
   typed = record { each = next_crate _ headers refl no_crates; agree = refl };
   loads =
-      ((known_solana_loader inputs).loads (link solana solana_limits solana_calls reading_crates) tt refl
+      ((known_solana_loader inputs_load).loads (link solana solana_limits solana_calls reading_crates) tt refl
         λ _ _. refl).alone;
-  correct = (reads_correctly inputs).correct;
+  correct = reads_correctly.correct;
 }

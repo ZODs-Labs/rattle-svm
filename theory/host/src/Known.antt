@@ -6,12 +6,13 @@ from RattleStatements.Linking.Programs {𝓁} use KnownHost, nothing_foreign
 from Solana.TargetFacts {𝓁} use solana_is_valid
 from SolanaHost.Facts {𝓁} use solana_facts
 from SolanaHost.Host {𝓁} use solana_host
-from SolanaHost.Loader {𝓁} use InputsLoad, known_solana_loader
+from SolanaHost.Loader {𝓁} use known_solana_loader
+from SolanaHost.Loading {𝓁} use inputs_load
 
-abbrev pub known_solana : InputsLoad → KnownHost solana_host
-known_solana inputs = record {
+abbrev pub known_solana : KnownHost solana_host
+known_solana = record {
   valid = solana_is_valid;
   foreign = nothing_foreign;
-  loading = known_solana_loader inputs;
+  loading = known_solana_loader inputs_load;
   facts = solana_facts;
 }

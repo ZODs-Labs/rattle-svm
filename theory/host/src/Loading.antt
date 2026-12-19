@@ -1,0 +1,889 @@
+-- Every input that the loader may give loads into any program that `solana_fits` admits: the input's statics have new
+-- ids, a layout and first values that encode, so Rattle's initial memory is never undefined, and the smallest input
+-- starts the program. Linux's loader proves the same of its own, with the lemmas that toolchain/patches/0003 shares.
+
+mod Loading {𝓁} where
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from RattleContracts.Proofs.Loading {𝓁} use bytes_for, can_add, is_other, placed_never_fails
+from RattleContracts.Proofs.Program {𝓁} use both_true
+from RattleDenotation.Context use Context, has_type, type_layout
+from RattleDenotation.Expressions use scalar_value
+from RattleDenotation.Program use Program
+from RattleDescriptions.Crate {𝓁} use Every
+from RattleGuarantees.Guarantee use main_call
+from RattleGuarantees.Verified use with_statics
+from RattleIntegers.Integer use pos
+from RattleLanguage.Bytes use Bytes, number_bytes, overwrite, range
+from RattleLanguage.Layout use Layout, layout_of
+from RattleLanguage.Layout.Scalars use int_layout, pointer_layout
+from RattleLanguage.Options use all, any, bind, is_some, only_if, repeat
+from RattleLanguage.Syntax use Constant, Static, StaticId, Ty, scalar_constant, static_constant, u64, u8
+from RattleLanguage.Target use address_space, max_type_size, word_bytes
+from RattleLanguage.Types use Concrete, Environment, array_of, scalar
+from RattleLanguage.Value use
+    Pointer, Value, Values, aggregate, fits, from_bits, next_value, no_provenance, ptr, to_bits, uninit
+from RattleLinuxHost.Loading {𝓁} use assumed_in, both_added, done_in, is_other_both, loads_if_started
+from RattleLinuxHost.Statics {𝓁} use array_laid_out, byte_constant, byte_fits, encoded
+from RattleLinuxInputs.Inputs use constants_of
+from RattleMachine.Statics use
+    Placement, add_static, add_statics, initial_memory, position_of, value_of_constant, values_of_constants
+from RattleMemory.Memory use Block, Memory, allocate, holds_static, is_clear_of, new_block, pointer_into, static
+from RattleMemory.Result use Result, assume, done, require, required, undefined, ◌>>=◌ as and_then
+from RattleOwnership.Values use FieldValues, HasLayout, HasType
+from RattleSep.Places.Typing use
+    aggregate_typed, array_variants, has_layout_if, int_typed, raw_pointer_typed, the_variant
+from RattleSep.State.Initial {𝓁} use initial_bytes
+from RattleSep.Typing use HaveTypes, field_values
+from RattleSpecs.Loading {𝓁} use context_with, terms_of
+from RattleStatements.Linking.Finding {𝓁} use every_by, every_joined
+from RattleStatements.Linking.Launching {𝓁} use load_before, starts_somewhere
+from RattleStatements.Linking.Loading {𝓁} use
+    HaveOwnIds, all_encode, all_laid_out, blank, have_room, have_values, load_if_defined
+from RattleStatements.Linking.Statics {𝓁} use has_bytes
+from Solana.Input use Input, may_give
+from Solana.Layout use PlaceField, fields_of, pairs, place_fields
+from Solana.Loader use
+    AccountAddresses, Part, addresses_in, bytes_shape, fillable_entries, first_input_id, in_words, input_statics,
+    instruction_address, is_data_role, layout_id, layout_static, layout_words, le_value, parts, place_value, pointer_to,
+    pointer_to_data, pointers_shape, size_of, solana_loader, start_of, static_entries, static_of, statics_from,
+    words_shape
+from SolanaHost.Admission use cond_le, either_true, part_laid_out, program_key_length
+from SolanaHost.Loader {𝓁} use InputsLoad, is_apart, last_input_id, smallest, solana_fits
+from SolanaHost.Parts {𝓁} use
+    AreBytes, Bounded, EndsBy, Given, PartCount, Whole, addresses_bounded, addresses_count, ascending_ends, field_reach,
+    ascending_whole, at_most_1024, cond_every, given_facts, last_address, last_address_bound, parts_ascend,
+    parts_bytes, parts_counted, piece_end_le, program_bytes
+from Solana.Serialization use input_start, pieces_of
+from native.Bool use eqb, eqb-eq-true_iff, leb, leb-eq-true_iff, ltb, ltb-eq-true_iff
+from native.List use length, length-map, lengths
+from std.Bool use Bool, cond, false, false≢true, not, true, ◌&&◌, ◌||◌
+from std.List use List, [], map, ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use Option, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- ---- Lists
+
+or_true : (b : Bool) → b || true ≡ true
+or_true true = refl
+or_true false = refl
+
+any_after : {X : Type 0} (f : X → Bool) (xs ys : List X) → any f ys ≡ true → any f (xs ++ ys) ≡ true
+any_after f [] ys e = e
+any_after f (x ∷ xs) ys e = ap (λ (b : Bool). f x || b) (any_after f xs ys e) ∙ or_true (f x)
+
+any_before : {X : Type 0} (f : X → Bool) (xs ys : List X) → any f xs ≡ true → any f (xs ++ ys) ≡ true
+any_before f [] ys e = absurd (false≢true e)
+any_before f (x ∷ xs) ys e =
+    elim (either_true (f x) (any f xs) e) [
+      | inl here ↦ ap (λ (b : Bool). b || any f (xs ++ ys)) here
+      | inr later ↦ ap (λ (b : Bool). f x || b) (any_before f xs ys later) ∙ or_true (f x)
+    ]
+
+every_both : {X : Type 0} (P R : X → Type 0) (xs : List X) → Every P xs → Every R xs
+    → Every (λ (x : X). P x × R x) xs
+every_both P R [] _ _ = tt
+every_both P R (x ∷ rest) p r = ((p.0, r.0), every_both P R rest p.1 r.1)
+
+pairs_every : {X : Type 0} (P : X → Type 0) (xs : List (X × X)) → Every (λ (p : X × X). P p.0 × P p.1) xs
+    → Every P (pairs xs)
+pairs_every P [] _ = tt
+pairs_every P ((first, second) ∷ rest) each = let both = each.0 in (both.0, (both.1, pairs_every P rest each.1))
+
+pairs_length : {X : Type 0} (xs : List (X × X)) → length (pairs xs) ≡ 2 * length xs
+pairs_length [] = refl
+pairs_length ((first, second) ∷ rest) = let later = pairs_length rest in omega
+
+fields_length : {X : Type 0} (places : List (PlaceField → X)) → length (fields_of places) ≡ 7 * length places
+fields_length [] = refl
+fields_length (place ∷ rest) =
+    let later = fields_length rest in
+    let here : length (map place place_fields) ≡ 7 = length-map place_fields place in
+    omega lengths
+
+-- How many 64-bit words a list of bytes gives.
+words_length : (read : ℕ → Constant) (cells : List ℕ) → length (in_words read cells) ≡ length cells / 8
+words_length read [] = refl
+words_length read (b0 ∷ []) = refl
+words_length read (b0 ∷ b1 ∷ []) = refl
+words_length read (b0 ∷ b1 ∷ b2 ∷ []) = refl
+words_length read (b0 ∷ b1 ∷ b2 ∷ b3 ∷ []) = refl
+words_length read (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ []) = refl
+words_length read (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ b5 ∷ []) = refl
+words_length read (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ b5 ∷ b6 ∷ []) = refl
+words_length read (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ b5 ∷ b6 ∷ b7 ∷ rest) = let later = words_length read rest in omega
+
+-- Each word that a list of bytes gives is below 2^64.
+words_every : (P : Constant → Type 0) (read : ℕ → Constant) → ((n : ℕ) → n < 2 ^ 64 → P (read n))
+    → (cells : List ℕ) → AreBytes cells → Every P (in_words read cells)
+words_every P read word [] _ = tt
+words_every P read word (b0 ∷ []) _ = tt
+words_every P read word (b0 ∷ b1 ∷ []) _ = tt
+words_every P read word (b0 ∷ b1 ∷ b2 ∷ []) _ = tt
+words_every P read word (b0 ∷ b1 ∷ b2 ∷ b3 ∷ []) _ = tt
+words_every P read word (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ []) _ = tt
+words_every P read word (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ b5 ∷ []) _ = tt
+words_every P read word (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ b5 ∷ b6 ∷ []) _ = tt
+words_every P read word (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ b5 ∷ b6 ∷ b7 ∷ rest) bytes =
+    let h0 : b0 < 256 = bytes.0 in
+    let t1 = bytes.1 in
+    let h1 : b1 < 256 = t1.0 in
+    let t2 = t1.1 in
+    let h2 : b2 < 256 = t2.0 in
+    let t3 = t2.1 in
+    let h3 : b3 < 256 = t3.0 in
+    let t4 = t3.1 in
+    let h4 : b4 < 256 = t4.0 in
+    let t5 = t4.1 in
+    let h5 : b5 < 256 = t5.0 in
+    let t6 = t5.1 in
+    let h6 : b6 < 256 = t6.0 in
+    let t7 = t6.1 in
+    let h7 : b7 < 256 = t7.0 in
+    let small :
+        b0 + 256 * (b1 + 256 * (b2 + 256 * (b3 + 256 * (b4 + 256 * (b5 + 256 * (b6 + 256 * (b7 + 256 * 0)))))))
+        < 2 ^ 64 =
+      omega in
+    (word (le_value [ b0, b1, b2, b3, b4, b5, b6, b7 ]) small, words_every P read word rest t7.1)
+
+statics_length : (id : StaticId) (held : List Part) → length (static_entries id held) ≡ length held
+statics_length id [] = refl
+statics_length id (one ∷ rest) = ap suc (statics_length (suc id) rest)
+
+fillable_length : (id : StaticId) (held : List Part) → length (fillable_entries id held) ≤ length held
+fillable_length id [] = omega
+fillable_length id (one ∷ rest) =
+    let later = fillable_length (suc id) rest in
+    cond_le length one.is_fillable ((start_of id one, size_of one) ∷ fillable_entries (suc id) rest)
+      (fillable_entries (suc id) rest) (length (one ∷ rest)) (omega) (omega)
+
+-- The layout has at most 2^32 words.
+layout_short : (input : Input) → Given input → length (layout_words input) ≤ 2 ^ 32
+layout_short input g =
+    let held = parts input in
+    let few = at_most_1024 input g in
+    let few_places = g.few_places in
+    let statics = static_entries first_input_id held in
+    let places = map (place_value held) (addresses_in input held) in
+    let key = in_words (scalar_constant Ty.raw_pointer) input.program_id in
+    let fillable = fillable_entries first_input_id held in
+    let statics_count = statics_length first_input_id held in
+    let statics_words = pairs_length statics in
+    let fillable_count = fillable_length first_input_id held in
+    let fillable_words = pairs_length fillable in
+    let places_count : length places ≡ length input.instruction_accounts =
+      length-map (addresses_in input held) (place_value held) ∙ addresses_count input held in
+    let places_words = fields_length places in
+    let key_count = words_length (scalar_constant Ty.raw_pointer) input.program_id in
+    let key_short = program_key_length input.program_id input.accounts g.accounts_are g.has_program in
+    let total :
+        length (layout_words input)
+        ≡ 5 + length (pairs statics) + length (fields_of places) + length key + length (pairs fillable) =
+      omega lengths in
+    omega
+
+-- ---- What the program fits
+
+record FitFacts (P : Program) : Type 0 where
+  apart : all is_apart P.statics ≡ true
+  deep : 0 < P.declarations.limits.max_type_depth
+  big : 2 ^ 35 ≤ max_type_size P.declarations.target
+  wide : word_bytes P.declarations.target ≡ 8
+  room : have_room P.declarations (P.statics ++ solana_loader.statics smallest) ≡ true
+
+fit_facts : (P : Program) → solana_fits P ≡ true → FitFacts P
+fit_facts P fit =
+    let D = P.declarations in
+    let are_apart = all is_apart P.statics in
+    let is_deep = ltb 0 D.limits.max_type_depth in
+    let is_big = leb (2 ^ 35) (max_type_size D.target) in
+    let is_wide = eqb (word_bytes D.target) 8 in
+    let roomy = have_room D (P.statics ++ solana_loader.statics smallest) in
+    let f1 = both_true are_apart ((is_deep && (is_big && is_wide)) && roomy) fit in
+    let f2 = both_true (is_deep && (is_big && is_wide)) roomy f1.1 in
+    let f3 = both_true is_deep (is_big && is_wide) f2.0 in
+    let f4 = both_true is_big is_wide f3.1 in
+    record {
+      apart = f1.0;
+      deep = (ltb-eq-true_iff 0 D.limits.max_type_depth).0 f3.0;
+      big = (leb-eq-true_iff (2 ^ 35) (max_type_size D.target)).0 f4.0;
+      wide = (eqb-eq-true_iff (word_bytes D.target) 8).0 f4.1;
+      room = f2.1;
+    }
+
+-- ---- New ids
+
+differ : (m n : ℕ) → (m < n) ⊎ (n < m) → not (eqb m n) ≡ true
+differ m n side = by_eq (eqb m n) refl
+  where
+    by_eq : (b : Bool) → eqb m n ≡ b → not b ≡ true
+    by_eq true e =
+        let same = (eqb-eq-true_iff m n).0 e in
+        elim side [
+          | inl lower ↦ absurd (omega)
+          | inr higher ↦ absurd (omega)
+        ]
+    by_eq false _ = refl
+
+own_ids_append : (xs ys : List Static) → HaveOwnIds xs → HaveOwnIds ys
+    → Every (λ (x : Static). is_other x.id ys ≡ true) xs → HaveOwnIds (xs ++ ys)
+own_ids_append [] ys _ later _ = later
+own_ids_append (x ∷ xs) ys ids later apart =
+    (is_other_both x.id xs ys ids.0 apart.0, own_ids_append xs ys ids.1 later apart.1)
+
+-- The ids that the loader gives (spec/solana/src/Loader.antt): the layout's, the first of the input's, and the last
+-- that `solana_fits` keeps from the program's.
+layout_is : layout_id ≡ 3000
+layout_is = refl
+
+first_is : first_input_id ≡ 3001
+first_is = refl
+
+last_is : last_input_id ≡ 4024
+last_is = refl
+
+mod _ (input : Input) (held : List Part) where
+  -- An id between the layout's and the input's statics' first is none of theirs.
+  above : (id x : StaticId) (more : List Part) → id < x → layout_id < id
+      → is_other id (statics_from input held x more ++ [ layout_static input ]) ≡ true
+  above id x [] lower higher = λ i. differ id layout_id (inr higher) i && true
+  above id x (one ∷ rest) lower higher = λ i. differ id x (inl lower) i && above id (suc x) rest (omega) higher i
+
+  input_own_ids : (x : StaticId) (more : List Part) → first_input_id ≤ x
+      → HaveOwnIds (statics_from input held x more ++ [ layout_static input ])
+  input_own_ids x [] _ = (refl, tt)
+  input_own_ids x (one ∷ rest) low =
+      let layout = layout_is in
+      let first = first_is in
+      (above x (suc x) rest (omega) (omega), input_own_ids (suc x) rest (omega))
+
+  -- An id below the layout's or above the last that the loader may give is none of its statics'.
+  apart_from : (id : ℕ) → (id < layout_id) ⊎ (last_input_id < id) → (x : StaticId) (more : List Part)
+      → first_input_id ≤ x → x + length more ≤ last_input_id + 1
+      → is_other id (statics_from input held x more ++ [ layout_static input ]) ≡ true
+  apart_from id side x [] low high =
+      let layout = layout_is in
+      let last = last_is in
+      let differs = differ id layout_id (elim side [ | inl lower ↦ inl lower | inr higher ↦ inr (omega) ]) in
+      λ i. differs i && true
+  apart_from id side x (one ∷ rest) low high =
+      let layout = layout_is in
+      let first = first_is in
+      let differs = differ id x (elim side [ | inl lower ↦ inl (omega) | inr higher ↦ inr (omega) ]) in
+      λ i. differs i && apart_from id side (suc x) rest (omega) (omega) i
+
+program_apart : (input : Input) (xs : List Static) → all is_apart xs ≡ true → length (parts input) ≤ 1024
+    → Every (λ (s : Static). is_other s.id (solana_loader.statics input) ≡ true) xs
+program_apart input [] _ _ = tt
+program_apart input (s ∷ rest) apart few =
+    let both = both_true (is_apart s) (all is_apart rest) apart in
+    let side : (s.id < layout_id) ⊎ (last_input_id < s.id) =
+      elim (either_true (ltb s.id layout_id) (ltb last_input_id s.id) both.0) [
+        | inl below ↦ inl ((ltb-eq-true_iff s.id layout_id).0 below)
+        | inr beyond ↦ inr ((ltb-eq-true_iff last_input_id s.id).0 beyond)
+      ] in
+    let first = first_is in
+    let last = last_is in
+    (apart_from input (parts input) s.id side first_input_id (parts input) (omega) (omega),
+      program_apart input rest both.1 few)
+
+-- The program's statics and the input's together have distinct ids.
+all_ids : (P : Program) → HaveOwnIds P.statics → FitFacts P → (input : Input) → Given input
+    → HaveOwnIds (P.statics ++ solana_loader.statics input)
+all_ids P ids facts input g =
+    let few = at_most_1024 input g in
+    own_ids_append P.statics (solana_loader.statics input) ids
+      (input_own_ids input (parts input) first_input_id (parts input) (omega))
+      (program_apart input P.statics facts.apart few)
+
+-- ---- Positions
+
+found_at : (id : StaticId) (statics : List Static) → any (λ (t : Static). eqb t.id id) statics ≡ true
+    → (k : ℕ) × (position_of id statics ≡ some k)
+found_at id [] e = absurd (false≢true e)
+found_at id (t ∷ rest) e =
+    by_head (eqb t.id id) refl
+      (λ h. found_at id rest (ap (λ (b : Bool). b || any (λ (u : Static). eqb u.id id) rest) (sym h) ∙ e))
+  where
+    by_head : (b : Bool) → eqb t.id id ≡ b
+        → (eqb t.id id ≡ false → (k : ℕ) × (position_of id rest ≡ some k))
+        → (k : ℕ) × (cond b (some 0) (bind (position_of id rest) λ (later : ℕ). some (later + 1)) ≡ some k)
+    by_head true _ _ = (0, refl)
+    by_head false h later_of =
+        let later = later_of h in
+        (later.0 + 1, ap (λ (o : Option ℕ). bind o λ (x : ℕ). some (x + 1)) later.1)
+
+each_present : (statics : List Static)
+    → Every (λ (s : Static). any (λ (t : Static). eqb t.id s.id) statics ≡ true) statics
+each_present [] = tt
+each_present (s ∷ rest) =
+    let own : eqb s.id s.id ≡ true = (eqb-eq-true_iff s.id s.id).1 refl in
+    (ap (λ (b : Bool). b || any (λ (t : Static). eqb t.id s.id) rest) own,
+      every_by (λ (u : Static). any (λ (t : Static). eqb t.id u.id) rest ≡ true)
+        (λ (u : Static). any (λ (t : Static). eqb t.id u.id) (s ∷ rest) ≡ true)
+        (λ u later. ap (λ (b : Bool). eqb s.id u.id || b) later ∙ or_true (eqb s.id u.id)) rest (each_present rest))
+
+-- Each static of the input has a place among the program's statics and the input's.
+positions : (P : Program) (input : Input)
+    → Every (λ (s : Static). (k : ℕ) × (position_of s.id (P.statics ++ solana_loader.statics input) ≡ some k))
+        (input_statics input)
+positions P input =
+    let M = input_statics input in
+    let L = P.statics ++ (M ++ [ layout_static input ]) in
+    every_by (λ (s : Static). any (λ (t : Static). eqb t.id s.id) M ≡ true)
+      (λ (s : Static). (k : ℕ) × (position_of s.id L ≡ some k))
+      (λ s here.
+        found_at s.id L
+          (any_after (λ (t : Static). eqb t.id s.id) P.statics (M ++ [ layout_static input ])
+            (any_before (λ (t : Static). eqb t.id s.id) M [ layout_static input ] here)))
+      M (each_present M)
+
+-- ---- Loading in a program whose statics include the input's
+
+mod _ (Q : Program) (a : Placement Q.declarations.target) where
+  abbrev no_generics : Context
+  no_generics = context_with Q a []
+
+  -- A constant of the static `own` whose value has type `element`.
+  abbrev Typed : (own : StaticId) (element : Concrete) → Constant → Type 0
+  Typed own element k =
+      (v : Value) × (value_of_constant Q a own no_generics k ≡ some v) × HasType ⦃D = Q.declarations⦄ element v
+
+  all_typed : (own : StaticId) (element : Concrete) (n : ℕ) (ks : List Constant) → length ks ≡ n
+      → Every (Typed own element) ks
+      → (w : FieldValues (repeat n element))
+        × (values_of_constants Q a own no_generics (constants_of ks) ≡ some (field_values (repeat n element) w))
+        × HaveTypes ⦃D = Q.declarations⦄ (repeat n element) w
+  all_typed own element zero [] _ _ = (tt, refl, tt)
+  all_typed own element (suc n) [] same _ = absurd (omega)
+  all_typed own element zero (k ∷ ks) same _ = absurd (omega)
+  all_typed own element (suc n) (k ∷ ks) same each =
+      let later = all_typed own element n ks (omega) each.1 in
+      let here = each.0 in
+      ((here.0, later.0),
+        (λ i. bind (here.1 i) λ (v : Value). bind (later.1 i) λ (vs : Values). some (next_value v vs)),
+        (here.2, later.2))
+
+  -- The first bytes of a static that is an array of `n` values of `element`, each given by a constant.
+  encodes_array : (own : StaticId) (element : Concrete) (n : ℕ) (ks : List Constant) → length ks ≡ n
+      → Every (Typed own element) ks → HasLayout ⦃D = Q.declarations⦄ (array_of element n)
+      → is_some (bind (layout_of Q.declarations (array_of element n)) λ (l : Layout).
+          bind
+            (bind (bind (values_of_constants Q a own no_generics (constants_of ks)) λ (w : Values).
+                some (aggregate (array_of element n) 0 w))
+              (l.encode (a.of_nans own)))
+            some)
+        ≡ true
+  encodes_array own element n ks same each laid_out =
+      let c = array_of element n in
+      let it = all_typed own element n ks same each in
+      ap
+        (λ (o : Option Values). is_some (bind (layout_of Q.declarations c) λ (l : Layout).
+          bind (bind (bind o λ (w : Values). some (aggregate c 0 w)) (l.encode (a.of_nans own))) some))
+        it.1
+      ∙ encoded Q a (a.of_nans own)
+          (aggregate_typed ⦃D = Q.declarations⦄ laid_out
+            (the_variant ⦃D = Q.declarations⦄ (array_variants ⦃D = Q.declarations⦄ element n) 0 refl) it.0 it.2)
+
+  -- ---- The value of each constant
+
+  byte_typed : (own : StaticId) (n : ℕ) → n < 256 → Typed own (scalar (Ty.int u8)) (scalar_constant (Ty.int u8) n)
+  byte_typed own n small =
+      (Value.int u8 (pos n), byte_constant Q a n small,
+        int_typed ⦃D = Q.declarations⦄ u8 (pos n) (byte_fits Q a n small))
+
+  word_typed : (own : StaticId) (n : ℕ) → n < 2 ^ 64 → Typed own (scalar (Ty.int u64)) (scalar_constant (Ty.int u64) n)
+  word_typed own n small =
+      let is_small : ltb n (2 ^ 64) ≡ true = grind only small in
+      let is_itself : from_bits u64 n ≡ pos n = grind_qf in
+      let fitting : fits u64 (pos n) ≡ true = grind_qf in
+      let bytes = number_bytes Q.declarations.target.endianness 8 (to_bits u64 (pos n)) no_provenance in
+      let checked = λ (v : Value). only_if (has_type no_generics v (Ty.int u64)) v in
+      let is_checked : scalar_value no_generics (Ty.int u64) n ≡ checked (Value.int u64 (pos n)) =
+        λ i. bind (only_if (is_small i) (Value.int u64 (is_itself i))) checked in
+      (Value.int u64 (pos n),
+        is_checked ∙ ap (λ (b : Bool). only_if (is_some (only_if b bytes)) (Value.int u64 (pos n))) fitting,
+        int_typed ⦃D = Q.declarations⦄ u64 (pos n) fitting)
+
+  raw_typed : (own n : ℕ) → n < address_space Q.declarations.target
+      → Typed own (scalar Ty.raw_pointer) (scalar_constant Ty.raw_pointer n)
+  raw_typed own n low =
+      let target = Q.declarations.target in
+      let p : Pointer = record { address = n; provenance = no_provenance } in
+      let is_low : (leb 0 n && ltb n (address_space target)) ≡ true = grind_qf only low in
+      let bytes = number_bytes target.endianness (word_bytes target) n no_provenance in
+      (ptr p, ap (λ (b : Bool). only_if (is_some (only_if b bytes)) (ptr p)) is_low,
+        raw_pointer_typed ⦃D = Q.declarations⦄ p low)
+
+  static_typed : (own id offset : ℕ) → (k : ℕ) × (position_of id Q.statics ≡ some k)
+      → a.of_static id + offset < address_space Q.declarations.target
+      → Typed own (scalar Ty.raw_pointer) (static_constant id offset)
+  static_typed own id offset found low =
+      let p = pointer_into found.0 (a.of_static id + offset) in
+      (ptr p,
+        ap (λ (o : Option ℕ). bind o λ (position : ℕ). some (ptr (pointer_into position (a.of_static id + offset))))
+          found.1,
+        raw_pointer_typed ⦃D = Q.declarations⦄ p low)
+
+  cond_typed : (own : StaticId) (element : Concrete) (b : Bool) (x y : Constant) → Typed own element x
+      → Typed own element y → Typed own element (cond b x y)
+  cond_typed own element true x y hx _ = hx
+  cond_typed own element false x y _ hy = hy
+
+  -- Each part from `id` on is a static of the program, and ends inside the address space wherever it is placed.
+  abbrev AllPlaced : (id : StaticId) → List Part → Type 0
+  AllPlaced _ [] = Unit {0}
+  AllPlaced id (one ∷ rest) =
+      ((k : ℕ) × (position_of id Q.statics ≡ some k))
+      × (a.of_static id + length one.cells < address_space Q.declarations.target)
+      × AllPlaced (suc id) rest
+
+  pointer_typed : (own id : StaticId) (more : List Part) (address : ℕ) → AllPlaced id more
+      → address < address_space Q.declarations.target → Typed own (scalar Ty.raw_pointer) (pointer_to id more address)
+  pointer_typed own id [] address _ low = raw_typed own address low
+  pointer_typed own id (one ∷ rest) address placed low =
+      by_inside (leb one.address address && ltb address (one.address + length one.cells)) refl
+        (pointer_typed own (suc id) rest address placed.2 low)
+    where
+      by_inside : (b : Bool) → (leb one.address address && ltb address (one.address + length one.cells)) ≡ b
+          → Typed own (scalar Ty.raw_pointer) (pointer_to (suc id) rest address)
+          → Typed own (scalar Ty.raw_pointer)
+              (cond b (static_constant id (address - one.address)) (pointer_to (suc id) rest address))
+      by_inside true e _ =
+          let inside = both_true (leb one.address address) (ltb address (one.address + length one.cells)) e in
+          let from : one.address ≤ address = (leb-eq-true_iff one.address address).0 inside.0 in
+          let before : address < one.address + length one.cells =
+            (ltb-eq-true_iff address (one.address + length one.cells)).0 inside.1 in
+          let ends : a.of_static id + length one.cells < address_space Q.declarations.target = placed.1 in
+          static_typed own id (address - one.address) placed.0 (omega)
+      by_inside false _ later = later
+
+  data_pointer_typed : (own id : StaticId) (more : List Part) (address : ℕ) → AllPlaced id more
+      → address < address_space Q.declarations.target
+      → Typed own (scalar Ty.raw_pointer) (pointer_to_data id more address)
+  data_pointer_typed own id [] address _ low = raw_typed own address low
+  data_pointer_typed own id (one ∷ rest) address placed low =
+      let ends : a.of_static id + length one.cells < address_space Q.declarations.target = placed.1 in
+      cond_typed own (scalar Ty.raw_pointer) (is_data_role one.role && eqb one.address address) (static_constant id 0)
+        (pointer_to_data (suc id) rest address) (static_typed own id 0 placed.0 (omega))
+        (data_pointer_typed own (suc id) rest address placed.2 low)
+
+  start_typed : (own id : StaticId) (one : Part) → (k : ℕ) × (position_of id Q.statics ≡ some k)
+      → a.of_static id + length one.cells < address_space Q.declarations.target
+      → Typed own (scalar Ty.raw_pointer) (start_of id one)
+  start_typed own id one found ends =
+      cond_typed own (scalar Ty.raw_pointer) (ltb 0 (length one.cells)) (static_constant id 0)
+        (scalar_constant Ty.raw_pointer 0) (static_typed own id 0 found (omega)) (raw_typed own 0 (omega))
+
+  abbrev PairTyped : (own : StaticId) → Constant × Constant → Type 0
+  PairTyped own p = Typed own (scalar Ty.raw_pointer) p.0 × Typed own (scalar Ty.raw_pointer) p.1
+
+  statics_typed : (own id : StaticId) (more : List Part) → AllPlaced id more
+      → Every (PairTyped own) (static_entries id more)
+  statics_typed own id [] _ = tt
+  statics_typed own id (one ∷ rest) placed =
+      let ends : a.of_static id + length one.cells < address_space Q.declarations.target = placed.1 in
+      ((start_typed own id one placed.0 ends, raw_typed own (length one.cells) (omega)),
+        statics_typed own (suc id) rest placed.2)
+
+  fillable_typed : (own id : StaticId) (more : List Part) → AllPlaced id more
+      → Every (PairTyped own) (fillable_entries id more)
+  fillable_typed own id [] _ = tt
+  fillable_typed own id (one ∷ rest) placed =
+      let ends : a.of_static id + length one.cells < address_space Q.declarations.target = placed.1 in
+      let later = fillable_typed own (suc id) rest placed.2 in
+      cond_every (PairTyped own) one.is_fillable ((start_of id one, size_of one) ∷ fillable_entries (suc id) rest)
+        (fillable_entries (suc id) rest)
+        (λ _. ((start_typed own id one placed.0 ends, raw_typed own (length one.cells) (omega)), later))
+        (λ _. later)
+
+  -- Pointers to each place's entry, as the account pointers' static holds them.
+  entries_typed : (own : StaticId) (held : List Part) → AllPlaced first_input_id held → (bound : ℕ)
+      → bound < address_space Q.declarations.target → (addresses : List AccountAddresses)
+      → Every (Bounded bound) addresses
+      → Every (Typed own (scalar Ty.raw_pointer))
+          (map (λ (fields : AccountAddresses). pointer_to first_input_id held fields.entry_address) addresses)
+  entries_typed own held placed bound low [] _ = tt
+  entries_typed own held placed bound low (fields ∷ rest) each =
+      let b = each.0 in
+      let entry_low : fields.entry_address ≤ bound = b.0 in
+      (pointer_typed own first_input_id held fields.entry_address placed (omega),
+        entries_typed own held placed bound low rest each.1)
+
+  -- Each place's seven words in the layout.
+  fields_typed : (own : StaticId) (held : List Part) → AllPlaced first_input_id held → (bound : ℕ)
+      → bound < address_space Q.declarations.target → (addresses : List AccountAddresses)
+      → Every (Bounded bound) addresses
+      → Every (Typed own (scalar Ty.raw_pointer)) (fields_of (map (place_value held) addresses))
+  fields_typed own held placed bound low [] _ = tt
+  fields_typed own held placed bound low (fields ∷ rest) each =
+      let b = each.0 in
+      let entry_low : fields.entry_address ≤ bound = b.0 in
+      let key_low : fields.key_address ≤ bound = b.1 in
+      let owner_low : fields.owner_address ≤ bound = b.2 in
+      let lamports_low : fields.lamports_address + 8 ≤ bound = b.3 in
+      let data_low : fields.data_address ≤ bound = b.4 in
+      let original_low : fields.original_data_bytes ≤ bound = b.5 in
+      let seven : Every (Typed own (scalar Ty.raw_pointer)) (map (place_value held fields) place_fields) =
+        (pointer_typed own first_input_id held fields.entry_address placed (omega),
+          (pointer_typed own first_input_id held fields.key_address placed (omega),
+            (pointer_typed own first_input_id held fields.owner_address placed (omega),
+              (pointer_typed own first_input_id held fields.lamports_address placed (omega),
+                (pointer_typed own first_input_id held (fields.lamports_address + 8) placed (omega),
+                  (data_pointer_typed own first_input_id held fields.data_address placed (omega),
+                    (raw_typed own fields.original_data_bytes (omega), tt))))))) in
+      every_joined (Typed own (scalar Ty.raw_pointer)) (map (place_value held fields) place_fields)
+        (fields_of (map (place_value held) rest)) seven (fields_typed own held placed bound low rest each.1)
+
+  -- ---- The first bytes of each static of the input
+
+  bytes_typed : (own : StaticId) (cells : List ℕ) → AreBytes cells
+      → Every (Typed own (scalar (Ty.int u8))) (map (scalar_constant (Ty.int u8)) cells)
+  bytes_typed own [] _ = tt
+  bytes_typed own (byte ∷ rest) each = (byte_typed own byte each.0, bytes_typed own rest each.1)
+
+  part_encodes : (input : Input) (held : List Part) (id : StaticId) (one : Part)
+      → 0 < Q.declarations.limits.max_type_depth → word_bytes Q.declarations.target ≡ 8
+      → length one.cells ≤ max_type_size Q.declarations.target → AreBytes one.cells
+      → PartCount (length input.instruction_accounts) one
+      → length (addresses_in input held) ≡ length input.instruction_accounts
+      → Every (Typed id (scalar Ty.raw_pointer))
+          (map (λ (fields : AccountAddresses). pointer_to first_input_id held fields.entry_address)
+            (addresses_in input held))
+      → has_bytes Q a (static_of input held id one) ≡ true
+  part_encodes input held id (record { cells = c; shape = bytes_shape; .. }) deep wide fits bytes count same each =
+      let n = length c in
+      let fitting : leb (n * 1) (max_type_size Q.declarations.target) ≡ true =
+        (leb-eq-true_iff (n * 1) (max_type_size Q.declarations.target)).1 (omega) in
+      let laid_out =
+        array_laid_out ⦃D = Q.declarations⦄ (Ty.int u8) (int_layout Q.declarations.target u8) n refl deep fitting in
+      encodes_array id (scalar (Ty.int u8)) n (map (scalar_constant (Ty.int u8)) c)
+        (length-map c (scalar_constant (Ty.int u8))) (bytes_typed id c bytes)
+        (has_layout_if ⦃D = Q.declarations⦄ (array_of (scalar (Ty.int u8)) n) _ laid_out)
+  part_encodes input held id (record { cells = c; shape = words_shape; .. }) deep wide fits bytes count same each =
+      let n = length c / 8 in
+      let fitting : leb (n * 8) (max_type_size Q.declarations.target) ≡ true =
+        (leb-eq-true_iff (n * 8) (max_type_size Q.declarations.target)).1 (omega) in
+      let laid_out =
+        array_laid_out ⦃D = Q.declarations⦄ (Ty.int u64) (int_layout Q.declarations.target u64) n refl deep fitting in
+      encodes_array id (scalar (Ty.int u64)) n (in_words (scalar_constant (Ty.int u64)) c)
+        (words_length (scalar_constant (Ty.int u64)) c)
+        (words_every (Typed id (scalar (Ty.int u64))) (scalar_constant (Ty.int u64)) (word_typed id) c bytes)
+        (has_layout_if ⦃D = Q.declarations⦄ (array_of (scalar (Ty.int u64)) n) _ laid_out)
+  part_encodes input held id (record { cells = c; shape = pointers_shape; .. }) deep wide fits bytes count same each =
+      let n = length c / 8 in
+      let per_place : length c ≡ 8 * length input.instruction_accounts = count in
+      let in_bytes : n * word_bytes Q.declarations.target ≡ n * 8 = ap (λ (w : ℕ). n * w) wide in
+      let fitting : leb (n * word_bytes Q.declarations.target) (max_type_size Q.declarations.target) ≡ true =
+        ap (λ (size : ℕ). leb size (max_type_size Q.declarations.target)) in_bytes
+        ∙ (leb-eq-true_iff (n * 8) (max_type_size Q.declarations.target)).1 (omega) in
+      let laid_out =
+        array_laid_out ⦃D = Q.declarations⦄ Ty.raw_pointer (pointer_layout Q.declarations.target 0) n refl deep
+          fitting in
+      let ks =
+        map (λ (fields : AccountAddresses). pointer_to first_input_id held fields.entry_address)
+          (addresses_in input held) in
+      let same_count : length ks ≡ n =
+        length-map (addresses_in input held)
+          (λ (fields : AccountAddresses). pointer_to first_input_id held fields.entry_address)
+        ∙ same ∙ (omega) in
+      encodes_array id (scalar Ty.raw_pointer) n ks same_count each
+        (has_layout_if ⦃D = Q.declarations⦄ (array_of (scalar Ty.raw_pointer) n) _ laid_out)
+
+  -- What each part needs to have its first bytes: a size that a type may have, bytes, and as many words of pointers as
+  -- there are places.
+  abbrev PartFacts : ℕ → Part → Type 0
+  PartFacts count one =
+      (length one.cells ≤ max_type_size Q.declarations.target) × AreBytes one.cells × PartCount count one
+
+  parts_have_bytes : (input : Input) (held : List Part) (id : StaticId) (more : List Part)
+      → 0 < Q.declarations.limits.max_type_depth → word_bytes Q.declarations.target ≡ 8
+      → Every (PartFacts (length input.instruction_accounts)) more
+      → length (addresses_in input held) ≡ length input.instruction_accounts
+      → ((own : StaticId) → Every (Typed own (scalar Ty.raw_pointer))
+          (map (λ (fields : AccountAddresses). pointer_to first_input_id held fields.entry_address)
+            (addresses_in input held)))
+      → Every (λ (s : Static). has_bytes Q a s ≡ true) (statics_from input held id more)
+  parts_have_bytes input held id [] _ _ _ _ _ = tt
+  parts_have_bytes input held id (one ∷ rest) deep wide facts same entries =
+      let here = facts.0 in
+      (part_encodes input held id one deep wide here.0 here.1 here.2 same (entries id),
+        parts_have_bytes input held (suc id) rest deep wide facts.1 same entries)
+
+  -- The layout's words, each a pointer that a raw pointer's type holds.
+  layout_typed : (input : Input) → Given input → AllPlaced first_input_id (parts input)
+      → Every (EndsBy (last_address input)) (parts input) → last_address input ≤ 2 ^ 34 + 2 ^ 32
+      → address_space Q.declarations.target ≡ 256 ^ 8
+      → Every (Typed layout_id (scalar Ty.raw_pointer)) (layout_words input)
+  layout_typed input g placed ends low space =
+      let held = parts input in
+      let own = layout_id in
+      let T = Typed own (scalar Ty.raw_pointer) in
+      let few = at_most_1024 input g in
+      let few_places = g.few_places in
+      let short = g.short_data in
+      let bound = last_address input + field_reach in
+      let addresses = addresses_in input held in
+      let bounded = addresses_bounded input g held (last_address input) ends in
+      let statics = static_entries first_input_id held in
+      let places = map (place_value held) addresses in
+      let key = in_words (scalar_constant Ty.raw_pointer) input.program_id in
+      let size = length input.instruction_data in
+      let at_data = instruction_address input held in
+      let fillable = fillable_entries first_input_id held in
+      let statics_count = statics_length first_input_id held in
+      let places_count : length places ≡ length input.instruction_accounts =
+        length-map addresses (place_value held) ∙ addresses_count input held in
+      let fillable_count = fillable_length first_input_id held in
+      let end_low = piece_end_le held (length (pieces_of input) - 1) (last_address input) ends in
+      let at_data_low : at_data ≤ last_address input = omega in
+      let key_bytes = program_bytes input.program_id input.accounts g.accounts_are g.has_program in
+      let key_typed : Every T key =
+        words_every T (scalar_constant Ty.raw_pointer) (λ n small. raw_typed own n (omega)) input.program_id
+          key_bytes in
+      let first_word :
+          T (cond (ltb 0 size) (pointer_to first_input_id held at_data) (scalar_constant Ty.raw_pointer 0)) =
+        cond_typed own (scalar Ty.raw_pointer) (ltb 0 size) (pointer_to first_input_id held at_data)
+          (scalar_constant Ty.raw_pointer 0) (pointer_typed own first_input_id held at_data placed (omega))
+          (raw_typed own 0 (omega)) in
+      let tail : Every T
+          (cond (ltb 0 size) (pointer_to first_input_id held at_data) (scalar_constant Ty.raw_pointer 0)
+            ∷ scalar_constant Ty.raw_pointer size
+            ∷ (scalar_constant Ty.raw_pointer (length fillable) ∷ pairs fillable)) =
+        (first_word, (raw_typed own size (omega),
+          (raw_typed own (length fillable) (omega),
+            pairs_every T fillable (fillable_typed own first_input_id held placed)))) in
+      let with_key = every_joined T key _ key_typed tail in
+      let with_fields =
+        every_joined T (fields_of places) _ (fields_typed own held placed bound (omega) addresses bounded) with_key in
+      let with_statics =
+        every_joined T (pairs statics) _ (pairs_every T statics (statics_typed own first_input_id held placed))
+          with_fields in
+      (raw_typed own (length statics) (omega), (raw_typed own (length places) (omega), with_statics))
+
+  layout_has_bytes : (input : Input) → 0 < Q.declarations.limits.max_type_depth
+      → word_bytes Q.declarations.target ≡ 8 → 2 ^ 35 ≤ max_type_size Q.declarations.target
+      → length (layout_words input) ≤ 2 ^ 32
+      → Every (Typed layout_id (scalar Ty.raw_pointer)) (layout_words input)
+      → has_bytes Q a (layout_static input) ≡ true
+  layout_has_bytes input deep wide big short words =
+      let n = length (layout_words input) in
+      let in_bytes : n * word_bytes Q.declarations.target ≡ n * 8 = ap (λ (w : ℕ). n * w) wide in
+      let fitting : leb (n * word_bytes Q.declarations.target) (max_type_size Q.declarations.target) ≡ true =
+        ap (λ (size : ℕ). leb size (max_type_size Q.declarations.target)) in_bytes
+        ∙ (leb-eq-true_iff (n * 8) (max_type_size Q.declarations.target)).1 (omega) in
+      let laid_out =
+        array_laid_out ⦃D = Q.declarations⦄ Ty.raw_pointer (pointer_layout Q.declarations.target 0) n refl deep
+          fitting in
+      encodes_array layout_id (scalar Ty.raw_pointer) n (layout_words input) refl words
+        (has_layout_if ⦃D = Q.declarations⦄ (array_of (scalar Ty.raw_pointer) n) _ laid_out)
+
+  -- ---- The layout of each static, for the first pass
+
+  abbrev BlankReady : Static → Type 0
+  BlankReady s = is_some (bind (terms_of Q a s) (bytes_for Q a (blank Q a) s)) ≡ true
+
+  parts_laid_out : (input : Input) (held : List Part) (id : StaticId) (more : List Part)
+      → 0 < Q.declarations.limits.max_type_depth → word_bytes Q.declarations.target ≡ 8
+      → Every (λ (one : Part). (length one.cells ≤ max_type_size Q.declarations.target) × Whole one) more
+      → Every BlankReady (statics_from input held id more)
+  parts_laid_out input held id [] _ _ _ = tt
+  parts_laid_out input held id (one ∷ rest) deep wide sized =
+      let fit = sized.0 in
+      let laid = part_laid_out Q.declarations one deep wide fit.0 fit.1 in
+      (ap (λ (o : Option Layout). is_some (bind {B = Bytes} o λ _. some λ _. uninit)) laid.1,
+        parts_laid_out input held (suc id) rest deep wide sized.1)
+
+  layout_laid_out : (input : Input) → 0 < Q.declarations.limits.max_type_depth
+      → word_bytes Q.declarations.target ≡ 8 → 2 ^ 35 ≤ max_type_size Q.declarations.target
+      → length (layout_words input) ≤ 2 ^ 32 → BlankReady (layout_static input)
+  layout_laid_out input deep wide big short =
+      let n = length (layout_words input) in
+      let in_bytes : n * word_bytes Q.declarations.target ≡ n * 8 = ap (λ (w : ℕ). n * w) wide in
+      let fitting : leb (n * word_bytes Q.declarations.target) (max_type_size Q.declarations.target) ≡ true =
+        ap (λ (size : ℕ). leb size (max_type_size Q.declarations.target)) in_bytes
+        ∙ (leb-eq-true_iff (n * 8) (max_type_size Q.declarations.target)).1 (omega) in
+      ap (λ (o : Option Layout). is_some (bind {B = Bytes} o λ _. some λ _. uninit))
+        (array_laid_out ⦃D = Q.declarations⦄ Ty.raw_pointer (pointer_layout Q.declarations.target 0) n refl deep
+          fitting)
+
+  -- ---- Adding statics
+
+  can_add_from : (contents : Static → Context → Layout → Option Bytes) (xs : List Static) → HaveOwnIds xs
+      → Every (λ (s : Static). is_some (bind (terms_of Q a s) (bytes_for Q a contents s)) ≡ true) xs
+      → can_add Q a contents xs ≡ true
+  can_add_from contents [] _ _ = refl
+  can_add_from contents (s ∷ rest) ids ready = λ i. (ready.0 i && ids.0 i) && can_add_from contents rest ids.1 ready.1 i
+
+  -- ---- The first pass places each static below the end of the address space
+
+  abbrev placing : Static → Memory → Layout → Result Memory
+  placing s memory layout =
+      let addresses = range (a.of_static s.id) layout.size in
+      and_then
+        (allocate Q.declarations.target
+          (record (new_block (static s.id) addresses (overwrite addresses (λ _. uninit) λ _. uninit)) {
+            writable = s.writable;
+          })
+          layout.align memory)
+        λ (allocated : Pointer × Memory). done allocated.1
+
+  abbrev Ends : List Static → Type 0
+  Ends [] = Unit {0}
+  Ends (s ∷ rest) =
+      ((env : Environment) (l : Layout) → terms_of Q a s ≡ some env
+        → type_layout (context_with Q a env) s.type ≡ some l
+        → a.of_static s.id + l.size < address_space Q.declarations.target)
+      × Ends rest
+
+  one_end : (s : Static) (before mid : Memory) → add_static Q a (blank Q a) s before ≡ done mid
+      → (env : Environment) (l : Layout) → terms_of Q a s ≡ some env
+      → type_layout (context_with Q a env) s.type ≡ some l
+      → a.of_static s.id + l.size < address_space Q.declarations.target
+  one_end s before mid e env l found laid =
+      let fresh = all (λ (old : Block). not (holds_static s.id old)) before in
+      let through_terms : add_static Q a (blank Q a) s before
+          ≡ and_then (require fresh) (λ _.
+              and_then (required (type_layout (context_with Q a env) s.type)) (placing s before)) =
+        ap
+          (λ (o : Option Environment). and_then (require fresh) (λ _.
+            and_then (required o) (λ (found_env : Environment).
+              and_then (required (type_layout (context_with Q a found_env) s.type)) (placing s before))))
+          found in
+      let through_layout : and_then (require fresh) (λ _.
+              and_then (required (type_layout (context_with Q a env) s.type)) (placing s before))
+          ≡ and_then (require fresh) (λ _. placing s before l) =
+        ap (λ (o : Option Layout). and_then (require fresh) (λ _. and_then (required o) (placing s before))) laid in
+      let stepped =
+        done_in (require fresh) {next = λ _. placing s before l} (sym (through_terms ∙ through_layout) ∙ e) in
+      let start = a.of_static s.id in
+      let addresses = range start l.size in
+      let made : Block =
+        record (new_block (static s.id) addresses (overwrite addresses (λ _. uninit) λ _. uninit)) {
+          writable = s.writable;
+        } in
+      let allocated =
+        done_in (allocate Q.declarations.target made l.align before) {next = λ (r : Pointer × Memory). done r.1}
+          stepped.2 in
+      let is_low = ltb (start + l.size) (address_space Q.declarations.target) in
+      let if_clear =
+        and_then (assume (all (is_clear_of made.addresses) before))
+          λ _. done (pointer_into (length before) start, before ++ [ made ]) in
+      let low = assumed_in (ltb 0 start && eqb (start % l.align) 0) (λ _. and_then (assume is_low) λ _. if_clear)
+        allocated.1 in
+      let high = assumed_in is_low (λ _. if_clear) low.1 in
+      (ltb-eq-true_iff (start + l.size) (address_space Q.declarations.target)).0 high.0
+
+  first_ends : (items : List Static) (before after : Memory) → add_statics Q a (blank Q a) items before ≡ done after
+      → Ends items
+  first_ends [] _ _ _ = tt
+  first_ends (s ∷ rest) before after e =
+      let split = done_in (add_static Q a (blank Q a) s before) {next = add_statics Q a (blank Q a) rest} e in
+      (one_end s before split.0 split.1, first_ends rest split.0 after split.2)
+
+  ends_after : (xs ys : List Static) → Ends (xs ++ ys) → Ends ys
+  ends_after [] ys e = e
+  ends_after (x ∷ xs) ys e = ends_after xs ys e.1
+
+  ends_before : (xs ys : List Static) → Ends (xs ++ ys) → Ends xs
+  ends_before [] ys _ = tt
+  ends_before (x ∷ xs) ys e = (e.0, ends_before xs ys e.1)
+
+  placed_from : (input : Input) (held : List Part) (id : StaticId) (more : List Part)
+      → 0 < Q.declarations.limits.max_type_depth → word_bytes Q.declarations.target ≡ 8
+      → Every (λ (one : Part). (length one.cells ≤ max_type_size Q.declarations.target) × Whole one) more
+      → Ends (statics_from input held id more)
+      → Every (λ (s : Static). (k : ℕ) × (position_of s.id Q.statics ≡ some k)) (statics_from input held id more)
+      → AllPlaced id more
+  placed_from input held id [] _ _ _ _ _ = tt
+  placed_from input held id (one ∷ rest) deep wide sized ends found =
+      let fit = sized.0 in
+      let laid = part_laid_out Q.declarations one deep wide fit.0 fit.1 in
+      let l = laid.0 in
+      let size_is : l.size ≡ length one.cells = laid.2 in
+      let ends_here : a.of_static id + l.size < address_space Q.declarations.target = ends.0 [] l refl laid.1 in
+      (found.0, omega, placed_from input held (suc id) rest deep wide sized.1 ends.1 found.1)
+
+-- ---- Every input that the loader may give loads
+
+never_fails : (P : Program) → HaveOwnIds P.statics → solana_fits P ≡ true
+    → ((more : List Static) (placement : Placement P.declarations.target) → load_before P more placement ≡ true)
+    → (input : Input) → may_give input ≡ true
+    → (a : Placement P.declarations.target)
+    → ¬ (initial_memory (with_statics (solana_loader.statics input) P) a ≡ undefined)
+never_fails P ids fit each input given a =
+    let facts = fit_facts P fit in
+    let g = given_facts input given in
+    let M = solana_loader.statics input in
+    let Q = with_statics M P in
+    let held = parts input in
+    let count = length input.instruction_accounts in
+    let few = at_most_1024 input g in
+    let input_ids = input_own_ids input held first_input_id held (omega) in
+    let every_id = all_ids P ids facts input g in
+    let own = λ (more : List Static).
+      both_true (have_room P.declarations P.statics) (have_values (with_statics more P) a P.statics) (each more a) in
+    let ascends = parts_ascend input in
+    let ends_by = ascending_ends input_start (last_address input) held ascends in
+    let wholes = ascending_whole input_start (last_address input) held ascends in
+    let low = last_address_bound input given in
+    let big = facts.big in
+    let short = layout_short input g in
+    let space : address_space P.declarations.target ≡ 256 ^ 8 = ap (λ (w : ℕ). 256 ^ w) facts.wide in
+    let space_q : address_space Q.declarations.target ≡ 256 ^ 8 = space in
+    let sized : Every (λ (one : Part). (length one.cells ≤ max_type_size P.declarations.target) × Whole one) held =
+      every_by (λ (one : Part). EndsBy (last_address input) one × Whole one)
+        (λ (one : Part). (length one.cells ≤ max_type_size P.declarations.target) × Whole one)
+        (λ one h. let ending : one.address + length one.cells ≤ last_address input = h.0 in (omega, h.1)) held
+        (every_both (EndsBy (last_address input)) Whole held ends_by wholes) in
+    let part_facts : Every (PartFacts Q a count) held =
+      every_by (λ (one : Part). ((length one.cells ≤ max_type_size P.declarations.target) × Whole one)
+          × (AreBytes one.cells × PartCount count one))
+        (PartFacts Q a count)
+        (λ one h. let fit = h.0 in let rest = h.1 in (fit.0, rest.0, rest.1)) held
+        (every_both (λ (one : Part). (length one.cells ≤ max_type_size P.declarations.target) × Whole one)
+          (λ (one : Part). AreBytes one.cells × PartCount count one) held sized
+          (every_both (λ (one : Part). AreBytes one.cells) (PartCount count) held (parts_bytes input g)
+            (parts_counted input))) in
+    let blank_ready : Every (BlankReady Q a) M =
+      every_joined (BlankReady Q a) (input_statics input) [ layout_static input ]
+        (parts_laid_out Q a input held first_input_id held facts.deep facts.wide sized)
+        (layout_laid_out Q a input facts.deep facts.wide big short, tt) in
+    placed_never_fails Q a
+      (both_added Q a (blank Q a) P.statics M every_id (all_laid_out Q a 1 P.statics ids (own []).0)
+        (can_add_from Q a (blank Q a) M input_ids blank_ready))
+      λ addresses memory first.
+        let ends = first_ends Q a Q.statics [] memory first in
+        let input_ends =
+          ends_before Q a (input_statics input) [ layout_static input ] (ends_after Q a P.statics M ends) in
+        let placed =
+          placed_from Q a input held first_input_id held facts.deep facts.wide sized input_ends (positions P input) in
+        let bound = last_address input + field_reach in
+        let bounded = addresses_bounded input g held (last_address input) ends_by in
+        let entries = λ (own_id : StaticId).
+          entries_typed Q a own_id held placed bound (omega) (addresses_in input held) bounded in
+        let encodes : Every (λ (s : Static). has_bytes Q a s ≡ true) M =
+          every_joined (λ (s : Static). has_bytes Q a s ≡ true) (input_statics input) [ layout_static input ]
+            (parts_have_bytes Q a input held first_input_id held facts.deep facts.wide part_facts
+              (addresses_count input held) entries)
+            (layout_has_bytes Q a input facts.deep facts.wide big short
+              (layout_typed Q a input g placed ends_by low space), tt) in
+        both_added Q a (initial_bytes Q a) P.statics M every_id (all_encode Q a addresses P.statics ids (own M).1)
+          (can_add_from Q a (initial_bytes Q a) M input_ids encodes)
+
+-- Some input that the loader may give, the smallest, starts any program that `solana_fits` admits, and every input that
+-- starts it loads wherever its statics are placed.
+pub inputs_load : InputsLoad
+inputs_load = record {
+  starts = λ P ids fit each main.
+      let facts = fit_facts P fit in
+      let is_given : may_give smallest ≡ true = refl in
+      let Q = with_statics (solana_loader.statics smallest) P in
+      let it =
+        load_if_defined Q (all_ids P ids facts smallest (given_facts smallest is_given)) facts.room
+          (never_fails P ids fit each smallest is_given) in
+      (smallest, record { is_given = is_given; starts = starts_somewhere Q (main_call main) it });
+  given = λ P ids fit each main input it.
+      loads_if_started (with_statics (solana_loader.statics input) P) (main_call main) it.starts.0
+        (never_fails P ids fit each input it.is_given) it.starts.1;
+}

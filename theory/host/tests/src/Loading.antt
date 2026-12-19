@@ -1,0 +1,10 @@
+-- Every input that the loader may give loads into any program that `solana_fits` admits, and the smallest input starts
+-- it, as `inputs_load` proves, so no guarantee through the host takes a premise.
+
+mod Loading {𝓁} where
+from SolanaHost.Loader {𝓁} use InputsLoad
+from SolanaHost.Loading {𝓁} use inputs_load
+
+-- Verifies RQ-PLAT-029.
+pub inputs_load_holds : InputsLoad
+inputs_load_holds = inputs_load

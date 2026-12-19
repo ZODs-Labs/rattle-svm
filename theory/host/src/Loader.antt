@@ -74,9 +74,9 @@ apart_has_no_position (one ∷ rest) apart =
 pub layout_is_free : (P : Program) → solana_fits P ≡ true → position_of layout_id P.statics ≡ none
 layout_is_free P fit = apart_has_no_position P.statics (both_true (all is_apart P.statics) _ fit).0
 
--- What the host needs of the loader's statics and does not yet prove: on a program that fits, whose own statics load
+-- What the host needs of the loader's statics, which `Loading` proves: on a program that fits, whose own statics load
 -- wherever they are placed, some input starts the program, and every input that starts it loads wherever its statics
--- are placed. It is a premise of the host, and so of every guarantee that goes through it.
+-- are placed.
 pub record InputsLoad : Type 0 where
   pub starts : (P : Program)
       → HaveOwnIds P.statics

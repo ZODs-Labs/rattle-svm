@@ -230,10 +230,10 @@ alignment. Its parts:
 - The whole input spans at most 2^32 addresses, which `may_give`'s bounds on keys, data, places and instruction data
   give, so it fits the VM's input region and ends below 2^64.
 
-A guarantee for a program on Solana still needs, beyond this:
+The rest of `add_static`, its check that no block holds the static's id yet and that each first value encodes at its
+layout, is `InputsLoad`, which `theory/host/src/Loading.antt` proves (T2) for every program that the host admits. A
+guarantee for a program on Solana still needs, beyond these:
 
-- the rest of `add_static`: its check that no block holds the static's id yet, and that each first value encodes at
-  its layout;
 - that the program's own statics, which `loaded` adds before the input's (`Verified.antt`, lines 30 to 35), and every
   other block allocated before them end by 2^34;
 - the layout's place, which the backend chooses, clear of the input's statics;
