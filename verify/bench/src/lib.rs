@@ -13,6 +13,7 @@ mod program;
 mod record;
 mod run;
 mod specs;
+mod table;
 
 pub use benchmark_case::{BenchmarkCase, BenchmarkCaseError, Expected, read_benchmark_case};
 pub use class::{ErrorClass, InstructionError};
@@ -26,3 +27,4 @@ pub use record::{
 };
 pub use run::{CaseCost, Ending, Measurement, Missed, ending, measure};
 pub use specs::{ReadCasesError, read_cases};
+pub use table::record_table;
