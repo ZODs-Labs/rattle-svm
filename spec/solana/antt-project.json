@@ -1,0 +1,8 @@
+{
+  "name": "Solana",
+  "mounts": {
+    "RattleLanguage": "/rattle/rattle/logic/semantics/language",
+    "std": "/rattle/antt/lib"
+  },
+  "native-extensions": ["nat", "char", "string"]
+}

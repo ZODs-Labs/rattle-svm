@@ -1,0 +1,39 @@
+-- What Rattle's semantics needs to know about sBPF v3 as Agave runs it, in the form of Rattle's
+-- `Target` (rattle/logic/semantics/language/src/Target.antt). Each value's source is in spec/solana/README.md.
+
+from RattleLanguage.Target use Target, bits64, little_endian
+from std.Bool use false, true
+from std.Path use refl
+
+-- The target that `IsVerified` takes for a program on Solana.
+abbrev pub solana : Target
+solana = record {
+  -- An address is a 64-bit register plus an offset, and a program's input starts at 2^34, beyond 32 bits.
+  pointer_size = bits64;
+  -- A pointer is aligned to its 8 bytes, as Solana's Rust lays one out.
+  pointer_align = 8;
+  -- An integer is aligned to the smaller of its size and 8 bytes, so a u128 to 8, as Solana's Rust
+  -- aligns it (ADR-0009).
+  int_max_align = 8;
+  -- Both alignments are 2^3.
+  are_powers = (3, 3, refl, refl);
+  -- Agave writes a program's input with its least significant byte first. The VM's own order is open (ADR-0001).
+  endianness = little_endian;
+  -- A load or a store of up to 8 bytes is one sBPF instruction, which makes it atomic on one thread (ADR-0004).
+  max_atomic_size = 8;
+  -- No sBPF instruction reads, changes and writes memory at once, and the backend refuses every
+  -- read-modify-write atomic (ADR-0004).
+  has_fetch = λ _ _. false;
+  -- Rattle reads this only to map, unmap and remap pages (rattle/logic/semantics/memory/src/Proofs/Memory.antt, line
+  -- 162; rattle/logic/sep/src/Operations/Allocation.antt) and in its facts, which ask a power of two and a multiple of
+  -- 4096. With no mapping, the backend's check at entry needs nothing of it, so this is the smallest the facts allow.
+  page_size = 4096;
+  -- A program asks Agave to log, to hash or to call another program by a system call.
+  has_system_calls = true;
+  -- Agave has no system call that maps, unmaps or remaps memory.
+  has_mapping = false;
+  -- A program runs on one thread, and no system call starts another.
+  has_threads = false;
+  -- sBPF has no thread pointer, and its loader maps only a program's read-only data and code.
+  has_thread_locals = false;
+}
