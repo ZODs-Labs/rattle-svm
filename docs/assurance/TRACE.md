@@ -689,7 +689,7 @@ The Solana loader shall allow an input at each bound that Agave v4.5.0 checks: 1
 It shall be proved that Rattle's initial memory starts for every input that the Solana loader allows: the rest of `add_static`'s checks, the program's own statics ending by 2^34, the layout static's place, and the registers at entry. This includes `InputsLoad`, which the link asks of a loader: that some input the loader allows starts any program that fits, and that every input that starts it loads wherever its statics are placed.
 
 - Parent: RQ-PLAT-026
-- Children: —
+- Children: RQ-PLAT-040
 - Hazards: HZ-3
 - Tests and proofs:
   - theory/host/tests/src/Loading.antt::inputs_load_holds
@@ -889,12 +889,24 @@ The Solana loader's layout shall hold the program's own key and the start and si
   - dfdb3f7188bf docs(assurance): require the host, and state what it still assumes
 - Nonconformances: —
 
+### RQ-PLAT-040
+
+It shall be proved that Rattle's start, in the patched copy, gives `main`, whole, each static of the input that a reply may fill, and every thread a readable share of the layout and of every other static of the input, with the input's static 2001 typed as Solana's layout (ADR-0016).
+
+- Parent: RQ-PLAT-029
+- Children: —
+- Hazards: HZ-2, HZ-3
+- Tests and proofs: —
+- Commits:
+  - 6639df0459dd docs(assurance): require main to own the statics a reply may fill
+- Nonconformances: —
+
 ### RQ-VER-001
 
 The repository shall check by machine every rule of `docs/STANDARD.md` that a machine can check, and `docs/STANDARD.md` shall say which rules are checked by hand.
 
 - Parent: —
-- Children: RQ-VER-002, RQ-VER-003, RQ-VER-004, RQ-VER-005, RQ-VER-006, RQ-VER-007, RQ-VER-008, RQ-VER-009, RQ-VER-010, RQ-VER-026, RQ-VER-027, RQ-VER-048, RQ-VER-049, RQ-VER-052, RQ-VER-058, RQ-VER-068, RQ-VER-069, RQ-VER-070
+- Children: RQ-VER-002, RQ-VER-003, RQ-VER-004, RQ-VER-005, RQ-VER-006, RQ-VER-007, RQ-VER-008, RQ-VER-009, RQ-VER-010, RQ-VER-026, RQ-VER-027, RQ-VER-048, RQ-VER-049, RQ-VER-052, RQ-VER-058, RQ-VER-068, RQ-VER-069, RQ-VER-070, RQ-VER-071
 - Hazards: HZ-1, HZ-6
 - Tests and proofs:
   - tools/check/src/git/records/tests.rs::counts_no_lines_for_a_binary_file
@@ -2375,9 +2387,51 @@ The benchmark shall measure an entry only if it gives every case of its program'
 - Parent: RQ-VER-001
 - Children: —
 - Hazards: HZ-6
-- Tests and proofs: —
+- Tests and proofs:
+  - verify/bench/src/benchmark_case.rs::reads_a_refusal_and_its_class
+  - verify/bench/src/benchmark_case.rs::reads_a_success_with_its_lines_in_order
+  - verify/bench/src/benchmark_case.rs::refuses_a_class_the_specs_do_not_define
+  - verify/bench/src/benchmark_case.rs::refuses_a_line_of_another_kind_an_empty_file_and_a_missing_line_feed
+  - verify/bench/src/benchmark_case.rs::refuses_a_refusal_with_more_lines
+  - verify/bench/src/benchmark_case.rs::refuses_a_request_for_another_program
+  - verify/bench/src/benchmark_case.rs::refuses_a_success_without_exactly_one_success_result
+  - verify/bench/src/class.rs::gives_no_class_to_an_error_that_means_one_only_in_some_programs
+  - verify/bench/src/class.rs::reads_a_named_and_a_custom_instruction_error
+  - verify/bench/src/class.rs::reads_every_class_back_from_its_name
+  - verify/bench/src/class.rs::reads_no_instruction_error_from_a_refused_transaction
+  - verify/bench/src/entrant.rs::enters_each_program_at_most_once_per_entrant
+  - verify/bench/src/entrant.rs::gives_an_error_the_class_it_means_anywhere_and_those_the_entry_adds
+  - verify/bench/src/entrant.rs::writes_an_instruction_as_written_or_after_its_tag
+  - verify/bench/src/gate.rs::fails_a_panic_that_the_entry_gives_no_class
+  - verify/bench/src/gate.rs::fails_a_refusal_of_another_class
+  - verify/bench/src/gate.rs::fails_a_refusal_of_the_transaction_itself
+  - verify/bench/src/gate.rs::fails_a_refusal_where_the_case_succeeds
+  - verify/bench/src/gate.rs::fails_a_run_out_of_compute_units
+  - verify/bench/src/gate.rs::fails_a_success_with_a_line_more_or_less
+  - verify/bench/src/gate.rs::fails_an_access_violation_that_empties_the_meter
+  - verify/bench/src/gate.rs::fails_an_entry_that_skips_a_check
+  - verify/bench/src/gate.rs::passes_a_refusal_whose_error_the_entry_gives_that_class
+  - verify/bench/src/gate.rs::passes_a_success_that_prints_the_expected_lines
+  - verify/bench/src/program.rs::has_a_spec_and_a_folder_of_cases_for_every_program
+  - verify/bench/src/program.rs::writes_the_program_key_as_the_specs_name_it
+  - verify/bench/src/record.rs::records_a_failing_entry_with_its_case_and_no_numbers
+  - verify/bench/src/specs.rs::reads_every_benchmark_case_that_the_specs_list
+  - verify/bench/src/specs.rs::reads_the_benchmark_cases_in_name_order
+  - verify/bench/src/specs.rs::refuses_a_request_without_its_expected_file
+  - verify/bench/src/specs.rs::refuses_a_stray_file
+  - verify/bench/src/specs.rs::refuses_an_expected_file_without_its_request
+  - verify/bench/src/table.rs::lists_a_failing_entry_with_its_case_and_no_numbers
 - Commits:
   - 861e004031cd docs(adr): accept measuring rattle-svm against Rust and Lean
+  - 3a2688be650b docs(specs): state the five programs of the benchmark
+  - 0942e78e12ee test(specs): add a benchmark case for each success and check of a spec
+  - c8c59a3e3d71 feat(bench): give each error class the runtime errors that mean it
+  - 7fe4670e23d4 feat(bench): read a program's benchmark cases from its spec's folder
+  - 505072b2ee84 feat(bench): give each entrant an encoder and the errors of its own
+  - ef3fb2efc25c feat(bench): judge a run of an entry against its benchmark case
+  - 3246c769db48 feat(bench): measure an entry that passes every benchmark case
+  - 3991f7ad9da0 feat(bench): run the benchmark from the built programs into a record
+  - 9a0239a09a63 test(bench): plant the faults the gate must catch, on built programs
 - Nonconformances: —
 
 ### RQ-VER-069
@@ -2387,21 +2441,73 @@ The benchmark shall fetch every entrant at a pinned commit and hash outside the 
 - Parent: RQ-VER-001
 - Children: —
 - Hazards: HZ-6, HZ-7
-- Tests and proofs: —
+- Tests and proofs:
+  - verify/bench/src/manifest.rs::reads_a_manifest_and_accepts_the_pinned_source
+  - verify/bench/src/manifest.rs::refuses_a_build_of_another_commit_or_entrant
+  - verify/bench/src/manifest.rs::refuses_a_manifest_with_a_key_missing_repeated_or_unknown
+  - verify/bench/src/manifest.rs::refuses_a_program_changed_or_missing_since_the_build
+  - verify/bench/src/record.rs::finds_a_pin_for_every_entrant
+  - verify/bench/src/record.rs::names_the_agave_release_that_the_lock_file_pins
+  - verify/bench/src/record.rs::records_with_each_compute_unit_count_the_runtime_and_the_source
+  - verify/bench/src/record.rs::refuses_a_pins_line_without_four_fields
+  - verify/bench/src/table.rs::writes_the_runtime_on_every_row_of_numbers
 - Commits:
   - 861e004031cd docs(adr): accept measuring rattle-svm against Rust and Lean
+  - 95c1053871aa feat(bench): fetch the entrants at pinned commits and tree hashes
+  - 222cb0f4197c feat(bench): record a run of the benchmark as one line of JSON
+  - bf62de52e8d5 feat(bench): generate the run's table from its record
+  - d8180682476f feat(bench): tie each built program to its entrant's pinned code
+  - 3991f7ad9da0 feat(bench): run the benchmark from the built programs into a record
+  - 093b31651b81 feat(bench): build each entrant with the toolchain it pins
 - Nonconformances: —
 
 ### RQ-VER-070
 
-Mollusk's bencher and the benchmark's runner shall give the same compute units on one program of each tier of the suite, before any number is published.
+Mollusk's bencher and the benchmark's runner shall give the same compute units on one program of each group of the suite, before any number is published.
 
 - Parent: RQ-VER-001
 - Children: —
 - Hazards: HZ-6
-- Tests and proofs: —
+- Tests and proofs:
+  - verify/bench/mollusk/src/main.rs::finds_the_first_case_with_a_cost_of_the_first_measured_entry_of_a_group
+  - verify/bench/mollusk/src/main.rs::reads_a_request_with_an_account_named_twice_once
+  - verify/bench/mollusk/src/main.rs::reads_hex_and_refuses_odd_or_foreign_digits
+  - verify/bench/mollusk/src/main.rs::reads_the_units_of_a_row_of_the_bench_table
+  - verify/bench/mollusk/src/main.rs::refuses_a_build_whose_program_or_commit_differs
 - Commits:
   - 861e004031cd docs(adr): accept measuring rattle-svm against Rust and Lean
+  - 8e3e15a89d37 build(mollusk): lock Mollusk 0.16.4 for the cross-check
+  - 136dcbcd5173 feat(mollusk): compare compute units with Mollusk's bencher
+  - 9a6cc36af6c8 docs(assurance): require the benchmark to record what it measures
+- Nonconformances: —
+
+### RQ-VER-071
+
+The benchmark shall record, for each entry that passes the gate, its compute units on each benchmark case, the bytes of its `.so` file and of its `.text` section, and its ELF's sBPF version.
+
+- Parent: RQ-VER-001
+- Children: —
+- Hazards: HZ-6
+- Tests and proofs:
+  - verify/bench/src/class.rs::tells_a_programs_own_error_from_a_runtime_check
+  - verify/bench/src/elf.rs::reads_the_sbpf_version_from_e_flags
+  - verify/bench/src/elf.rs::reads_the_size_of_the_text_section
+  - verify/bench/src/elf.rs::refuses_a_file_that_is_not_a_64_bit_little_endian_elf
+  - verify/bench/src/elf.rs::refuses_an_elf_cut_short_at_any_byte
+  - verify/bench/src/elf.rs::refuses_an_elf_with_no_text_section
+  - verify/bench/src/record.rs::records_no_cost_for_a_run_that_emptied_the_meter
+  - verify/bench/src/record.rs::records_the_sizes_the_sbpf_version_and_who_refused
+  - verify/bench/src/run.rs::calls_a_run_that_used_its_whole_limit_a_vm_fault
+  - verify/bench/src/run.rs::counts_the_refusals_the_program_made_itself
+  - verify/bench/src/run.rs::tells_who_refused_a_run
+  - verify/bench/src/table.rs::writes_each_entrys_sizes_version_and_own_refusals
+  - verify/bench/src/table.rs::writes_no_cost_for_a_run_that_emptied_the_meter
+- Commits:
+  - c8c59a3e3d71 feat(bench): give each error class the runtime errors that mean it
+  - 3246c769db48 feat(bench): measure an entry that passes every benchmark case
+  - 222cb0f4197c feat(bench): record a run of the benchmark as one line of JSON
+  - bf62de52e8d5 feat(bench): generate the run's table from its record
+  - 9a6cc36af6c8 docs(assurance): require the benchmark to record what it measures
 - Nonconformances: —
 
 ## Hazards
@@ -2416,13 +2522,13 @@ Compiled code does something its source does not, and funds move
 
 A guarantee is true of our model and false of Solana
 
-- Requirements: RQ-COMP-008, RQ-COMP-009, RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-PLAT-026, RQ-PLAT-027, RQ-PLAT-028, RQ-PLAT-030, RQ-PLAT-031, RQ-PLAT-032, RQ-PLAT-033, RQ-PLAT-036, RQ-PLAT-037, RQ-PLAT-038, RQ-PLAT-039, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-058, RQ-VER-060, RQ-VER-063
+- Requirements: RQ-COMP-008, RQ-COMP-009, RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-PLAT-026, RQ-PLAT-027, RQ-PLAT-028, RQ-PLAT-030, RQ-PLAT-031, RQ-PLAT-032, RQ-PLAT-033, RQ-PLAT-036, RQ-PLAT-037, RQ-PLAT-038, RQ-PLAT-039, RQ-PLAT-040, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-058, RQ-VER-060, RQ-VER-063
 
 ### HZ-3
 
 A guarantee is true only because its assumptions can never hold
 
-- Requirements: RQ-PLAT-006, RQ-PLAT-014, RQ-PLAT-015, RQ-PLAT-026, RQ-PLAT-029, RQ-PLAT-034, RQ-PLAT-035, RQ-PLAT-038, RQ-VER-048
+- Requirements: RQ-PLAT-006, RQ-PLAT-014, RQ-PLAT-015, RQ-PLAT-026, RQ-PLAT-029, RQ-PLAT-034, RQ-PLAT-035, RQ-PLAT-038, RQ-PLAT-040, RQ-VER-048
 
 ### HZ-4
 
@@ -2440,7 +2546,7 @@ The proof checker accepts a false proof
 
 A reader understands a guarantee to say more than it does
 
-- Requirements: RQ-PLAT-007, RQ-PLAT-009, RQ-PLAT-039, RQ-VER-001, RQ-VER-005, RQ-VER-006, RQ-VER-008, RQ-VER-010, RQ-VER-049, RQ-VER-053, RQ-VER-058, RQ-VER-059, RQ-VER-068, RQ-VER-069, RQ-VER-070
+- Requirements: RQ-PLAT-007, RQ-PLAT-009, RQ-PLAT-039, RQ-VER-001, RQ-VER-005, RQ-VER-006, RQ-VER-008, RQ-VER-010, RQ-VER-049, RQ-VER-053, RQ-VER-058, RQ-VER-059, RQ-VER-068, RQ-VER-069, RQ-VER-070, RQ-VER-071
 
 ### HZ-7
 
