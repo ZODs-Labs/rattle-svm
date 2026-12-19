@@ -5,7 +5,8 @@ What Rattle's logic needs to know about Solana, in AnTT, so that `IsVerified` ca
 the target, `solana` in `src/Target.antt`, and the loader's inputs: `src/Input.antt` says which a validator may give a
 program, and `src/Compiled.antt` the flags of a top-level instruction compiled alone; `src/Serialization.antt` lays an
 input out as Agave does, and `src/Loader.antt` gives it as statics, the loader that `IsVerified` takes, and reads from
-them what a serialization vector records. The limits and the call table come later.
+them what a serialization vector records. `signatures/src/` holds the signature a crate assumes of each system call.
+The limits and the call table come later.
 
 ## Checking it
 
@@ -16,9 +17,13 @@ From the repository's root, with `RATTLE_DIR` and `TOOLCHAIN_OUT` set as for `to
 | Checks the model | `toolchain/run-antt spec/solana antt check --no-cache src` |
 | Checks its facts, in `tests/` | `toolchain/run-antt spec/solana antt check --no-cache tests/src` |
 | Both, and shows that each broken twin in `tests/broken/` is refused for the words in its `reason`, beside a harmless twin that is accepted | `toolchain/check-cases spec/solana` |
+| Checks the facts about the signatures, in `signatures/tests/`, on the patched copy of Rattle that `toolchain/copy-rattle` makes | `RATTLE_COPY=<copy> toolchain/run-antt spec/solana/signatures/tests antt check --no-cache src` |
 
-Every project here is checked from `spec/solana`, since `tests/` and each twin mount it by a relative path, and
-`run-antt` mounts only the folder that it is given. `toolchain/README.md`, Cases, says what a twin's folder holds.
+Every project here but the signatures' facts is checked from `spec/solana`, since `tests/` and each twin mount it by a
+relative path, and `run-antt` mounts only the folder that it is given. The signatures' facts mount only Rattle's logic,
+and check on the copy alone: the pinned checkout has no library of Solana's signatures, so AnTT refuses the project
+before it reads a fact. Each command above but the last checks on the copy too, with `RATTLE_COPY` set.
+`toolchain/README.md`, Cases, says what a twin's folder holds.
 
 ## The target
 
@@ -201,6 +206,29 @@ that leaves the program's own account writable, and one that merges no repeated 
 reason, a type mismatch at the pinned value. Beside each, a harmless twin writes the same thing another way that gives
 the same value, and is accepted.
 
+## The signatures
+
+`signatures/src/` is the source of a library that only the patched copy of Rattle holds, as
+`rattle/logic/solana/signatures`: a patch makes Rattle's generated logic read it in place of Linux's, and
+`toolchain/copy-rattle` copies this folder in (ADR-0012, `toolchain/README.md`, The patched copy). It has no project
+file of its own here; the patch gives it one. A crate's theorem gives each call that a function makes the signature
+that `signature_of` names, and a call with none gets no proof ([5] `rattle/logic/generated/src/Linking.antt`, line
+33). So far it holds one signature, the one that ADR-0012's experiment measured. The rows of ADR-0005, as ADR-0011
+amends it, come with the call table. On the copy, `signatures/tests/src/Library.antt` pins the library's whole list
+of signatures, to be widened with each row, and `signatures/tests/src/Calls.antt` shows that a crate's call to `exit`
+gets its signature and a call to Linux's `write` none.
+
+| Call | Signature | Why | Source |
+|---|---|---|---|
+| `exit` | `stops_program`: it takes a status of one byte and stops the program | The library answers a failed call by `exit(1)`, and the backend compiles `exit(n)` with `n` not 0 to Agave's `abort`, which fails the instruction (ADR-0005) | [5] `rattle/logic/specs/src/SystemCalls.antt`, lines 78, 79 and 126. [1] `syscalls/src/lib.rs`, lines 695 to 713, `SyscallAbort` |
+
+`commands` is empty: no row of ADR-0005 stands for one command of a call, as Linux's `ioctl_tcgets` stands for one of
+`ioctl`'s ([5] `rattle/logic/linux/signatures/src/Commands.antt`, line 49). Agave does register calls that take a
+command, such as `sol_curve_group_op`, which takes a curve and an operation ([1] `syscalls/src/lib.rs`, lines 405 and
+1265 to 1271); none of them has a row. `look_up` is a copy of two lines of Rattle's
+`rattle/logic/linux/signatures/src/Signatures.antt`, lines 203 and 204: the generated logic imports it from this
+library, and importing Linux's would make this library mount Linux's.
+
 ## What the facts do not show
 
 They show that the records and functions hold these values, and AnTT checks them. That they are Solana's rests on
@@ -215,6 +243,10 @@ program that reallocates cannot be proved, and a callee that grows an account le
 static holds (ADR-0011). The bound on a top-level instruction's data rests on `Bank::verify_transaction`'s bound on a
 transaction's size. `may_give` allows inputs that no validator gives too, such as flags that no message or caller could give;
 that makes proofs harder, not guarantees false.
+
+The signatures' facts show what the patched generated logic gives a crate, on the copy (T1). That `exit` stops a
+program on Solana rests on ADR-0005's choice that the backend compiles it to `abort`, and no backend does yet (T0).
+No row of a call table exists yet, so nothing shows that each row has a signature, or that each signature fits its row.
 
 ## Sources
 

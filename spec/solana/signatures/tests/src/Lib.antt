@@ -1,0 +1,5 @@
+-- Facts about Solana's signatures as the patched copy of Rattle holds them and gives them to a crate, checked by AnTT
+-- on that copy. The pinned tree has no such library, and its generated logic gives Linux's signatures.
+
+mod Library
+mod Calls

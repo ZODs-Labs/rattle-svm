@@ -1,0 +1,11 @@
+{
+  "name": "SolanaSignaturesTests",
+  "mounts": {
+    "RattleDescriptions": "/rattle/rattle/logic/descriptions",
+    "RattleGenerated": "/rattle/rattle/logic/generated",
+    "RattleSolanaSignatures": "/rattle/rattle/logic/solana/signatures",
+    "RattleSpecs": "/rattle/rattle/logic/specs",
+    "std": "/rattle/antt/lib"
+  },
+  "native-extensions": ["nat", "char", "string"]
+}

@@ -1,0 +1,11 @@
+-- The library of Solana's signatures holds these and no others. Each row of the call table widens the list.
+
+from RattleSolanaSignatures.Signatures use signatures
+from RattleSpecs.SystemCalls use stops_program
+from std.List use [], ◌∷◌
+from std.Path use refl, ◌≡◌
+
+-- A crate on Solana may assume a signature of `exit` alone.
+-- Verifies RQ-PLAT-027.
+names_exit_alone : signatures ≡ [ ("exit", stops_program) ]
+names_exit_alone = refl
