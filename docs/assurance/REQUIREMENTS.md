@@ -98,6 +98,7 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | RQ-VER-046 | `verify/` shall keep beside its recorded traces a record of the environment that made them, and a test shall fail when the runner's environment differs from it. | RQ-VER-021 | HZ-7 | T1 | Test |
 | RQ-VER-047 | The vector fetch shall refuse a checkout that holds a link, a special file, or a path with a character outside `A-Z a-z 0-9 . _ + = @ -`. | RQ-VER-024 | HZ-7 | T1 | Test |
 | RQ-VER-057 | The vector fetch shall run git without a graft file, replace refs, the system and global git configuration, or the caller's git environment variables. | RQ-VER-024 | HZ-7 | T1 | Test |
+| RQ-VER-058 | `check-trusted` shall refuse a tracked file in `spec/` that no row of `TRUSTED.md` names by its path or by a folder below `spec/` that holds it, and a path written as the first word of a code span in a row of `TRUSTED.md` that git does not track. | RQ-VER-001 | HZ-2, HZ-6, HZ-7 | T1 | Test |
 | RQ-VER-053 | The runner shall refuse a request that sets the state of a program, its program data or a sysvar, and the trace's `elf_sha256` shall be the hash of the ELF that ran. | RQ-VER-019 | HZ-1, HZ-6 | T1 | Test |
 | RQ-VER-054 | The runner shall refuse a compute unit limit above the largest one a validator accepts. | RQ-VER-018 | HZ-2 | T1 | Test |
 | RQ-VER-055 | `run-antt` shall refuse to run a checker whose SHA-256 differs from the one pinned in the repository. | RQ-VER-011 | HZ-5, HZ-7 | T1 | Test |
