@@ -1,0 +1,70 @@
+#!/bin/sh
+# check-cases FOLDER: checks the AnTT project in FOLDER, its src and tests/src where they exist, and each case below it,
+# a folder with a file `reason`; toolchain/README.md says how. It needs RATTLE_DIR and TOOLCHAIN_OUT, as run-antt does.
+# shellcheck source-path=SCRIPTDIR
+set -eu
+set -o pipefail
+
+toolchain=$(cd "$(dirname "$0")" && pwd -P)
+# shellcheck source=host.sh
+. "$toolchain/host.sh"
+# shellcheck source=tests/check.sh
+. "$toolchain/tests/check.sh"
+run_antt=$toolchain/run-antt
+
+[ "$#" -eq 1 ] || refuse "usage: check-cases FOLDER"
+[ -d "$1" ] || refuse "$1 is not a folder."
+folder=$(cd "$1" && pwd -P)
+cases=$(cd "$folder" && find . -name reason -type f | sed -e 's|/reason$||' -e 's|^\./||' | sort)
+[ -d "$folder/src" ] || [ -d "$folder/tests/src" ] || [ -n "$cases" ] ||
+  refuse "$folder holds no src, no tests/src and no case, so there is nothing to check."
+
+# A case is found by its reason, so a refused/ or twin/ without one would go unchecked, and an empty one matches all.
+unreasoned=$(cd "$folder" && find . -type d \( -name refused -o -name twin \) | while IFS= read -r part; do
+  [ -f "$(dirname "$part")/reason" ] || printf ' %s' "${part#./}"
+done)
+[ -z "$unreasoned" ] || refuse "no file reason stands beside${unreasoned}, so its case would go unchecked."
+while IFS= read -r case; do
+  [ -z "$case" ] || [ -n "$(tr -d '[:space:]' <"$folder/$case/reason")" ] ||
+    refuse "$case/reason is empty, so any refusal would match it."
+done <<EOF
+$cases
+EOF
+printf 'cases below %s: %s\n' "$folder" "$(printf '%s' "$cases" | grep -c . || true)"
+
+# The checkout is verified once, and run-antt skips the check for these calls while RATTLE_CHECKED names it.
+RATTLE_CHECKED=$("$toolchain/check-rattle") || exit 1
+export RATTLE_CHECKED
+
+# checked PATH: runs antt check on PATH from FOLDER, prints its output indented, and exits with antt's status.
+checked() {
+  status=0
+  output=$("$run_antt" "$folder" antt check --no-cache "$1" 2>&1 </dev/null) || status=$?
+  printf '%s\n' "$output" | sed 's/^/     /'
+  return "$status"
+}
+
+# refused_for_its_reason CASE: antt exits with status 1, a refusal, on CASE/refused, and prints the words in CASE/reason.
+refused_for_its_reason() {
+  reason=$(cat "$folder/$1/reason")
+  status=0
+  output=$(checked "$1/refused/src") || status=$?
+  printf '%s\n' "$output"
+  [ "$status" -eq 1 ] || return 1
+  case $output in *"$reason"*) return 0 ;; *) return 1 ;; esac
+}
+
+if [ -d "$folder/src" ]; then
+  check "the project is accepted" checked src
+fi
+if [ -d "$folder/tests/src" ]; then
+  check "its tests are accepted" checked tests/src
+fi
+while IFS= read -r case; do
+  [ -n "$case" ] || continue
+  check "$case: the refused project is refused for the words in its reason" refused_for_its_reason "$case"
+  check "$case: its harmless twin is accepted" checked "$case/twin/src"
+done <<EOF
+$cases
+EOF
+finish

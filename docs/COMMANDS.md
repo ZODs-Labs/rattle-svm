@@ -19,6 +19,7 @@ that limiter, with a deadline.
 | Checks an AnTT project with the built checker | `toolchain/run-antt <folder> antt check --no-cache src` | The repository root. A project mounts AnTT's library at `/rattle/antt/lib` |
 | Rechecks a theorem with AnTT's slow kernel | `ANTT_CACHE_DIR=<folder> toolchain/run-antt <folder> antt-core --kernel proved --show <name> /cache` | The repository root, after `antt check` has filled the cache |
 | Runs the toolchain's own tests | `toolchain/tests/<name>.sh` | The repository root. Times are in `toolchain/README.md` |
+| Checks an AnTT project's `src` and `tests/src`, and shows that each case below it is refused for the words in its `reason` beside a harmless twin that is accepted | `toolchain/check-cases <folder>` | The repository root, with `RATTLE_DIR` and `TOOLCHAIN_OUT` set as for `toolchain/run-antt`. `toolchain/README.md`, Cases, says what a case is |
 | Runs one instruction of a program in LiteSVM and prints its trace in the format of seam S5 | `cargo run --locked -p litesvm-runner --bin simulate -- <request.jsonl> [<key>=<program.so>]...` | `verify/`, with `CARGO_TARGET_DIR` outside the repository |
 | Prints the record of the environment that the simulator fixes | `cargo run --locked -p litesvm-runner --bin simulate -- --environment` | `verify/` |
 | Lints and tests the simulator | `cargo fmt --check`, then `cargo clippy --locked --all-targets` and `cargo test --locked` | `verify/` |

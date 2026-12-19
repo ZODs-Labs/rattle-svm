@@ -15,9 +15,10 @@ page is tier T1 (tested): it rests on a command below and on its recorded output
 | `Dockerfile` | The image: the base image by digest, Rust by its dated toolchain name |
 | `measure COMMAND...` | Inside the image: runs `COMMAND`, then prints its exit status, wall time and the container's peak memory |
 | `check-overflow-checks LOG` | Refuses a log of `cargo build -v` in which a crate was compiled without overflow checks |
-| `host.sh` | Sourced by the two scripts below: the container's share of the machine, and where outputs may go |
+| `host.sh` | Sourced by the three scripts below: the container's share of the machine, and where outputs may go |
 | `build-antt` | Builds `antt` and `antt-core` in the image, into `TOOLCHAIN_OUT` |
 | `run-antt FOLDER PROGRAM [ARGUMENT...]` | Runs the built `antt` or `antt-core` in `FOLDER`, in the image |
+| `check-cases FOLDER` | Checks the AnTT project in `FOLDER`, its `src` and `tests/src`, and each case below it, by `run-antt`: see Cases |
 | `tests/` | A test for each script above, and the false proofs that the checker must refuse |
 
 ## The pin
@@ -98,10 +99,10 @@ path. `FOLDER` is `/work`, read only, unless it lies in the checkout; then it ru
 since AnTT's library is made of links into the checkout's `third_party` folder. The cache is `/cache`: the folder
 that `ANTT_CACHE_DIR` names, which `antt-core` can then recheck, or else a new folder under `TMPDIR`, removed
 afterwards with the copies.
-The verification costs about ten seconds, most of it the tree hash. The tests that run many checks,
-`tests/run-antt.sh` and `tests/false-proofs.sh`, verify the checkout once and set `RATTLE_CHECKED` to what
-`check-rattle` printed for their own calls, and `run-antt` skips the check while it equals the absolute path of
-`RATTLE_DIR`. It is internal to those tests: anyone can set it, so no other caller should. A check per call would
+The verification costs about ten seconds, most of it the tree hash. The two that run many checks,
+`tests/run-antt.sh` and `check-cases`, verify the checkout once and set `RATTLE_CHECKED` to what `check-rattle`
+printed for their own calls, and `run-antt` skips the check while it equals the absolute path of `RATTLE_DIR`. It
+is internal to those two: anyone can set it, so no other caller should. A check per call would
 not be safer, since the checkout can change during a single run as well.
 
 `antt-core --kernel proved` rechecks the items that `antt check` wrote with AnTT's slow kernel, and prints the
@@ -121,10 +122,22 @@ as `--allow-native-ext nat`.
 | `toolchain/tests/check-rattle.sh` | `RATTLE_DIR`; clones it under `TMPDIR` | 57 s |
 | `toolchain/tests/build-antt.sh` | `RATTLE_DIR`; clones it under `TMPDIR`, and runs a copy of this folder whose `antt.sha256` pins what a docker that records its calls and plays back a build log makes | 141 s |
 | `toolchain/tests/run-antt.sh` | `RATTLE_DIR`, and a `TOOLCHAIN_OUT` whose programs `antt.sha256` pins; changes only copies, under `TMPDIR` | 10 s |
+| `toolchain/tests/check-cases.sh` | Runs a copy of this folder whose `run-antt` and `check-rattle` are stubs, under `TMPDIR` | 1 s |
 | `toolchain/tests/false-proofs.sh` | `RATTLE_DIR`, `TOOLCHAIN_OUT` | 11 s |
 
 A test prints `ok` or `FAIL` and a sentence for each check, and exits with status 1 if any check failed. The times
 are of one run each, with build 5 of the table under Measured.
+
+## Cases
+
+A case is a folder with a file `reason`, beside two AnTT projects: `refused/`, which the checker must refuse, with
+status 1 and the words in `reason`, and `twin/`, which it must accept. Status 3, a limit, is no refusal.
+`check-cases FOLDER` checks `FOLDER/src` and `FOLDER/tests/src` where they exist, then every case below `FOLDER`,
+and prints `ok` or `FAIL` for each as a test does. It checks each from `FOLDER`, the one folder that `run-antt`
+mounts, so a case may mount the project in `FOLDER` by a relative path.
+It prints how many cases it found. It refuses a `FOLDER` that holds nothing to check, a `refused/` or `twin/` folder
+with no `reason` beside it, whose case would go unchecked, and an empty `reason`, which any refusal would match.
+`tests/false-proofs.sh` is `check-cases tests/false-proofs`.
 
 ## False proofs
 
