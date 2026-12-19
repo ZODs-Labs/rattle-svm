@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["runner", "litesvm-runner", "vectors"]
+members = ["runner", "litesvm-runner", "vectors", "bench"]
 
 [workspace.package]
 version = "0.0.0"
@@ -11,6 +11,7 @@ publish = false
 [workspace.dependencies]
 agave-feature-set = "~4.3.2"  # LiteSVM 0.18.4 requires this release line; ADR-0020 moves it
 litesvm = "=0.18.4"
+litesvm-runner = { path = "litesvm-runner" }
 runner = { path = "runner" }
 serde = "1.0.228"
 serde_json = "=1.0.157"

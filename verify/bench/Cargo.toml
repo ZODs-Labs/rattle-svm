@@ -1,0 +1,17 @@
+[package]
+name = "bench"
+description = "Runs entrants' programs on every case of their written specs, and measures those that pass."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+litesvm-runner.workspace = true
+runner.workspace = true
+solana-address.workspace = true
+solana-instruction.workspace = true
+solana-sha256-hasher.workspace = true
+
+[lints]
+workspace = true
