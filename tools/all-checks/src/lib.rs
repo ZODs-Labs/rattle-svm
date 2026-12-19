@@ -7,13 +7,14 @@ use check::{CannotRun, Verdict};
 pub const CHECK: &str = "check-all";
 
 /// Every check, in the order check-all runs them.
-pub const CHECKS: [&str; 6] = [
+pub const CHECKS: [&str; 7] = [
     "check-layers",
     "check-trace",
     "check-commits",
     "check-comments",
     "check-private",
     "check-proofs",
+    "check-trusted",
 ];
 
 /// How a check's program ended.

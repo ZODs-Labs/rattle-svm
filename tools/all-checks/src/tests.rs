@@ -4,7 +4,7 @@ fn names(texts: &[&str]) -> Vec<String> {
     texts.iter().map(|text| (*text).to_owned()).collect()
 }
 
-fn runs(endings: [Ending; 6]) -> Vec<Run> {
+fn runs(endings: [Ending; 7]) -> Vec<Run> {
     CHECKS
         .into_iter()
         .zip(endings)
@@ -12,9 +12,9 @@ fn runs(endings: [Ending; 6]) -> Vec<Run> {
         .collect()
 }
 
-const ALL_PASSED: [Ending; 6] = [Ending::Exited(0); 6];
+const ALL_PASSED: [Ending; 7] = [Ending::Exited(0); 7];
 
-fn with(index: usize, ending: Ending) -> [Ending; 6] {
+fn with(index: usize, ending: Ending) -> [Ending; 7] {
     let mut endings = ALL_PASSED;
     endings[index] = ending;
     endings
@@ -40,7 +40,7 @@ fn cannot_run_a_check_that_does_not_exist() {
     let report = check::conclude(CHECK, check::Conclusion::CannotRun(error));
     assert_eq!(
         report.stderr,
-        "check-all: cannot run: there is no check named check-everything. Name one or more of check-layers, check-trace, check-commits, check-comments, check-private, check-proofs.\n"
+        "check-all: cannot run: there is no check named check-everything. Name one or more of check-layers, check-trace, check-commits, check-comments, check-private, check-proofs, check-trusted.\n"
     );
 }
 
@@ -57,7 +57,8 @@ fn passes_and_prints_every_check_when_every_check_ran_and_passed() {
          check-commits   ran      passed\n\
          check-comments  ran      passed\n\
          check-private   ran      passed\n\
-         check-proofs    ran      passed\n"
+         check-proofs    ran      passed\n\
+         check-trusted   ran      passed\n"
     );
 }
 
@@ -112,6 +113,7 @@ fn reports_a_failure_before_a_check_that_could_not_run_or_was_skipped() {
         Ending::Exited(1),
         Ending::Exited(0),
         Ending::Exited(2),
+        Ending::Exited(0),
         Ending::Exited(0),
     ];
     assert_eq!(summarize(&runs(endings)).verdict, Verdict::Failed);
