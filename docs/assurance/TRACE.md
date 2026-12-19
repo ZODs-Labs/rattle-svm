@@ -1923,7 +1923,7 @@ The case writer shall write only into new folders outside every repository, and 
   - toolchain/tests/check-vectors.sh::an ignored file in theory/ is refused
   - toolchain/tests/check-vectors.sh::an untracked file in spec/ is refused, though the home's git configuration hides untracked files
   - toolchain/tests/check-vectors.sh::an untracked file is refused when the repository's own configuration hides untracked files
-  - toolchain/tests/run-antt.sh::it mounts this repository read only at /repo, and changes no other argument
+  - toolchain/tests/run-antt.sh::it mounts only what this repository's git tracks, read only, below /repo, and changes no other argument
   - toolchain/tests/run-antt.sh::with --mount-repository, a project of this repository is checked under /repo
   - toolchain/tests/run-antt.sh::without it, nothing of this repository is under /repo
   - verify/vectors/tests/write_cases.rs::makes_no_folder_when_the_vectors_cannot_be_listed
@@ -1936,6 +1936,7 @@ The case writer shall write only into new folders outside every repository, and 
   - 4a0ecf676bb8 feat(vectors): add write-cases, which writes a folder's vectors as cases
   - 2f07267677a6 feat(toolchain): mount the repository at /repo when check-vectors asks
   - 3886ccc8bc6e feat(toolchain): check the model on every serialization vector
+  - c3a26041071a fix(toolchain): mount only what git tracks below /repo too
 - Nonconformances: —
 
 ### RQ-VER-062
@@ -2063,7 +2064,7 @@ The toolchain shall make the patched copy of Rattle from the commit that `toolch
 
 ### RQ-VER-066
 
-`toolchain/run-antt` shall run a folder of this repository at its place below `/work`, mounting read only only the top-level entries that git tracks at HEAD, so that a project may mount another folder of the repository by a relative path while `.git` and untracked files stay out of the container.
+`toolchain/run-antt` shall run a folder of this repository at its place below `/work`, and with `--mount-repository` shall mount the repository below `/repo`. In both it shall mount, read only and each at its place, only the top-level entries that git tracks at `HEAD`, listed by git without the caller's configuration, so that a project may mount another folder of the repository by a relative path and the container sees no `.git` and no untracked top-level file. It shall refuse a folder below a top-level entry that git does not track.
 
 - Parent: RQ-VER-011
 - Children: —
@@ -2071,11 +2072,15 @@ The toolchain shall make the patched copy of Rattle from the commit that `toolch
 - Tests and proofs:
   - toolchain/tests/run-antt.sh::a folder below a top-level entry that git does not track is refused
   - toolchain/tests/run-antt.sh::a folder of this repository runs at its place below /work, where its top-level entry is mounted
+  - toolchain/tests/run-antt.sh::below /repo the container sees no untracked top-level file and no .git
+  - toolchain/tests/run-antt.sh::it mounts only what this repository's git tracks, read only, below /repo, and changes no other argument
   - toolchain/tests/run-antt.sh::so a project of this repository may mount a folder above its own by a relative path
   - toolchain/tests/run-antt.sh::the container sees no untracked top-level file and no .git, only what git tracks
 - Commits:
   - a68062d8062c feat(toolchain): run a repository folder at its place in the repository
   - 624d532e29ee docs(assurance): record the model judged on every serialization vector
+  - c3a26041071a fix(toolchain): mount only what git tracks below /repo too
+  - bf998b21b484 docs(assurance): hold the /repo mount to what git tracks as well
 - Nonconformances: —
 
 ### RQ-VER-067
