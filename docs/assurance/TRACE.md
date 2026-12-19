@@ -419,7 +419,7 @@ For every conformance vector that we use, the Solana loader shall refuse each lo
 The repository shall check by machine every rule of `docs/STANDARD.md` that a machine can check, and `docs/STANDARD.md` shall say which rules are checked by hand.
 
 - Parent: —
-- Children: RQ-VER-002, RQ-VER-003, RQ-VER-004, RQ-VER-005, RQ-VER-006, RQ-VER-007, RQ-VER-008, RQ-VER-009, RQ-VER-010, RQ-VER-026, RQ-VER-027, RQ-VER-048, RQ-VER-049, RQ-VER-052
+- Children: RQ-VER-002, RQ-VER-003, RQ-VER-004, RQ-VER-005, RQ-VER-006, RQ-VER-007, RQ-VER-008, RQ-VER-009, RQ-VER-010, RQ-VER-026, RQ-VER-027, RQ-VER-048, RQ-VER-049, RQ-VER-052, RQ-VER-058
 - Hazards: HZ-1, HZ-6
 - Tests and proofs:
   - tools/check/src/git/records/tests.rs::counts_no_lines_for_a_binary_file
@@ -450,11 +450,14 @@ The repository shall check by machine every rule of `docs/STANDARD.md` that a ma
   - tools/check/src/report/tests.rs::renders_a_whole_file_without_a_line
   - tools/check/src/report/tests.rs::reports_a_check_that_cannot_run_on_standard_error_with_exit_2
   - tools/check/src/report/tests.rs::reports_a_skipped_check_with_exit_3
+  - tools/check/src/tracked/tests.rs::gives_the_text_of_a_file_that_was_read_and_the_error_for_any_other
+  - tools/check/src/tracked/tests.rs::reads_the_text_of_the_files_a_check_reads_and_only_the_paths_of_the_others
 - Commits:
   - e982ec0be926 docs(standard): state the engineering standard
   - 1e60eb44b7e7 build(tools): add the workspace with its pinned toolchain and lints
   - 1b62bcf5307f feat(check): render findings in one form, sorted by path then line
   - 59959ddde249 feat(check): exit with one status for each verdict a check can reach
+  - 64c475242840 docs(standard): say what check-trusted checks and what it cannot see
 - Nonconformances: —
 
 ### RQ-VER-002
@@ -466,22 +469,22 @@ The repository shall check by machine every rule of `docs/STANDARD.md` that a ma
 - Hazards: HZ-1
 - Tests and proofs:
   - tools/check-layers/src/paths/tests.rs::names_the_folder_and_file_of_a_path
-  - tools/check-layers/src/table/tests.rs::cannot_read_a_file_without_the_heading
-  - tools/check-layers/src/table/tests.rs::cannot_read_a_folder_that_does_not_end_in_a_slash
-  - tools/check-layers/src/table/tests.rs::cannot_read_a_folder_with_two_rows
-  - tools/check-layers/src/table/tests.rs::cannot_read_a_heading_with_no_table_before_the_next_heading
-  - tools/check-layers/src/table/tests.rs::cannot_read_a_row_with_two_cells
-  - tools/check-layers/src/table/tests.rs::cannot_read_a_row_without_a_layer
-  - tools/check-layers/src/table/tests.rs::cannot_read_a_table_with_other_columns
-  - tools/check-layers/src/table/tests.rs::cannot_read_a_table_without_its_separator_row
-  - tools/check-layers/src/table/tests.rs::cannot_read_an_import_of_a_folder_with_no_row
-  - tools/check-layers/src/table/tests.rs::cannot_read_an_import_that_is_neither_a_folder_nor_a_part_of_rattle
-  - tools/check-layers/src/table/tests.rs::finds_the_longest_folder_that_holds_a_path
   - tools/check-layers/src/tests.rs::cannot_run_on_a_table_it_cannot_read_and_says_where
   - tools/check-layers/src/tests.rs::cannot_run_without_the_architecture_document
   - tools/check-layers/src/tests.rs::passes_files_in_folders_with_rows_and_files_at_the_root
   - tools/check-layers/src/tests.rs::reads_only_the_architecture_document
   - tools/check-layers/src/tests.rs::refuses_each_folder_that_no_row_covers_once
+  - tools/check/src/layers/tests.rs::cannot_read_a_file_without_the_heading
+  - tools/check/src/layers/tests.rs::cannot_read_a_folder_that_does_not_end_in_a_slash
+  - tools/check/src/layers/tests.rs::cannot_read_a_folder_with_two_rows
+  - tools/check/src/layers/tests.rs::cannot_read_a_heading_with_no_table_before_the_next_heading
+  - tools/check/src/layers/tests.rs::cannot_read_a_row_with_two_cells
+  - tools/check/src/layers/tests.rs::cannot_read_a_row_without_a_layer
+  - tools/check/src/layers/tests.rs::cannot_read_a_table_with_other_columns
+  - tools/check/src/layers/tests.rs::cannot_read_a_table_without_its_separator_row
+  - tools/check/src/layers/tests.rs::cannot_read_an_import_of_a_folder_with_no_row
+  - tools/check/src/layers/tests.rs::cannot_read_an_import_that_is_neither_a_folder_nor_a_part_of_rattle
+  - tools/check/src/layers/tests.rs::finds_the_longest_folder_that_holds_a_path
 - Commits:
   - 28b23def7e88 docs(architecture): describe the layers, dependency rule and seams
   - 86bb094f2097 feat(check): list tracked files and read them as HEAD holds them
@@ -501,8 +504,6 @@ The repository shall check by machine every rule of `docs/STANDARD.md` that a ma
   - tools/check-layers/src/paths/tests.rs::reads_a_path_that_climbs_above_the_root_as_outside
   - tools/check-layers/src/paths/tests.rs::reads_an_absolute_path_as_absolute
   - tools/check-layers/src/paths/tests.rs::resolves_a_relative_path_from_a_folder
-  - tools/check-layers/src/table/tests.rs::allows_an_import_of_its_own_row_or_of_a_row_it_names
-  - tools/check-layers/src/table/tests.rs::refuses_an_import_the_table_does_not_list
   - tools/check-layers/src/tests.rs::cannot_run_on_a_manifest_it_cannot_read_and_says_where
   - tools/check-layers/src/tests.rs::passes_imports_within_a_row_and_paths_outside_the_repository
   - tools/check-layers/src/tests.rs::reads_every_cargo_manifest
@@ -522,6 +523,8 @@ The repository shall check by machine every rule of `docs/STANDARD.md` that a ma
   - tools/check-layers/src/toml/tests.rs::refuses_a_string_that_is_not_closed_and_says_where
   - tools/check-layers/src/toml/tests.rs::refuses_an_escape_toml_does_not_have
   - tools/check-layers/src/toml/tests.rs::refuses_text_after_a_value_on_its_line
+  - tools/check/src/layers/tests.rs::allows_an_import_of_its_own_row_or_of_a_row_it_names
+  - tools/check/src/layers/tests.rs::refuses_an_import_the_table_does_not_list
 - Commits:
   - 976bd5faa93b feat(check-layers): refuse Rust path imports that break the rule
 - Nonconformances: —
@@ -624,16 +627,18 @@ The repository shall check by machine every rule of `docs/STANDARD.md` that a ma
   - tools/check-trace/src/records/tests.rs::refuses_a_requirement_without_shall
   - tools/check-trace/src/records/tests.rs::refuses_an_empty_requirement_cell
   - tools/check-trace/src/records/tests.rs::refuses_each_malformed_cell_of_a_requirement
-  - tools/check-trace/src/tables/tests.rs::reads_an_empty_table_as_no_rows
-  - tools/check-trace/src/tables/tests.rs::reads_the_body_rows_of_a_table_with_their_lines
-  - tools/check-trace/src/tables/tests.rs::refuses_a_row_with_a_pipe_in_its_text
-  - tools/check-trace/src/tables/tests.rs::refuses_a_table_of_another_header
-  - tools/check-trace/src/tables/tests.rs::refuses_a_table_without_its_separator_row
   - tools/check/src/ids/tests.rs::gives_the_digits_of_an_adr_for_its_file_name
   - tools/check/src/ids/tests.rs::reads_a_list_separated_by_a_comma_and_a_space
   - tools/check/src/ids/tests.rs::reads_each_kind_of_id_in_its_exact_form
   - tools/check/src/ids/tests.rs::refuses_a_list_that_is_empty_badly_separated_or_repeated
   - tools/check/src/ids/tests.rs::refuses_ids_that_break_their_form
+  - tools/check/src/tables/tests.rs::reads_an_empty_table_as_no_rows
+  - tools/check/src/tables/tests.rs::reads_no_table_inside_a_fenced_block_of_code
+  - tools/check/src/tables/tests.rs::reads_no_table_inside_an_html_comment
+  - tools/check/src/tables/tests.rs::reads_the_body_rows_of_a_table_with_their_lines
+  - tools/check/src/tables/tests.rs::refuses_a_row_with_a_pipe_in_its_text
+  - tools/check/src/tables/tests.rs::refuses_a_table_of_another_header
+  - tools/check/src/tables/tests.rs::refuses_a_table_without_its_separator_row
 - Commits:
   - dab194668c56 feat(check): read the ID forms of the assurance records in one place
   - ac47731eb3cc feat(check-trace): read the assurance records in their table formats
@@ -844,6 +849,7 @@ The repository shall check by machine every rule of `docs/STANDARD.md` that a ma
   - 59959ddde249 feat(check): exit with one status for each verdict a check can reach
   - 44d7b61441db feat(check-all): run every check and refuse a skipped one
   - 19fef5c39425 feat(all-checks): run check-proofs with the other checks
+  - 3f5570195c90 feat(all-checks): run check-trusted as the seventh check of check-all
 - Nonconformances: —
 
 ### RQ-VER-011
@@ -1432,8 +1438,6 @@ The vector fetch shall refuse a checkout that holds a link, a special file, or a
 - Tests and proofs:
   - tools/check-layers/src/antt/tests.rs::reads_the_src_and_each_mount_in_the_order_written
   - tools/check-layers/src/antt/tests.rs::refuses_a_src_that_is_not_a_path_in_quotes
-  - tools/check-layers/src/table/tests.rs::allows_a_rattle_path_only_in_a_part_its_row_names
-  - tools/check-layers/src/table/tests.rs::cannot_read_a_part_of_rattle_it_does_not_know
   - tools/check-layers/src/tests.rs::passes_a_rattle_path_that_a_part_the_row_names_holds
   - tools/check-layers/src/tests.rs::passes_a_src_in_its_own_folder
   - tools/check-layers/src/tests.rs::passes_the_bootstrap_folders_on_the_rows_that_name_their_part
@@ -1443,6 +1447,8 @@ The vector fetch shall refuse a checkout that holds a link, a special file, or a
   - tools/check-layers/src/tests.rs::refuses_an_absolute_src
   - tools/check-layers/src/tests.rs::refuses_an_antt_path_that_leads_out_of_the_repository
   - tools/check-layers/src/tests.rs::refuses_bootstrap_folders_that_no_part_on_the_row_holds
+  - tools/check/src/layers/tests.rs::allows_a_rattle_path_only_in_a_part_its_row_names
+  - tools/check/src/layers/tests.rs::cannot_read_a_part_of_rattle_it_does_not_know
   - tools/check/src/rattle/tests.rs::holds_its_folders_and_every_path_below_them
   - tools/check/src/rattle/tests.rs::holds_no_path_outside_its_folders
   - tools/check/src/rattle/tests.rs::holds_no_path_that_climbs_with_two_dots
@@ -1574,6 +1580,46 @@ The vector fetch shall run git without a graft file, replace refs, the system an
   - 02262c873d9b docs(assurance): record that the vector fetch reads no graft file
 - Nonconformances: NC-011
 
+### RQ-VER-058
+
+`check-trusted` shall refuse a tracked file in `spec/` that no row of `TRUSTED.md` names by its path or by a folder below `spec/` that holds it, and a path written as the first word of a code span in a row of `TRUSTED.md` that git does not track.
+
+- Parent: RQ-VER-001
+- Children: —
+- Hazards: HZ-2, HZ-6, HZ-7
+- Tests and proofs:
+  - tools/check-trusted/src/tests.rs::asks_nothing_of_a_file_outside_spec
+  - tools/check-trusted/src/tests.rs::cannot_run_when_the_dependency_table_cannot_be_read
+  - tools/check-trusted/src/tests.rs::cannot_run_without_the_list_or_the_architecture
+  - tools/check-trusted/src/tests.rs::does_not_list_a_file_by_a_folder_whose_name_it_only_starts_with
+  - tools/check-trusted/src/tests.rs::does_not_list_a_file_by_a_path_that_only_starts_its_name
+  - tools/check-trusted/src/tests.rs::does_not_list_a_file_by_the_whole_trusted_layer
+  - tools/check-trusted/src/tests.rs::does_not_list_a_file_in_spec_that_a_row_names_only_in_a_later_cell
+  - tools/check-trusted/src/tests.rs::lists_a_file_in_spec_by_a_folder_that_holds_it_in_the_what_cell
+  - tools/check-trusted/src/tests.rs::lists_a_file_in_spec_by_its_own_path_in_the_version_cell
+  - tools/check-trusted/src/tests.rs::passes_a_named_file_a_named_folder_and_a_pin_that_git_tracks
+  - tools/check-trusted/src/tests.rs::passes_while_spec_holds_no_file_though_the_text_above_the_table_names_it
+  - tools/check-trusted/src/tests.rs::reads_a_path_written_from_the_current_folder_without_its_leading_dot
+  - tools/check-trusted/src/tests.rs::reads_no_path_but_the_first_word_of_a_closed_code_span_and_none_of_rattle
+  - tools/check-trusted/src/tests.rs::reads_the_first_word_of_a_code_span_as_its_path
+  - tools/check-trusted/src/tests.rs::reads_the_folders_of_ours_from_the_dependency_table
+  - tools/check-trusted/src/tests.rs::reads_the_text_of_the_list_and_the_architecture_only
+  - tools/check-trusted/src/tests.rs::refuses_a_file_in_spec_that_no_row_names
+  - tools/check-trusted/src/tests.rs::refuses_a_file_named_as_a_folder_and_a_folder_that_holds_no_tracked_file
+  - tools/check-trusted/src/tests.rs::refuses_a_path_that_a_row_names_and_git_does_not_track
+  - tools/check-trusted/src/tests.rs::refuses_a_path_that_only_starts_the_name_of_a_tracked_file
+  - tools/check-trusted/src/tests.rs::refuses_a_pin_that_git_does_not_track
+  - tools/check-trusted/src/tests.rs::refuses_a_row_of_the_list_without_a_cell_for_each_column
+  - tools/check-trusted/src/tests.rs::refuses_an_unlisted_file_anywhere_in_spec
+- Commits:
+  - 24b7ffd8f64d feat(check-trusted): refuse a spec/ file that TRUSTED.md does not name
+  - 5b1342d37f77 feat(check-trusted): refuse a path in TRUSTED.md that git does not track
+  - 3f5570195c90 feat(all-checks): run check-trusted as the seventh check of check-all
+  - d7dea9a1f020 docs(commands): name the command that runs check-trusted
+  - 64c475242840 docs(standard): say what check-trusted checks and what it cannot see
+  - ba4dce76bb4c docs(assurance): require check-trusted, and name each pin it reads
+- Nonconformances: —
+
 ### RQ-VER-059
 
 `toolchain/check-cases` shall fail unless an AnTT project and its tests are accepted and each case below it is refused, with status 1, for the words in its reason, beside a harmless twin that is accepted. It shall refuse a case whose reason is missing or empty, and print the number of cases it found.
@@ -1637,7 +1683,7 @@ Compiled code does something its source does not, and funds move
 
 A guarantee is true of our model and false of Solana
 
-- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-060
+- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-058, RQ-VER-060
 
 ### HZ-3
 
@@ -1661,10 +1707,10 @@ The proof checker accepts a false proof
 
 A reader understands a guarantee to say more than it does
 
-- Requirements: RQ-PLAT-007, RQ-PLAT-009, RQ-VER-001, RQ-VER-005, RQ-VER-006, RQ-VER-008, RQ-VER-010, RQ-VER-049, RQ-VER-053, RQ-VER-059
+- Requirements: RQ-PLAT-007, RQ-PLAT-009, RQ-VER-001, RQ-VER-005, RQ-VER-006, RQ-VER-008, RQ-VER-010, RQ-VER-049, RQ-VER-053, RQ-VER-058, RQ-VER-059
 
 ### HZ-7
 
 A dependency or a build step is changed by someone else
 
-- Requirements: RQ-VER-009, RQ-VER-011, RQ-VER-012, RQ-VER-013, RQ-VER-016, RQ-VER-024, RQ-VER-043, RQ-VER-044, RQ-VER-045, RQ-VER-046, RQ-VER-047, RQ-VER-051, RQ-VER-052, RQ-VER-055, RQ-VER-056, RQ-VER-057, RQ-VER-061
+- Requirements: RQ-VER-009, RQ-VER-011, RQ-VER-012, RQ-VER-013, RQ-VER-016, RQ-VER-024, RQ-VER-043, RQ-VER-044, RQ-VER-045, RQ-VER-046, RQ-VER-047, RQ-VER-051, RQ-VER-052, RQ-VER-055, RQ-VER-056, RQ-VER-057, RQ-VER-058, RQ-VER-061
