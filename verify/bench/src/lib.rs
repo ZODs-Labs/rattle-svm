@@ -3,6 +3,14 @@
 //! passes them all, and records what it measured, with the source, toolchain and runtime of every
 //! number.
 
+mod benchmark_case;
 mod class;
+mod files;
+mod program;
+mod specs;
 
+pub use benchmark_case::{BenchmarkCase, BenchmarkCaseError, Expected, read_benchmark_case};
 pub use class::{ErrorClass, InstructionError};
+pub use files::{FileError, MOST_FILE_BYTES, read_file, read_text};
+pub use program::{Group, PROGRAM_KEY, Program};
+pub use specs::{ReadCasesError, read_cases};
