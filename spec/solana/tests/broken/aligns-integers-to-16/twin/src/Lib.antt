@@ -1,0 +1,14 @@
+-- The Solana target with its alignment of integers written as 2 ^ 3, which is still 8. The predicate that pins the
+-- alignment to 8 must accept it.
+
+from Prim.Native.Nat use ◌^◌
+from RattleLanguage.Target use Target
+from Solana.Target use solana
+from SolanaTests.Pins use AlignsIntegersTo8
+from std.Path use refl
+
+abbrev aligned_to_8 : Target
+aligned_to_8 = record solana { int_max_align = 2 ^ 3; are_powers = (3, 3, refl, refl) }
+
+aligns_integers_to_8 : AlignsIntegersTo8 aligned_to_8
+aligns_integers_to_8 = refl

@@ -1,0 +1,14 @@
+-- The Solana target with its absence of threads written as `not true`, which is still false. The predicate that pins
+-- it to none must accept it.
+
+from RattleLanguage.Target use Target
+from Solana.Target use solana
+from SolanaTests.Pins use HasNoThreads
+from std.Bool use not, true
+from std.Path use refl
+
+abbrev without_threads : Target
+without_threads = record solana { has_threads = not true }
+
+has_no_threads : HasNoThreads without_threads
+has_no_threads = refl

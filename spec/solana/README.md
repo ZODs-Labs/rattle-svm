@@ -12,9 +12,10 @@ From the repository's root, with `RATTLE_DIR` and `TOOLCHAIN_OUT` set as for `to
 |---|---|
 | Checks the model | `toolchain/run-antt spec/solana antt check --no-cache src` |
 | Checks its facts, in `tests/` | `toolchain/run-antt spec/solana antt check --no-cache tests/src` |
+| Both, and shows that each broken twin in `tests/broken/` is refused for the words in its `reason`, beside a harmless twin that is accepted | `toolchain/check-cases spec/solana` |
 
-The facts are checked from `spec/solana`, since `tests/` mounts it by a relative path, and `run-antt` mounts only
-the folder that it is given.
+Every project here is checked from `spec/solana`, since `tests/` and each twin mount it by a relative path, and
+`run-antt` mounts only the folder that it is given. `toolchain/README.md`, Cases, says what a twin's folder holds.
 
 ## The target
 

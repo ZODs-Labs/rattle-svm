@@ -1,0 +1,13 @@
+-- The Solana target with Rattle's x86-64 alignment of integers, 16, which ADR-0009 turned down. The predicate that
+-- pins the alignment to 8, which the facts state of `solana`, must refuse it.
+
+from RattleLanguage.Target use Target
+from Solana.Target use solana
+from SolanaTests.Pins use AlignsIntegersTo8
+from std.Path use refl
+
+abbrev aligned_to_16 : Target
+aligned_to_16 = record solana { int_max_align = 16; are_powers = (3, 4, refl, refl) }
+
+aligns_integers_to_8 : AlignsIntegersTo8 aligned_to_16
+aligns_integers_to_8 = refl

@@ -1,0 +1,14 @@
+-- The Solana target with threads. The predicate that pins it to none, which the facts state of `solana`, must
+-- refuse it.
+
+from RattleLanguage.Target use Target
+from Solana.Target use solana
+from SolanaTests.Pins use HasNoThreads
+from std.Bool use true
+from std.Path use refl
+
+abbrev with_threads : Target
+with_threads = record solana { has_threads = true }
+
+has_no_threads : HasNoThreads with_threads
+has_no_threads = refl
