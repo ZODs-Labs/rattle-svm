@@ -984,12 +984,13 @@ Two clean builds of the toolchain shall give the same verdicts on the same input
 AnTT's slow, separately verified kernel shall recheck every published verdict.
 
 - Parent: RQ-VER-011
-- Children: —
+- Children: RQ-VER-062
 - Hazards: HZ-5
 - Tests and proofs: —
 - Commits:
   - 6cca1469903f build(toolchain): run the built checker on a given folder
   - 0146db7a2e67 docs(toolchain): record the cost and verdicts of two clean builds
+  - 3886ccc8bc6e feat(toolchain): check the model on every serialization vector
 - Nonconformances: —
 
 ### RQ-VER-018
@@ -1176,7 +1177,8 @@ The vector fetch shall refuse any download whose commit or hash differs from the
 - Parent: RQ-VER-023
 - Children: RQ-VER-047, RQ-VER-057, RQ-VER-061
 - Hazards: HZ-7
-- Tests and proofs: —
+- Tests and proofs:
+  - toolchain/tests/check-vectors.sh::vectors that the fetch does not verify are refused
 - Commits:
   - dd6f13f8a57d feat(vectors): fetch the conformance vectors at a pinned commit and hash
   - 12b82afe791a docs(assurance): record what the vector fetch and reader require
@@ -1206,6 +1208,8 @@ The vector reader shall read, or refuse with a stated reason, every serializatio
   - verify/vectors/src/decode.rs::refuses_another_harness_and_a_vector_without_its_parts
   - verify/vectors/src/decode.rs::refuses_bytes_that_are_not_protobuf_and_says_where
   - verify/vectors/src/decode.rs::refuses_values_outside_their_types
+  - verify/vectors/src/folder.rs::names_a_case_module_only_for_letters_digits_and_underscores
+  - verify/vectors/src/folder.rs::refuses_a_case_with_either_address_space_feature_off
   - verify/vectors/src/rebuild.rs::agrees_only_with_the_layout_it_rebuilds
   - verify/vectors/src/rebuild.rs::keeps_the_program_writable_when_the_upgradeable_loader_is_present
   - verify/vectors/src/rebuild.rs::lays_out_the_first_hand_checked_vector
@@ -1223,6 +1227,7 @@ The vector reader shall read, or refuse with a stated reason, every serializatio
   - verify/vectors/src/xxh64.rs::agrees_with_the_published_values_for_empty_and_short_input
   - verify/vectors/src/xxh64.rs::hashes_whole_stripes_and_every_kind_of_tail
   - verify/vectors/tests/command.rs::prints_counts_of_zero_for_an_empty_folder
+  - verify/vectors/tests/command.rs::refuses_a_name_that_no_case_module_can_have_before_reading_it
   - verify/vectors/tests/command.rs::refuses_each_entry_that_is_not_a_vector_and_says_why
   - verify/vectors/tests/command.rs::refuses_to_run_without_exactly_one_readable_folder
 - Commits:
@@ -1232,6 +1237,8 @@ The vector reader shall read, or refuse with a stated reason, every serializatio
   - d07e9e49bef1 feat(vectors): count what the read and refused vectors hold
   - 56745d5d3129 feat(vectors): read a folder of vectors with the read-vectors command
   - 36509f67f5a1 docs(vectors): describe the reader and what its counts show
+  - 98b8eea7f540 refactor(vectors): read a folder of vectors in the library
+  - 2dbfd49d7d22 feat(vectors): refuse a vector that the case format cannot state
 - Nonconformances: —
 
 ### RQ-VER-026
@@ -1683,12 +1690,42 @@ The vector fetch shall run git without a graft file, replace refs, the system an
 The conformance command shall write a case for every vector that the reader reads, check every case with AnTT into an empty cache of its own, and recheck that cache with the slow kernel. It shall fail unless the reader's counts equal those recorded for the pinned vectors, the report's modules, admitted declarations and files that are no modules match the reader's counts, and the refused (vector, claim) pairs, each with the digest of its message, equal the list of known refusals in `verify/`.
 
 - Parent: RQ-VER-023
-- Children: —
+- Children: RQ-VER-063
 - Hazards: HZ-2, HZ-5
-- Tests and proofs: —
+- Tests and proofs:
+  - toolchain/tests/check-vectors.sh::a reader that reads fewer vectors than were recorded fails
+  - toolchain/tests/check-vectors.sh::a report that judge-cases fails fails the run
+  - toolchain/tests/check-vectors.sh::a report that meets a limit, status 3, fails, as a limit is no verdict
+  - toolchain/tests/check-vectors.sh::each program runs once, with the arguments it must have
+  - toolchain/tests/check-vectors.sh::every step that agrees passes, prints the commit and the verdict, and leaves nothing behind
+  - toolchain/tests/check-vectors.sh::the recheck reads no file of a module that the plan leaves out
+  - verify/vectors/src/declarations.rs::counts_what_antt_admitted_of_the_seams_examples
+  - verify/vectors/src/declarations.rs::lists_what_the_writer_writes_whatever_the_case_holds
+  - verify/vectors/src/judge/tests.rs::digests_a_message_by_sha_256
+  - verify/vectors/src/judge/tests.rs::fails_a_case_that_the_writer_drops_or_adds
+  - verify/vectors/src/judge/tests.rs::fails_a_claim_that_the_writer_drops
+  - verify/vectors/src/judge/tests.rs::fails_each_count_of_a_module_not_admitted_in_full
+  - verify/vectors/src/judge/tests.rs::fails_files_that_are_no_module_with_antts_reasons
+  - verify/vectors/src/judge/tests.rs::holds_the_refused_claims_to_the_known_refusals
+  - verify/vectors/src/judge/tests.rs::plans_every_claim_of_a_report_that_agrees
+  - verify/vectors/src/judge/tests.rs::refuses_inputs_that_it_cannot_read
+  - verify/vectors/src/judge/tests.rs::sums_up_what_a_passing_run_checked
+  - verify/vectors/tests/command.rs::lists_no_declarations_for_a_vector_that_it_refuses
+  - verify/vectors/tests/judge_cases.rs::fails_the_run_with_each_reason_and_status_1
+  - verify/vectors/tests/judge_cases.rs::prints_the_plan_of_the_recheck_for_a_report_that_holds
+  - verify/vectors/tests/judge_cases.rs::prints_what_a_passing_run_checked
+  - verify/vectors/tests/judge_cases.rs::refuses_a_call_of_another_shape
+  - verify/vectors/tests/write_cases.rs::writes_the_project_and_prints_each_refusal_then_the_counts
 - Commits:
   - 065a2a15424e docs(assurance): require the conformance run that ADR-0010 decides
   - ebbf84424168 docs(seams): define the case format
+  - 2dbfd49d7d22 feat(vectors): refuse a vector that the case format cannot state
+  - ae9a9031efad feat(vectors): list the declarations and claims of each case's module
+  - 4a0ecf676bb8 feat(vectors): add write-cases, which writes a folder's vectors as cases
+  - 059091da8564 docs(adr): judge the conformance run in Rust with serde_json and sha2
+  - 3edd818bcd81 feat(vectors): judge a conformance run's report and its recheck
+  - 15e53e4b8db5 feat(vectors): add judge-cases, which prints a conformance run's verdict
+  - 3886ccc8bc6e feat(toolchain): check the model on every serialization vector
 - Nonconformances: —
 
 ### RQ-VER-061
@@ -1698,9 +1735,78 @@ The case writer shall write only into new folders outside every repository, and 
 - Parent: RQ-VER-024
 - Children: —
 - Hazards: HZ-7
-- Tests and proofs: —
+- Tests and proofs:
+  - toolchain/tests/check-vectors.sh::RATTLE_SVM_VECTORS unset is refused
+  - toolchain/tests/check-vectors.sh::a call with arguments is a usage error
+  - toolchain/tests/check-vectors.sh::a change to a tracked file in theory/ is refused
+  - toolchain/tests/check-vectors.sh::a file marked assume-unchanged is refused
+  - toolchain/tests/check-vectors.sh::a file marked skip-worktree is refused
+  - toolchain/tests/check-vectors.sh::an ignored file in theory/ is refused
+  - toolchain/tests/check-vectors.sh::an untracked file in spec/ is refused, though the home's git configuration hides untracked files
+  - toolchain/tests/check-vectors.sh::an untracked file is refused when the repository's own configuration hides untracked files
+  - toolchain/tests/run-antt.sh::it mounts this repository read only at /repo, and changes no other argument
+  - toolchain/tests/run-antt.sh::with --mount-repository, a project of this repository is checked under /repo
+  - toolchain/tests/run-antt.sh::without it, nothing of this repository is under /repo
+  - verify/vectors/tests/write_cases.rs::makes_no_folder_when_the_vectors_cannot_be_listed
+  - verify/vectors/tests/write_cases.rs::refuses_a_folder_inside_a_repository_and_makes_nothing
+  - verify/vectors/tests/write_cases.rs::refuses_a_folder_that_exists_and_leaves_it_as_it_was
+  - verify/vectors/tests/write_cases.rs::refuses_a_path_that_names_no_new_folder_or_a_missing_parent
+  - verify/vectors/tests/write_cases.rs::writes_the_project_and_prints_each_refusal_then_the_counts
 - Commits:
   - 065a2a15424e docs(assurance): require the conformance run that ADR-0010 decides
+  - 4a0ecf676bb8 feat(vectors): add write-cases, which writes a folder's vectors as cases
+  - 2f07267677a6 feat(toolchain): mount the repository at /repo when check-vectors asks
+  - 3886ccc8bc6e feat(toolchain): check the model on every serialization vector
+- Nonconformances: —
+
+### RQ-VER-062
+
+The conformance command shall recheck every claim that AnTT admitted with the slow kernel, allowing exactly the native extensions that the cases' project names and the two axioms that AnTT's separation-logic port lists, and shall fail unless each claim's own line says that it rests on no axiom.
+
+- Parent: RQ-VER-017
+- Children: —
+- Hazards: HZ-5
+- Tests and proofs:
+  - toolchain/tests/check-vectors.sh::2,001 claims take two calls of the slow kernel, both of whose outputs are judged
+  - toolchain/tests/check-vectors.sh::a recheck that judge-cases fails fails the run
+  - toolchain/tests/check-vectors.sh::each program runs once, with the arguments it must have
+  - verify/vectors/src/judge/tests.rs::fails_a_call_that_does_not_end_with_passed
+  - verify/vectors/src/judge/tests.rs::fails_a_claim_that_rests_on_an_axiom
+  - verify/vectors/src/judge/tests.rs::fails_a_claim_with_no_line_or_two_and_a_line_outside_the_plan
+  - verify/vectors/src/judge/tests.rs::passes_a_recheck_that_gives_each_claim_one_line_on_no_axiom
+  - verify/vectors/tests/judge_cases.rs::fails_the_run_with_each_reason_and_status_1
+  - verify/vectors/tests/judge_cases.rs::prints_what_a_passing_run_checked
+- Commits:
+  - 3edd818bcd81 feat(vectors): judge a conformance run's report and its recheck
+  - 15e53e4b8db5 feat(vectors): add judge-cases, which prints a conformance run's verdict
+  - 3886ccc8bc6e feat(toolchain): check the model on every serialization vector
+  - a5c1fe4564fd docs(assurance): require the recheck and the writer's case format
+- Nonconformances: —
+
+### RQ-VER-063
+
+The case writer shall write each case, its claims and its twins as seam S7 fixes them.
+
+- Parent: RQ-VER-060
+- Children: —
+- Hazards: HZ-2
+- Tests and proofs:
+  - verify/vectors/src/case_module.rs::breaks_a_list_of_numbers_after_every_32
+  - verify/vectors/src/case_module.rs::gives_each_instruction_account_the_data_of_the_account_it_names
+  - verify/vectors/src/case_module.rs::says_true_in_a_case_that_fails_only_when_a_flag_is_true
+  - verify/vectors/src/case_module.rs::writes_only_the_twins_whose_condition_holds
+  - verify/vectors/src/case_module.rs::writes_the_seams_example_of_a_case_that_fails_byte_for_byte
+  - verify/vectors/src/case_module.rs::writes_the_seams_root_module_and_project_file
+  - verify/vectors/src/case_module.rs::writes_the_seams_serialized_example_byte_for_byte
+  - verify/vectors/src/case_module/twins.rs::edits_the_data_of_the_account_that_the_first_entry_names
+  - verify/vectors/src/case_module/twins.rs::edits_the_first_account_with_data_and_names_every_other
+  - verify/vectors/src/case_module/twins.rs::names_one_account_past_the_last_whatever_the_instruction_accounts
+  - verify/vectors/src/case_module/twins.rs::puts_values_off_by_one_without_cutting_them
+  - verify/vectors/src/case_module/twins.rs::takes_the_least_key_that_no_account_has
+- Commits:
+  - 531c5b184a80 feat(vectors): write the case module of a serialization vector
+  - 5768a911cf8b feat(vectors): write the twins of a case
+  - a5c1fe4564fd docs(assurance): require the recheck and the writer's case format
 - Nonconformances: —
 
 ### RQ-VER-064
@@ -1739,7 +1845,7 @@ Compiled code does something its source does not, and funds move
 
 A guarantee is true of our model and false of Solana
 
-- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-PLAT-026, RQ-PLAT-027, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-058, RQ-VER-060
+- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-PLAT-026, RQ-PLAT-027, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-058, RQ-VER-060, RQ-VER-063
 
 ### HZ-3
 
@@ -1757,7 +1863,7 @@ The deployed bytes are not the bytes that were proved
 
 The proof checker accepts a false proof
 
-- Requirements: RQ-VER-011, RQ-VER-014, RQ-VER-015, RQ-VER-016, RQ-VER-017, RQ-VER-048, RQ-VER-055, RQ-VER-059, RQ-VER-060
+- Requirements: RQ-VER-011, RQ-VER-014, RQ-VER-015, RQ-VER-016, RQ-VER-017, RQ-VER-048, RQ-VER-055, RQ-VER-059, RQ-VER-060, RQ-VER-062
 
 ### HZ-6
 
