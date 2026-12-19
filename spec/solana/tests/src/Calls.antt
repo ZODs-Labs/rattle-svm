@@ -1,0 +1,104 @@
+-- Facts about Solana's call table: which names have rows, and what the rows of `log`, `report`, `finish` and `exit`
+-- send and answer, each beside a reply that no validator gives and the row refuses. Lines are of Agave v4.5.0's
+-- syscalls/src/lib.rs unless another file is named.
+
+from RattleDenotation.Platform use Exchange, replied, requested
+from RattleGuarantees.Calls use calls_of
+from RattleIntegers.Integer use negsuc, pos
+from RattleLanguage.Syntax use u32, u64, u8
+from RattleLanguage.Value use int, ptr
+from RattleSpecs.SystemCalls use footprint_with, list_at
+from Solana.Finishing use asks_nothing_after_finish, last_is_finish
+from Solana.Table use
+    exit_row, finish_row, get_return_row, invoke_row, log_row, report_row, set_return_row, solana_calls
+from Solana.Target use solana
+from SolanaTests.Requests use answered, as_bytes, at, sends, statics_buffers, statics_in_memory
+from std.Bool use false, true
+from std.List use [], ◌∷◌
+from std.Option use none, some
+from std.Path use refl, ◌≡◌
+
+-- ---- The table
+
+-- A program's effect on Solana is its log, invoke, return-data and finish events, beside Rattle's `report` and `exit`.
+-- Verifies RQ-PLAT-007, RQ-PLAT-012.
+has_a_row_for_each_call : (solana_calls "report" ≡ some report_row)
+    × (solana_calls "log" ≡ some log_row)
+    × (solana_calls "invoke" ≡ some invoke_row)
+    × (solana_calls "set_return_data" ≡ some set_return_row)
+    × (solana_calls "get_return_data" ≡ some get_return_row)
+    × (solana_calls "finish" ≡ some finish_row)
+    × (solana_calls "exit" ≡ some exit_row)
+has_a_row_for_each_call = (refl, refl, refl, refl, refl, refl, refl)
+
+-- Agave's own names, and Linux's calls, have none.
+-- Verifies RQ-PLAT-007.
+has_no_other_rows : (solana_calls "sol_log_" ≡ none) × (solana_calls "write" ≡ none) × (solana_calls "abort" ≡ none)
+has_no_other_rows = (refl, refl, refl)
+
+-- ---- `log` and `report`
+
+-- A log event carries exactly the bytes logged.
+-- Verifies RQ-PLAT-008.
+logs_its_bytes : log_row.footprint (as_bytes []) (as_bytes []) [ ptr (at 5000), int u64 (pos 3) ]
+    ≡ some (record { arguments = [ 3 ]; sent = [ record { start = at 5000; size = 3 } ]; filled = [] })
+logs_its_bytes = refl
+
+-- `sol_log_` answers 0 or fails the instruction: syscalls/src/logging.rs, lines 19 to 36.
+-- Verifies RQ-PLAT-008, RQ-PLAT-016.
+log_answers_0 : (log_row.allows [] (answered (sends "log" [ 104, 105 ]) (pos 0)) ≡ true)
+    × (log_row.allows [] (answered (sends "log" [ 104, 105 ]) (pos 1)) ≡ false)
+    × (log_row.allows [] (answered (sends "log" [ 104, 105 ]) (negsuc 0)) ≡ false)
+log_answers_0 = (refl, refl, refl)
+
+-- Verifies RQ-PLAT-012.
+report_answers_0 : (report_row.allows [] (answered (sends "report" [ 104 ]) (pos 0)) ≡ true)
+    × (report_row.allows [] (answered (sends "report" [ 104 ]) (pos 1)) ≡ false)
+report_answers_0 = (refl, refl)
+
+-- ---- `finish`
+
+-- A finish event carries every static that its list names, the input's statics, and fills nothing.
+-- Verifies RQ-PLAT-010.
+finishes_with_its_list : (finish_row.list (as_bytes []) [ int u32 (pos 0), ptr (at 9000), int u64 (pos 4) ]
+      ≡ list_at solana (at 9000) 4)
+    × (finish_row.footprint (as_bytes []) statics_in_memory [ int u32 (pos 0), ptr (at 9000), int u64 (pos 4) ]
+      ≡ some (footprint_with false 0 [] statics_buffers))
+finishes_with_its_list = (refl, refl)
+
+-- `finish` compiles to no instruction, so it answers 0 alone (ADR-0005).
+-- Verifies RQ-PLAT-010, RQ-PLAT-016.
+finish_answers_0 : (finish_row.allows [] (answered (sends "finish" []) (pos 0)) ≡ true)
+    × (finish_row.allows [] (answered (sends "finish" []) (pos 1)) ≡ false)
+    × (finish_row.allows [] (answered (sends "finish" []) (negsuc 0)) ≡ false)
+finish_answers_0 = (refl, refl, refl)
+
+-- ---- `exit`
+
+-- `exit` ends the program with the status it is given.
+exit_ends_the_program_with_its_status :
+    (exit_row.exits ≡ true)
+    × (exit_row.footprint (as_bytes []) (as_bytes []) [ int u8 (pos 1) ]
+      ≡ some (record { arguments = [ 1 ]; sent = []; filled = [] }))
+exit_ends_the_program_with_its_status = (refl, refl)
+
+-- ---- What a claim implies of `finish` events
+
+abbrev finished : Exchange
+finished = answered (sends "finish" []) (pos 0)
+
+abbrev logged : Exchange
+logged = answered (sends "log" [ 104 ]) (pos 0)
+
+-- A trace that asks for nothing after its finish, and one that logs after it.
+nothing_is_asked_after_a_finish :
+    (asks_nothing_after_finish [ replied 0 logged, replied 0 finished ] ≡ true)
+    × (asks_nothing_after_finish [ replied 0 finished, requested 0 (sends "log" [ 104 ]) ] ≡ false)
+nothing_is_asked_after_a_finish = (refl, refl)
+
+-- A trace whose last call is a finish, one that logs after it, and one with no call.
+a_success_ends_with_a_finish :
+    (last_is_finish (calls_of [ replied 0 logged, replied 0 finished ]) ≡ true)
+    × (last_is_finish (calls_of [ replied 0 finished, replied 0 logged ]) ≡ false)
+    × (last_is_finish (calls_of []) ≡ false)
+a_success_ends_with_a_finish = (refl, refl, refl)

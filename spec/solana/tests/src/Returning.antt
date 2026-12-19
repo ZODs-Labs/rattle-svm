@@ -1,0 +1,61 @@
+-- Facts about the rows of `set_return_data` and `get_return_data`, each beside a request or reply that no validator
+-- gives and the row refuses. Lines are of Agave v4.5.0's syscalls/src/lib.rs.
+
+from RattleDenotation.Platform use Event, replied
+from RattleIntegers.Integer use negsuc, pos
+from RattleLanguage.Options use repeat
+from RattleLanguage.Syntax use u64
+from RattleLanguage.Value use int, ptr
+from Solana.Table use get_return_row, set_return_row
+from SolanaTests.Requests use an_id, answered, as_bytes, at, got, invoked, sends, statics
+from std.Bool use false, true
+from std.List use List, [], ◌∷◌
+from std.Option use some
+from std.Path use refl, ◌≡◌
+
+-- A program sets 1,024 bytes at most, or fails the instruction: lines 2122 to 2124. It answers 0: line 2139.
+-- Verifies RQ-PLAT-016.
+sets_1024_bytes_at_most : (set_return_row.accepts [ repeat 1024 0 ] ≡ true)
+    × (set_return_row.accepts [ repeat 1025 0 ] ≡ false)
+    × (set_return_row.allows [] (answered (sends "set_return_data" [ 1 ]) (pos 0)) ≡ true)
+    × (set_return_row.allows [] (answered (sends "set_return_data" [ 1 ]) (pos 1)) ≡ false)
+sets_1024_bytes_at_most = (refl, refl, refl, refl)
+
+-- A read gives a pointer and a size for the room and a pointer for the id, and fills both.
+get_return_fills_the_room_and_the_id :
+    get_return_row.footprint (as_bytes []) (as_bytes []) [ ptr (at 5000), int u64 (pos 2), ptr (at 6000) ]
+    ≡ some (record {
+        arguments = [ 2 ];
+        sent = [];
+        filled = [ record { start = at 5000; size = 2 }, record { start = at 6000; size = 32 } ];
+      })
+get_return_fills_the_room_and_the_id = refl
+
+-- A trace in which the program set 3 bytes of return data.
+abbrev set_three : List Event
+set_three = [ replied 0 (answered (sends "set_return_data" [ 1, 2, 3 ]) (pos 0)) ]
+
+-- After the program set 3 bytes: a read with room for 2 copies the first 2 and the id, and answers 3, the whole size,
+-- lines 2161 to 2188; a read with no room copies nothing, not even the id, and answers 3.
+-- Verifies RQ-PLAT-016.
+reads_what_was_set : (get_return_row.allows set_three (got 2 (pos 3) [ [ 1, 2 ], an_id ]) ≡ true)
+    × (get_return_row.allows set_three (got 2 (pos 3) [ [ 1, 3 ], an_id ]) ≡ false)
+    × (get_return_row.allows set_three (got 2 (pos 2) [ [ 1, 2 ], an_id ]) ≡ false)
+    × (get_return_row.allows set_three (got 2 (pos 3) [ [ 1, 2, 3 ], an_id ]) ≡ false)
+    × (get_return_row.allows set_three (got 2 (pos 3) [ [ 1, 2 ], [ 3 ] ]) ≡ false)
+    × (get_return_row.allows set_three (got 0 (pos 3) [ [], [] ]) ≡ true)
+    × (get_return_row.allows set_three (got 0 (pos 3) [ [], an_id ]) ≡ false)
+reads_what_was_set = (refl, refl, refl, refl, refl, refl, refl)
+
+-- Each instruction starts with no return data (program-runtime/src/invoke_context.rs, lines 669 and 670), and a read
+-- never fails with an error.
+-- Verifies RQ-PLAT-016.
+starts_with_none : (get_return_row.allows [] (got 2 (pos 0) []) ≡ true)
+    × (get_return_row.allows [] (got 2 (pos 2) [ [ 1, 2 ], an_id ]) ≡ false)
+    × (get_return_row.allows [] (got 2 (negsuc 0) []) ≡ false)
+starts_with_none = (refl, refl, refl)
+
+-- Once an invoke has replied, the callee may have set any return data, which the trace does not show.
+after_an_invoke_reads_anything :
+    get_return_row.allows [ replied 0 (invoked (pos 0) statics) ] (got 2 (pos 7) [ [ 5, 6 ], an_id ]) ≡ true
+after_an_invoke_reads_anything = refl
