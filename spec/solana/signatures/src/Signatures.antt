@@ -1,0 +1,30 @@
+-- The signature a crate on Solana assumes of each system call it may make, by name. A name with none is no call a
+-- crate can make here. The rows of the call table, and their signatures, come with ADR-0005 as ADR-0011 amends it.
+
+-- `look_up` is a copy of two lines of Rattle's rattle/logic/linux/signatures/src/Signatures.antt, lines 203 and 204:
+-- the generated logic imports it from here, and importing Linux's would make this library mount Linux's.
+
+from Prim.Native.Nat use ℕ
+from Prim.Native.String use String
+from RattleGuarantees.Calls use is_named
+from RattleLanguage.Options use bind, find
+from RattleSpecs.SystemCalls use CallSignature, stops_program
+from std.List use List, [], ◌∷◌
+from std.Option use Option, some
+
+-- The entry of a name in a list of named entries.
+abbrev pub look_up : {A : Type 0} → List (String × A) → (name : String) → Option A
+look_up entries name = bind (find (λ (it : String × _). is_named it.0 name) entries) λ it. some it.1
+
+-- No row of ADR-0005 stands for one command of a call, as Linux's `ioctl_tcgets` stands for one of `ioctl`'s. A call
+-- that takes a command, such as Agave's `sol_curve_group_op`, has no row; spec/solana/README.md gives its source.
+abbrev pub commands : List (String × (ℕ × List ℕ))
+commands = []
+
+-- `exit` takes a status and stops the program, as Rattle's `stops_program` says. The backend compiles `exit(n)`,
+-- with n not 0, to Agave's `abort`, which fails the instruction (ADR-0005).
+abbrev pub signatures : List (String × CallSignature)
+signatures = [ ("exit", stops_program) ]
+
+abbrev pub signature_of : (name : String) → Option CallSignature
+signature_of name = look_up signatures name

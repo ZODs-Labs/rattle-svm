@@ -1,0 +1,4 @@
+-- What a crate on Solana assumes of each system call. In the patched copy of Rattle this is the library
+-- `rattle/logic/solana/signatures`, which the generated logic reads in place of Linux's (ADR-0012).
+
+pub mod Signatures
