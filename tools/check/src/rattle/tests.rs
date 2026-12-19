@@ -179,6 +179,22 @@ fn holds_its_folders_and_every_path_below_them() {
 
 /// Verifies RQ-VER-050.
 #[test]
+fn only_the_logic_holds_solanas_libraries_in_the_patched_copy() {
+    for path in [
+        "/rattle/rattle/logic/solana/signatures",
+        "/rattle/rattle/logic/solana/signatures/",
+    ] {
+        assert!(Part::Logic.holds(path), "{path}");
+        for part in Part::ALL.into_iter().filter(|part| *part != Part::Logic) {
+            assert!(!part.holds(path), "{part:?} {path}");
+        }
+    }
+    assert!(!Part::Logic.holds("/rattle/rattle/solana/signatures"));
+    assert!(!Part::Logic.holds("/rattle/spec/solana/signatures"));
+}
+
+/// Verifies RQ-VER-050.
+#[test]
 fn holds_no_path_outside_its_folders() {
     let outside = [
         (Part::Mir, "/rattle/rattle/logic/statements"),

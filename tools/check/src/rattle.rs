@@ -5,18 +5,23 @@
 //! holds the library as well: the rows of `spec/` and `theory/`, which name `Rattle logic`, need not
 //! name `Rattle AnTT library` too.
 //!
+//! The container mounts the patched copy of Rattle at the same place when a run asks for it
+//! (ADR-0012). The copy adds `rattle/logic/solana/`, Solana's libraries, which the patched logic
+//! reads beside Linux's, so `Rattle logic` holds them, as it holds every folder of `rattle/logic/`.
+//! The pinned checkout has no such folder, so a project that mounts one is checked on the copy.
+//!
 //! The two bootstrap parts hold exactly the library folders that their project files mount from the
 //! checkout, and nothing below them, where other libraries lie, such as `logic/guarantees/tests`.
 //! Both files also mount `rattle/build/mounts/`, through which the proof reaches the Linux, x86 and
 //! runtime-theory proofs that `rattle/bootstrap/mounts/sources` lists, and projects they reach read
 //! the x86 model and Linux's call table from `rattle/build/`, all of which
-//! `rattle/bootstrap/mounts/generate.sh` writes. No part holds `rattle/build/`: the pinned checkout
-//! never has it, since Rattle ignores it and `toolchain/check-rattle` refuses an ignored file, and
-//! no tool of ours yet makes the copy that ADR-0004 runs the generator on, or mounts that copy in
-//! the container. So the container has no path for it yet, and the parts gain one when a tool puts
-//! the copy there.
+//! `rattle/bootstrap/mounts/generate.sh` writes. No part holds `rattle/build/` yet: the pinned
+//! checkout never has it, since Rattle ignores it and `toolchain/check-rattle` refuses an ignored
+//! file, and only the patched copy, where `toolchain/copy-rattle` runs the generator, has it. A part
+//! gains those folders with the first project of ours that mounts one.
 
-/// Where the toolchain's container mounts the pinned Rattle checkout (`toolchain/README.md`).
+/// Where the toolchain's container mounts the pinned Rattle checkout, or the patched copy of it
+/// (`toolchain/README.md`).
 const CHECKOUT: &str = "/rattle/";
 
 /// The library of `AnTT` itself, in the checkout. Every part is written on it: Rattle's own project
