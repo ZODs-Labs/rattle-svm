@@ -21,8 +21,8 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | ID | Requirement | Parent | Hazard | Tier | Method |
 |---|---|---|---|---|---|
 | RQ-PLAT-001 | `spec/solana/` shall give Rattle's `IsVerified` a target, limits, a system-call table and a loader for Solana, and AnTT shall check them with no axiom and no hole. | — | HZ-2 | T1 | Test, Inspection |
-| RQ-PLAT-002 | The Solana target shall have 64-bit pointers, little-endian byte order and system calls, and no mapping, threads or thread locals. | RQ-PLAT-001 | HZ-2 | T0 | Inspection |
-| RQ-PLAT-003 | Every value of the Solana target, and every rule of its loader and system-call table, shall name its source in Agave or in Solana's VM crate at a pinned commit. | RQ-PLAT-001 | HZ-2 | T0 | Inspection |
+| RQ-PLAT-002 | The Solana target shall have 64-bit pointers, little-endian byte order and system calls, and no mapping, threads or thread locals. | RQ-PLAT-001 | HZ-2 | T1 | Test, Inspection |
+| RQ-PLAT-003 | Every value of the Solana target, and every rule of its loader and system-call table, shall name its source at a pinned commit, in Agave, Solana's VM crate, Solana's Rust toolchain or Rattle, and the ADR that decided it where one did. A value that no source fixes shall be stated as open, with the condition it is chosen to meet. | RQ-PLAT-001 | HZ-2 | T0 | Inspection |
 | RQ-PLAT-004 | The Solana loader shall give a program its serialized accounts and instruction data as statics in the byte layout in which a validator passes them to the program, read-only wherever a validator maps them read-only. | RQ-PLAT-001 | HZ-2 | T1 | Test, Inspection |
 | RQ-PLAT-005 | The Solana loader shall allow every serialized input that a validator gives a program in the conformance vectors that we use. | RQ-VER-023 | HZ-2 | T1 | Test |
 | RQ-PLAT-006 | The Solana loader shall allow an input with no accounts, an input with empty instruction data, and an input in which one account is passed twice. | RQ-PLAT-004 | HZ-2, HZ-3 | T1 | Test |
@@ -38,6 +38,10 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | RQ-PLAT-016 | Each row of the Solana system-call table shall refuse every reply in a kept set of replies that no validator gives and that the row exists to refuse. | RQ-PLAT-013 | HZ-2 | T1 | Test |
 | RQ-PLAT-017 | Each system call that a crate may declare shall be proved to fit its row of the Solana system-call table. | RQ-PLAT-007 | HZ-2 | T2 | Proof |
 | RQ-PLAT-018 | The Solana loader shall serialize the invoked program's own account as read-only unless the upgradeable loader is present, and a repeated instruction account with the OR of its occurrences' signer and writable flags. | RQ-PLAT-005 | HZ-2 | T1 | Test |
+| RQ-PLAT-019 | The Solana target shall align a pointer to 8 bytes, and an integer to the smaller of its size and 8 bytes. | RQ-PLAT-001 | HZ-1, HZ-2 | T1 | Test, Inspection |
+| RQ-PLAT-020 | The Solana target shall take 8 bytes as the widest atomic that is one instruction, and count no fetch as one instruction beyond the adding and subtracting that Rattle counts on every target. | RQ-PLAT-001 | HZ-1 | T1 | Test, Inspection |
+| RQ-PLAT-021 | The Solana target shall give 4,096 bytes as its page size. | RQ-PLAT-001 | HZ-2 | T1 | Test, Inspection |
+| RQ-PLAT-022 | The Solana target shall meet every condition that Rattle's logic asks of a target, and facts 0 and 1, which every function asks of its host. | RQ-PLAT-001 | HZ-1 | T1 | Test |
 | RQ-PLAT-023 | The Solana loader's statics shall give every serialized input in the conformance vectors that we use the regions, the fields' addresses and the buffer hash that the vector records, and data regions that hold each account's own bytes. | RQ-PLAT-004 | HZ-2 | T1 | Test |
 | RQ-PLAT-024 | The Solana loader shall refuse each input in a kept set of inputs that no validator gives, one for each clause it has to refuse. | RQ-PLAT-005 | HZ-2 | T1 | Test |
 | RQ-PLAT-025 | For every conformance vector that we use, the Solana loader shall refuse each loader twin that the case writer makes, and each comparator of the conformance harness shall refuse its off-by-one twin. | RQ-PLAT-005 | HZ-2 | T1 | Test |
