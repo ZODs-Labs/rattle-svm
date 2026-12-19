@@ -1,0 +1,106 @@
+-- A program's input on Solana, as Agave holds it when it serializes the input, and the inputs that a validator may
+-- give a program. spec/solana/README.md, The loader, names the source of each clause.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌^◌
+from RattleLanguage.Options use all, any
+from native.Bool use eqb, leb, ltb
+from native.List use get_or, length
+from std.Bool use Bool, beq, cond, false, true, ◌&&◌
+from std.List use List, [], ◌∷◌
+
+-- An account of the transaction.
+pub record Account : Type 0 where
+  pub address : List ℕ
+  pub lamports : ℕ
+  pub is_executable : Bool
+  pub owner : List ℕ
+  pub data_bytes : List ℕ
+
+-- One place in the instruction's list of accounts: the account it names, counted from 0, and the flags that the
+-- instruction gives it.
+pub record InstructionAccount : Type 0 where
+  pub account_index : ℕ
+  pub is_signer : Bool
+  pub is_writable : Bool
+
+-- What Agave serializes for one instruction with `virtual_address_space_adjustments` and
+-- `account_data_direct_mapping` on, the only address space modelled: every account of the transaction, the places
+-- of the instruction, its data, and whether `direct_account_pointers_in_program_input` is on.
+pub record Input : Type 0 where
+  pub program_id : List ℕ
+  pub accounts : List Account
+  pub instruction_accounts : List InstructionAccount
+  pub instruction_data : List ℕ
+  pub has_account_pointers : Bool
+
+-- What a place names when its index is past the accounts, which `may_give` refuses.
+abbrev pub no_account : Account
+no_account = record { address = []; lamports = 0; is_executable = false; owner = []; data_bytes = [] }
+
+abbrev pub account_of : Input → InstructionAccount → Account
+account_of input place = get_or input.accounts place.account_index no_account
+
+abbrev pub key_bytes : ℕ
+key_bytes = 32
+
+-- An account's data is at most `MAX_ACCOUNT_DATA_LEN` bytes.
+abbrev pub most_data_bytes : ℕ
+most_data_bytes = 10485760
+
+-- An instruction has at most `MAX_ACCOUNTS_PER_INSTRUCTION` places.
+abbrev pub most_places : ℕ
+most_places = 255
+
+-- An instruction carries at most `MAX_INSTRUCTION_DATA_LEN` bytes of data.
+abbrev pub most_instruction_bytes : ℕ
+most_instruction_bytes = 10240
+
+abbrev pub are_bytes : List ℕ → Bool
+are_bytes = all λ byte. ltb byte 256
+
+abbrev pub is_key : List ℕ → Bool
+is_key key = eqb (length key) key_bytes && are_bytes key
+
+abbrev pub same_bytes : List ℕ → List ℕ → Bool
+same_bytes [] [] = true
+same_bytes [] (_ ∷ _) = false
+same_bytes (_ ∷ _) [] = false
+same_bytes (a ∷ left) (b ∷ right) = eqb a b && same_bytes left right
+
+abbrev pub is_account : Account → Bool
+is_account account =
+    is_key account.address
+    && is_key account.owner
+    && ltb account.lamports (2 ^ 64)
+    && leb (length account.data_bytes) most_data_bytes
+    && are_bytes account.data_bytes
+
+abbrev pub names_an_account : (count : ℕ) → InstructionAccount → Bool
+names_an_account count place = ltb place.account_index count
+
+-- The first place, counted from 0, that names the account `index`; the number of places if none does.
+abbrev pub first_place : List InstructionAccount → (index : ℕ) → ℕ
+first_place [] _ = zero
+first_place (place ∷ rest) index = cond (eqb place.account_index index) zero (suc (first_place rest index))
+
+abbrev pub same_flags : InstructionAccount → InstructionAccount → Bool
+same_flags a b = beq a.is_signer b.is_signer && beq a.is_writable b.is_writable
+
+-- Every place has the flags of the first place that names its account.
+abbrev pub repeats_agree : List InstructionAccount → Bool
+repeats_agree places =
+    all (λ place. same_flags place (get_or places (first_place places place.account_index) place)) places
+
+abbrev pub has_program_account : Input → Bool
+has_program_account input = any (λ (account : Account). same_bytes account.address input.program_id) input.accounts
+
+-- A validator may give a program this input.
+abbrev pub may_give : Input → Bool
+may_give input =
+    all is_account input.accounts
+    && leb (length input.instruction_accounts) most_places
+    && all (names_an_account (length input.accounts)) input.instruction_accounts
+    && repeats_agree input.instruction_accounts
+    && leb (length input.instruction_data) most_instruction_bytes
+    && are_bytes input.instruction_data
+    && has_program_account input

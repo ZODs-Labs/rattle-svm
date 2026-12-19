@@ -2,6 +2,7 @@
   "name": "Solana",
   "mounts": {
     "RattleLanguage": "/rattle/rattle/logic/semantics/language",
+    "native": "/rattle/antt/lib/native",
     "std": "/rattle/antt/lib"
   },
   "native-extensions": ["nat", "char", "string"]

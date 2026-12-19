@@ -1,0 +1,49 @@
+-- The flags that a top-level instruction gets when Agave compiles it into a message that holds just its program and
+-- its accounts, as the conformance harnesses of Agave and Firedancer do. spec/solana/README.md, Flags, gives the
+-- sources, and what a call from another program does instead.
+
+from Prim.Native.Nat use ℕ
+from RattleLanguage.Options use any
+from Solana.Input use Input, InstructionAccount, account_of, same_bytes
+from native.Bool use eqb
+from std.Bool use Bool, false, not, ◌&&◌, ◌||◌
+from std.List use List, [], map, ◌∷◌
+
+-- BPFLoaderUpgradeab1e11111111111111111111111, decoded from base58.
+abbrev pub upgradeable_loader : List ℕ
+upgradeable_loader = [ 2, 168, 246, 145, 78, 136, 161, 176, 226, 16, 21, 62, 247, 99, 174, 43, 0, 194, 185, 61, 22,
+    193, 36, 210, 192, 83, 122, 16, 4, 128, 0, 0 ]
+
+-- Some place that names the account `index` is a signer.
+abbrev pub signs_anywhere : List InstructionAccount → (index : ℕ) → Bool
+signs_anywhere [] _ = false
+signs_anywhere (place ∷ rest) index = (eqb place.account_index index && place.is_signer) || signs_anywhere rest index
+
+-- Some place that names the account `index` is writable.
+abbrev pub writes_anywhere : List InstructionAccount → (index : ℕ) → Bool
+writes_anywhere [] _ = false
+writes_anywhere (place ∷ rest) index =
+    (eqb place.account_index index && place.is_writable) || writes_anywhere rest index
+
+-- The message holds the upgradeable loader: as the program, or as an account of the instruction.
+abbrev pub has_upgradeable_loader : Input → Bool
+has_upgradeable_loader input =
+    same_bytes input.program_id upgradeable_loader
+    || any (λ (place : InstructionAccount). same_bytes (account_of input place).address upgradeable_loader)
+      input.instruction_accounts
+
+abbrev pub is_program : Input → InstructionAccount → Bool
+is_program input place = same_bytes (account_of input place).address input.program_id
+
+-- A place takes the OR of its account's places' flags, and the program's own account is read-only unless the
+-- message holds the upgradeable loader.
+abbrev pub compiled_place : Input → InstructionAccount → InstructionAccount
+compiled_place input place = record place {
+  is_signer = signs_anywhere input.instruction_accounts place.account_index;
+  is_writable =
+      writes_anywhere input.instruction_accounts place.account_index
+      && (not (is_program input place) || has_upgradeable_loader input);
+}
+
+abbrev pub as_compiled : Input → Input
+as_compiled input = record input { instruction_accounts = map (compiled_place input) input.instruction_accounts }

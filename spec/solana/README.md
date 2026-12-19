@@ -2,7 +2,9 @@
 
 What Rattle's logic needs to know about Solana, in AnTT, so that `IsVerified` can judge a program that runs there
 (ADR-0001). It is trusted: it is believed, not proved, and is to be tested against real validators. So far it holds
-the target, `solana` in `src/Target.antt`. The limits, the call table and the loader come later.
+the target, `solana` in `src/Target.antt`, and the loader's inputs: `src/Input.antt` says which a validator may give a
+program, and `src/Compiled.antt` the flags of a top-level instruction compiled alone. The limits and the call table
+come later.
 
 ## Checking it
 
@@ -41,6 +43,44 @@ it refuses a target with that value changed.
 The facts also show that `solana` meets what Rattle's logic asks of a target, `IsValidTarget`, and that every host
 on it meets facts 0 and 1, which every function asks of its host ([5]).
 
+## The loader's inputs
+
+An `Input` is what Agave holds for one instruction when it serializes the program's input, with
+`virtual_address_space_adjustments` and `account_data_direct_mapping` on, as in every serialization vector
+(`docs/vectors.md`): every account of the transaction, the instruction's places with the flags that the instruction
+gives them, its data, and whether `direct_account_pointers_in_program_input` is on. Its fields are those of a case in
+`docs/seams/cases.md`, so the conformance harness builds one from a case field by field and then applies
+`as_compiled` (below). `may_give` allows an input only if each of these holds; a negative fact in
+`tests/src/Giving.antt` refuses an input that breaks one alone, and for each bound a fact allows an input at it: 10,240
+bytes of instruction data, 255 places, a balance of 2^64 - 1, and, for every account, since a list of 10 MiB is too
+long to evaluate, data of 10,485,760 bytes.
+
+| Clause | Why | Source |
+|---|---|---|
+| Each account's address and owner are 32 bytes | Agave writes each as a `Pubkey` | [1] `program-runtime/src/serialization.rs`, lines 416, 420, 578 and 579 |
+| Each account's balance is below 2^64 | Agave writes it as a `u64` | [1] `serialization.rs`, lines 417 and 580 |
+| Each account's data is bytes, at most 10,485,760 of them | `MAX_ACCOUNT_DATA_LEN`, past which no account can be resized | [1] `transaction-context/src/lib.rs`, line 19; `transaction-context/src/transaction_accounts.rs`, lines 348 to 355 |
+| The instruction has at most 255 places | `MAX_ACCOUNTS_PER_INSTRUCTION`; serialization fails past it | [1] `transaction-context/src/lib.rs`, line 17; `serialization.rs`, lines 265 to 268 |
+| Each place names an account of the transaction | A top-level instruction's indexes are looked up by an `expect`, and serialization unwraps each look-up | [1] `program-runtime/src/invoke_context.rs`, lines 566 to 569; `serialization.rs`, lines 274 to 286 |
+| Places that name one account carry the same flags | A top-level instruction takes each place's flags from the message, by account; a call from another program ORs its places' flags and copies them to each | [1] `invoke_context.rs`, lines 566 to 580 and 398 to 459; `transaction-context/src/transaction.rs`, lines 472 to 495 |
+| The instruction data is bytes, at most 10,240 of them | `MAX_INSTRUCTION_DATA_LEN`, which a call from another program checks. A top-level instruction lies in a transaction, which `Bank::verify_transaction` refuses past `PACKET_DATA_SIZE` bytes, or past 4,096 for a v1 transaction | [1] `transaction-context/src/lib.rs`, line 18; `program-runtime/src/cpi.rs`, line 215; `runtime/src/bank.rs`, lines 5734 to 5745. [6] `src/versions/v1/mod.rs`, line 27 |
+| The program is an account of the transaction | Serialization fails with `MissingAccount` otherwise | [1] `serialization.rs`, line 270; `transaction-context/src/transaction.rs`, lines 264 to 271 |
+
+`may_give` allows any flags beyond that, the program's own account writable among them: a program called by another
+gets the flags that its caller passes, and nothing demotes its own account (`invoke_context.rs`, lines 398 to 459).
+
+## Flags
+
+How a top-level instruction gets its flags is the message's: an account is writable unless the message calls it as a
+program and holds no upgradeable loader, or reserves it, and a place takes its account's flags ([6] `src/lib.rs`,
+lines 214 to 268; [1] `invoke_context.rs`, lines 566 to 580). A conformance vector records each place's flags before
+that, and its harness compiles the instruction into a message of the program and the instruction's accounts alone
+(`docs/vectors.md`, Serialization vectors). `as_compiled` does what that harness does: each place takes the OR of its
+account's places' flags, and the program's own account is read-only unless the upgradeable loader is the program or
+an account of the instruction. On chain the message also holds the transaction's other accounts and instructions, and
+`may_give` allows whatever flags they give. The upgradeable loader's address, `BPFLoaderUpgradeab1e11111111111111111111111`,
+is decoded from base58 ([7] `src/lib.rs`, line 17).
+
 ## What the facts do not show
 
 They show that the record holds these values, and AnTT checks them. That the values are Solana's rests on reading
@@ -58,3 +98,5 @@ nothing by itself.
 4. `solana-program-entrypoint` 3.1.1 from crates.io, the version that `Cargo.lock` of [1] pins.
 5. `anthropics/rattle` at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`: `rattle/logic/ownership/src/Values.antt`
    and `rattle/logic/descriptions/src/Linking/HostFacts.antt`, besides the files named above.
+6. `solana-message` 6.0.0 from crates.io, the version that `Cargo.lock` of [1] pins, with the checksum that it gives.
+7. `solana-sdk-ids` 3.1.0 from crates.io, the version that `Cargo.lock` of [1] pins, with the checksum that it gives.

@@ -1,3 +1,5 @@
--- Solana as a platform of Rattle (ADR-0001). spec/solana/README.md names the source of every value.
+-- Solana as a platform of Rattle (ADR-0001). spec/solana/README.md names the source of every value and rule.
 
 pub mod Target
+pub mod Input
+pub mod Compiled
