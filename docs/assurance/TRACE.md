@@ -883,7 +883,7 @@ The Solana loader's layout shall hold the program's own key and the start and si
 The repository shall check by machine every rule of `docs/STANDARD.md` that a machine can check, and `docs/STANDARD.md` shall say which rules are checked by hand.
 
 - Parent: —
-- Children: RQ-VER-002, RQ-VER-003, RQ-VER-004, RQ-VER-005, RQ-VER-006, RQ-VER-007, RQ-VER-008, RQ-VER-009, RQ-VER-010, RQ-VER-026, RQ-VER-027, RQ-VER-048, RQ-VER-049, RQ-VER-052, RQ-VER-058
+- Children: RQ-VER-002, RQ-VER-003, RQ-VER-004, RQ-VER-005, RQ-VER-006, RQ-VER-007, RQ-VER-008, RQ-VER-009, RQ-VER-010, RQ-VER-026, RQ-VER-027, RQ-VER-048, RQ-VER-049, RQ-VER-052, RQ-VER-058, RQ-VER-068, RQ-VER-069, RQ-VER-070
 - Hazards: HZ-1, HZ-6
 - Tests and proofs:
   - tools/check/src/git/records/tests.rs::counts_no_lines_for_a_binary_file
@@ -2357,6 +2357,42 @@ The toolchain shall make the patched copy of Rattle from the commit that `toolch
   - 624d532e29ee docs(assurance): record the model judged on every serialization vector
 - Nonconformances: —
 
+### RQ-VER-068
+
+The benchmark shall measure an entry only if it gives every case of its program's written spec, success and each refusal, its expected account effects or error class on the pinned runtime, and shall list an entry that fails a case as failing, with the case.
+
+- Parent: RQ-VER-001
+- Children: —
+- Hazards: HZ-6
+- Tests and proofs: —
+- Commits:
+  - 861e004031cd docs(adr): accept measuring rattle-svm against Rust and Lean
+- Nonconformances: —
+
+### RQ-VER-069
+
+The benchmark shall fetch every entrant at a pinned commit and hash outside the repository and build it in a pinned container, and every number it publishes shall name the entrant's commit, the toolchain's version and the runtime's release.
+
+- Parent: RQ-VER-001
+- Children: —
+- Hazards: HZ-6, HZ-7
+- Tests and proofs: —
+- Commits:
+  - 861e004031cd docs(adr): accept measuring rattle-svm against Rust and Lean
+- Nonconformances: —
+
+### RQ-VER-070
+
+Mollusk's bencher and the benchmark's runner shall give the same compute units on one program of each tier of the suite, before any number is published.
+
+- Parent: RQ-VER-001
+- Children: —
+- Hazards: HZ-6
+- Tests and proofs: —
+- Commits:
+  - 861e004031cd docs(adr): accept measuring rattle-svm against Rust and Lean
+- Nonconformances: —
+
 ## Hazards
 
 ### HZ-1
@@ -2393,10 +2429,10 @@ The proof checker accepts a false proof
 
 A reader understands a guarantee to say more than it does
 
-- Requirements: RQ-PLAT-007, RQ-PLAT-009, RQ-PLAT-039, RQ-VER-001, RQ-VER-005, RQ-VER-006, RQ-VER-008, RQ-VER-010, RQ-VER-049, RQ-VER-053, RQ-VER-058, RQ-VER-059
+- Requirements: RQ-PLAT-007, RQ-PLAT-009, RQ-PLAT-039, RQ-VER-001, RQ-VER-005, RQ-VER-006, RQ-VER-008, RQ-VER-010, RQ-VER-049, RQ-VER-053, RQ-VER-058, RQ-VER-059, RQ-VER-068, RQ-VER-069, RQ-VER-070
 
 ### HZ-7
 
 A dependency or a build step is changed by someone else
 
-- Requirements: RQ-VER-009, RQ-VER-011, RQ-VER-012, RQ-VER-013, RQ-VER-016, RQ-VER-024, RQ-VER-043, RQ-VER-044, RQ-VER-045, RQ-VER-046, RQ-VER-047, RQ-VER-051, RQ-VER-052, RQ-VER-055, RQ-VER-056, RQ-VER-057, RQ-VER-058, RQ-VER-061, RQ-VER-064, RQ-VER-065, RQ-VER-066, RQ-VER-067
+- Requirements: RQ-VER-009, RQ-VER-011, RQ-VER-012, RQ-VER-013, RQ-VER-016, RQ-VER-024, RQ-VER-043, RQ-VER-044, RQ-VER-045, RQ-VER-046, RQ-VER-047, RQ-VER-051, RQ-VER-052, RQ-VER-055, RQ-VER-056, RQ-VER-057, RQ-VER-058, RQ-VER-061, RQ-VER-064, RQ-VER-065, RQ-VER-066, RQ-VER-067, RQ-VER-069
