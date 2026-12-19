@@ -3,6 +3,7 @@
 //! knows the model, and the harness that decides the claims is no part of `verify/`.
 
 mod text;
+mod twins;
 
 use crate::case::{Account, Case, Expected, Feature, Layout};
 use crate::folder::Vector;
@@ -10,6 +11,7 @@ use text::{
     addresses_record, data_region_names, multi_line_records, names, numbers, one_line_records,
     region_record,
 };
+use twins::{DATA_TWIN, Twin, twins};
 
 /// The project file of a folder of cases.
 pub const PROJECT_FILE: &str = r#"{
@@ -69,6 +71,7 @@ pub fn root_module(vectors: &[Vector]) -> String {
 pub fn case_module(vector: &Vector) -> String {
     let case = vector.case();
     let mut declarations = account_declarations(case.accounts());
+    let mut has_data_twin = false;
     match case.expected() {
         Expected::Fails => {
             declarations.push(case_value(case, "fails"));
@@ -79,12 +82,15 @@ pub fn case_module(vector: &Vector) -> String {
             declarations.push(case_value(case, "serialized layout"));
             declarations
                 .extend(CLAIMS.map(|(name, comparator)| claim(name, comparator, "case", true)));
+            let twins = twins(case, layout);
+            has_data_twin = twins.iter().any(|twin| twin.name == DATA_TWIN);
+            declarations.extend(twins.iter().flat_map(Twin::declarations));
         }
     }
     format!(
         "-- The case of serialization vector {}.fix. It copies its data: never keep it.\n\n{}\n\n{}\n",
         vector.stem(),
-        imports(case, false).join("\n"),
+        imports(case, has_data_twin).join("\n"),
         declarations.join("\n\n")
     )
 }
@@ -393,5 +399,49 @@ pub(crate) mod tests {
         let mut loud = failing_example();
         loud.case.accounts[0].executable = true;
         assert!(case_module(&loud).contains("\nfrom std.Bool use false, true\n"));
+    }
+
+    /// Verifies RQ-VER-063.
+    #[test]
+    fn writes_the_seams_serialized_example_byte_for_byte() {
+        assert_eq!(
+            case_module(&serialized_example()),
+            seam_block("`src/Case_0123456789abcdef0123456789abcdef01234567_7.antt`")
+        );
+    }
+
+    /// Verifies RQ-VER-063.
+    #[test]
+    fn writes_only_the_twins_whose_condition_holds() {
+        let mut bare = serialized_example();
+        bare.case.accounts.clear();
+        bare.case.instruction_accounts.clear();
+        if let Expected::Serialized(layout) = &mut bare.case.expected {
+            layout.regions.clear();
+            layout.account_addresses.clear();
+        }
+        let text = case_module(&bare);
+        for twin in [
+            "twin_index_past_accounts",
+            "twin_instruction_byte_past_255",
+            "twin_program_not_an_account",
+            "twin_hash_off_by_one",
+        ] {
+            assert!(text.contains(&format!("pub {twin}_refused : ")), "{twin}");
+        }
+        for twin in [
+            "twin_owner_of_31_bytes",
+            "twin_lamports_past_u64",
+            "twin_data_byte_past_255",
+            "twin_region_off_by_one",
+            "twin_address_off_by_one",
+            DATA_TWIN,
+        ] {
+            assert!(!text.contains(twin), "{twin}");
+        }
+        assert!(text.contains("\nfrom Conformance.Case use Case, Layout, serialized\n"));
+        assert!(text.contains("\nfrom std.List use [], ◌∷◌\n"));
+        assert!(!text.contains("native.List") && !text.contains("Prim.Native.Nat"));
+        assert!(text.contains("    accounts = [];\n    instruction_accounts = [];\n"));
     }
 }
