@@ -290,7 +290,7 @@ data_reached input =
 
 -- The layout holds the program's key, 8 of its bytes to a word, least significant first: key 1, 31 zeros and then 1,
 -- ends in the word 2^56. Read back, the words give each input's key.
--- Verifies RQ-PLAT-004.
+-- Verifies RQ-PLAT-037.
 holds_the_key : (key_read aligned_one ≡ [ 0, 0, 0, 72057594037927936 ])
     × (words (key_read aligned_one) ≡ aligned_one.program_id)
     × (words (key_read old_one) ≡ old_one.program_id)
@@ -299,7 +299,7 @@ holds_the_key = (refl, refl, refl, refl)
 
 -- The layout points to the instruction data where the buffers above put it, as in the aligned input 2^34 + 10,360,
 -- after 3 zeros, the rent epoch and the length; it gives its size, and the start 0 for instruction data of no bytes.
--- Verifies RQ-PLAT-004.
+-- Verifies RQ-PLAT-037.
 points_to_the_instruction_data : (instruction_read aligned_one ≡ (17179879544, 36))
     × (instruction_read old_one ≡ (17179869421, 582))
     × (instruction_read with_pointers ≡ (17179889952, 110))
@@ -309,7 +309,7 @@ points_to_the_instruction_data = (refl, refl, refl, refl, refl)
 
 -- The pointer reaches all of the instruction data inside the one static that it points into, with account pointers
 -- after the key and in the old layout too.
--- Verifies RQ-PLAT-004.
+-- Verifies RQ-PLAT-037.
 reaches_the_instruction_data : (data_reached aligned_one ≡ instruction_36)
     × (data_reached old_one ≡ repeat 582 7)
     × (data_reached with_pointers ≡ repeat 110 5)

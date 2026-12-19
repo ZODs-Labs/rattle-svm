@@ -56,6 +56,7 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | RQ-PLAT-034 | It shall be proved that the loader gives at most 4n + 4 statics for an input of n places, so that the layout's list stays within the 1,024 buffers that `invoke`'s signature allows. | RQ-PLAT-026 | HZ-3 | T2 | Proof |
 | RQ-PLAT-035 | It shall be proved that a crate's call to `invoke` through its signature can be made: that the list it passes is the layout's, holds at most 1,024 statics, and gives the call a whole share of each. | RQ-PLAT-017 | HZ-3 | T2 | Proof |
 | RQ-PLAT-036 | Solana's limits shall let types nest 128 deep, the default of Rattle's compiler, and `spec/solana/README.md` shall name each limit of sBPF and Agave that `IsVerified` does not take, with its source. | RQ-PLAT-001 | HZ-2 | T1 | Test, Inspection |
+| RQ-PLAT-037 | The Solana loader's layout shall hold the program's own key and the start and size of the instruction data, at the word indexes that its one definition gives. | RQ-PLAT-004 | HZ-2 | T1 | Test |
 
 ## Compiler
 
