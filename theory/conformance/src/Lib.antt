@@ -1,3 +1,4 @@
 -- The conformance harness of ADR-0010, which judges our model of Solana on each case of seam S7 (docs/seams/cases.md).
 
 pub mod Case
+pub mod Xxh64

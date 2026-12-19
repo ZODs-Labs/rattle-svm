@@ -1,0 +1,3 @@
+-- Facts about the conformance harness, on our own data and never a vector's.
+
+mod Hashes

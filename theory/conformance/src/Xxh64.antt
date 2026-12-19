@@ -1,0 +1,124 @@
+-- XXH64 with seed 0, the hash with which a serialization vector records its buffer (docs/vectors.md), as xxHash's
+-- specification describes it: doc/xxhash_spec.md of Cyan4973/xxHash at v0.8.4, section XXH64 Algorithm Description.
+
+from Prim.Native.Nat use bit_xor, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌
+from Solana.Loader use le_value
+from native.Bool use ltb
+from native.List use drop, length
+from std.Bool use cond
+from std.List use List, [], ◌∷◌
+
+abbrev pub prime_1 : ℕ
+prime_1 = 0x9E3779B185EBCA87
+
+abbrev pub prime_2 : ℕ
+prime_2 = 0xC2B2AE3D27D4EB4F
+
+abbrev pub prime_3 : ℕ
+prime_3 = 0x165667B19E3779F9
+
+abbrev pub prime_4 : ℕ
+prime_4 = 0x85EBCA77C2B2AE63
+
+abbrev pub prime_5 : ℕ
+prime_5 = 0x27D4EB2F165667C5
+
+-- Every operation of the algorithm is modulo 2^64.
+abbrev pub wrap : ℕ → ℕ
+wrap value = value % 2 ^ 64
+
+-- `value <<< bits`, for a value below 2^64 and 0 < bits < 64.
+abbrev pub rotl : (value bits : ℕ) → ℕ
+rotl value bits = wrap (value * 2 ^ bits) + value / 2 ^ (64 - bits)
+
+-- Step 2, `round(acc, lane)`.
+abbrev pub round : (accumulator lane : ℕ) → ℕ
+round accumulator lane = wrap (rotl (wrap (accumulator + lane * prime_2)) 31 * prime_1)
+
+-- Step 3, `mergeAccumulator(acc, accN)`.
+abbrev pub merge_accumulator : (accumulator lane_accumulator : ℕ) → ℕ
+merge_accumulator accumulator lane_accumulator =
+    wrap (bit_xor accumulator (round 0 lane_accumulator) * prime_1 + prime_4)
+
+-- The four accumulators of steps 1 to 3.
+pub record Accumulators : Type 0 where
+  pub first : ℕ
+  pub second : ℕ
+  pub third : ℕ
+  pub fourth : ℕ
+
+-- Step 1, with seed 0.
+abbrev pub initial_accumulators : Accumulators
+initial_accumulators = record {
+  first = wrap (prime_1 + prime_2);
+  second = prime_2;
+  third = 0;
+  fourth = 2 ^ 64 - prime_1;
+}
+
+-- Each run of 8 bytes as its little-endian value; fewer than 8 at the end give none.
+abbrev pub lanes_of : List ℕ → List ℕ
+lanes_of (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ b5 ∷ b6 ∷ b7 ∷ rest) =
+    le_value [ b0, b1, b2, b3, b4, b5, b6, b7 ] ∷ lanes_of rest
+lanes_of _ = []
+
+-- Step 2: a round for each stripe of four lanes, one lane to each accumulator; fewer than four at the end give none.
+abbrev pub stripes : Accumulators → List ℕ → Accumulators
+stripes accumulators (lane_1 ∷ lane_2 ∷ lane_3 ∷ lane_4 ∷ rest) =
+    stripes
+      (record {
+        first = round accumulators.first lane_1;
+        second = round accumulators.second lane_2;
+        third = round accumulators.third lane_3;
+        fourth = round accumulators.fourth lane_4;
+      })
+      rest
+stripes accumulators _ = accumulators
+
+-- Step 3, its first line: the accumulators rotated and added.
+abbrev pub rotated_sum : Accumulators → ℕ
+rotated_sum accumulators =
+    wrap (rotl accumulators.first 1 + rotl accumulators.second 7 + rotl accumulators.third 12
+      + rotl accumulators.fourth 18)
+
+-- Step 3: the rotated sum, then each accumulator merged into it in turn.
+abbrev pub converged : Accumulators → ℕ
+converged accumulators =
+    merge_accumulator
+      (merge_accumulator
+        (merge_accumulator (merge_accumulator (rotated_sum accumulators) accumulators.first) accumulators.second)
+        accumulators.third)
+      accumulators.fourth
+
+-- Step 5, its last loop: each byte that remains.
+abbrev pub consume_bytes : ℕ → List ℕ → ℕ
+consume_bytes accumulator [] = accumulator
+consume_bytes accumulator (byte ∷ rest) =
+    consume_bytes (wrap (rotl (bit_xor accumulator (wrap (byte * prime_5))) 11 * prime_1)) rest
+
+-- Step 5, on the fewer than 32 bytes after the stripes: each run of 8 bytes, then one of 4 if that many remain, then
+-- each byte.
+abbrev pub consume : ℕ → List ℕ → ℕ
+consume accumulator (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ b5 ∷ b6 ∷ b7 ∷ rest) =
+    let lane = le_value [ b0, b1, b2, b3, b4, b5, b6, b7 ] in
+    consume (wrap (rotl (bit_xor accumulator (round 0 lane)) 27 * prime_1 + prime_4)) rest
+consume accumulator (b0 ∷ b1 ∷ b2 ∷ b3 ∷ rest) =
+    consume_bytes
+      (wrap (rotl (bit_xor accumulator (wrap (le_value [ b0, b1, b2, b3 ] * prime_1))) 23 * prime_2 + prime_3))
+      rest
+consume accumulator rest = consume_bytes accumulator rest
+
+-- Step 6.
+abbrev pub avalanche : ℕ → ℕ
+avalanche accumulator =
+    let first = wrap (bit_xor accumulator (accumulator / 2 ^ 33) * prime_2) in
+    let second = wrap (bit_xor first (first / 2 ^ 29) * prime_3) in
+    bit_xor second (second / 2 ^ 32)
+
+-- The XXH64, seed 0, of a list of bytes: steps 1 to 3 on its whole stripes, or `prime_5` alone for fewer than 32
+-- bytes, then its length added (step 4), the bytes after the stripes consumed (step 5) and the result mixed (step 6).
+abbrev pub xxh64 : List ℕ → ℕ
+xxh64 bytes =
+    let count = length bytes in
+    let start = cond (ltb count 32) prime_5 (converged (stripes initial_accumulators (lanes_of bytes))) in
+    avalanche (consume (wrap (start + count)) (drop (32 * (count / 32)) bytes))
