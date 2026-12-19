@@ -6,6 +6,7 @@
 mod case;
 mod case_module;
 mod counts;
+mod declarations;
 mod decode;
 #[cfg(test)]
 mod fixtures;
@@ -20,6 +21,7 @@ pub use case::{
 };
 pub use case_module::{PROJECT_FILE, case_module, module_name, root_module};
 pub use counts::Tally;
+pub use declarations::{CaseDeclarations, case_declarations};
 pub use decode::{ENTRY_POINT, read_case};
 pub use folder::{Entry, EntryRefusal, FolderError, Vector, read_folder};
 pub use rebuild::{NotRebuilt, Rules, agrees};

@@ -67,3 +67,8 @@ are on, and how many expected layouts match the layout that Agave's source gives
 flag rules in `docs/vectors.md`. It exits with status 1 only when it cannot list the folder.
 `vectors/tests/golden/stable-vm-serialization.txt` holds its output for the pinned vectors. The test that compares
 the two needs `RATTLE_SVM_VECTORS`, so it is marked ignored and runs with `cargo test -p vectors -- --include-ignored`.
+
+`read-vectors --declarations <folder>` prints instead, for each vector that it reads, a line: the name of its case
+module, how many declarations seam S7 (`docs/seams/cases.md`) fixes for that module, and the names of its claims,
+separated by spaces, all worked out from the case and not from the text of the module.
+

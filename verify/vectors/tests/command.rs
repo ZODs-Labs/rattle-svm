@@ -100,6 +100,26 @@ fn refuses_a_name_that_no_case_module_can_have_before_reading_it() {
     assert!(report.contains("\nrefused as a name that no case module can have: 1\n"));
 }
 
+/// Verifies RQ-VER-060.
+#[test]
+fn lists_no_declarations_for_a_vector_that_it_refuses() {
+    let folder = scratch_folder("declarations").unwrap();
+    fs::write(folder.join("a.fix"), b"").unwrap();
+    let output = Command::new(READ_VECTORS)
+        .arg("--declarations")
+        .arg(&folder)
+        .output()
+        .unwrap();
+    fs::remove_dir_all(&folder).unwrap();
+    assert!(output.status.success());
+    assert_eq!(String::from_utf8(output.stdout).unwrap(), "");
+    let unknown = Command::new(READ_VECTORS)
+        .args(["--other", "folder"])
+        .output()
+        .unwrap();
+    assert_eq!(unknown.status.code(), Some(1));
+}
+
 /// Verifies RQ-VER-025.
 #[test]
 fn prints_counts_of_zero_for_an_empty_folder() {
@@ -122,7 +142,7 @@ fn refuses_to_run_without_exactly_one_readable_folder() {
     let message = String::from_utf8(output.stderr).unwrap();
     assert_eq!(
         message,
-        "read-vectors: usage: read-vectors <folder of serialization vectors>\n"
+        "read-vectors: usage: read-vectors [--declarations] <folder of serialization vectors>\n"
     );
     let missing = Path::new("no-such-folder");
     let output = read_vectors(&[missing]).unwrap();

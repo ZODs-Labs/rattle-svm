@@ -1,7 +1,9 @@
 //! `read-vectors`: reads every entry of a folder of serialization vectors, and prints why each one
-//! it refused was refused, then the counts.
+//! it refused was refused, then the counts. With `--declarations` it prints instead, for each
+//! vector that it read, the name of its case module, how many declarations seam S7 fixes for it and
+//! the names of its claims.
 //!
-//! Usage: `read-vectors <folder>`, such as
+//! Usage: `read-vectors [--declarations] <folder>`, such as
 //! `"$RATTLE_SVM_VECTORS/test-vectors/stable/vm_serialization/fixtures"`; `verify/README.md` says more.
 
 use std::ffi::OsString;
@@ -9,7 +11,7 @@ use std::fmt;
 use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
-use vectors::{FolderError, Tally, read_folder};
+use vectors::{FolderError, Tally, case_declarations, module_name, read_folder};
 
 fn main() -> ExitCode {
     let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
@@ -23,11 +25,34 @@ fn main() -> ExitCode {
 }
 
 fn report(arguments: &[OsString]) -> Result<String, CommandError> {
-    let [folder] = arguments else {
-        return Err(CommandError::Usage);
-    };
+    match arguments {
+        [folder] => counts(Path::new(folder)),
+        [option, folder] if option == "--declarations" => declarations(Path::new(folder)),
+        _ => Err(CommandError::Usage),
+    }
+}
+
+fn declarations(folder: &Path) -> Result<String, CommandError> {
+    let lines: Vec<String> = read_folder(folder)
+        .map_err(CommandError::Folder)?
+        .into_iter()
+        .filter_map(|entry| entry.read.ok())
+        .map(|vector| {
+            let declarations = case_declarations(vector.case());
+            format!(
+                "{} {} {}\n",
+                module_name(&vector),
+                declarations.count,
+                declarations.claims.join(" ")
+            )
+        })
+        .collect();
+    Ok(lines.concat())
+}
+
+fn counts(folder: &Path) -> Result<String, CommandError> {
     let mut tally = Tally::default();
-    for entry in read_folder(Path::new(folder)).map_err(CommandError::Folder)? {
+    for entry in read_folder(folder).map_err(CommandError::Folder)? {
         match entry.read {
             Ok(vector) => tally.add_read(vector.case()),
             Err(refusal) => tally.add_refused(&entry.name, refusal.kind(), &refusal.to_string()),
@@ -58,7 +83,10 @@ enum CommandError {
 impl fmt::Display for CommandError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Usage => write!(f, "usage: read-vectors <folder of serialization vectors>"),
+            Self::Usage => write!(
+                f,
+                "usage: read-vectors [--declarations] <folder of serialization vectors>"
+            ),
             Self::Folder(error) => write!(f, "{error}"),
         }
     }

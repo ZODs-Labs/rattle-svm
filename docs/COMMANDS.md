@@ -27,6 +27,7 @@ that limiter, with a deadline.
 | Fetches the conformance vectors at the pinned commits and checks their tree hashes | `RATTLE_SVM_VECTORS=<folder outside every repository> verify/vectors/fetch` | The repository root. About a minute the first time, ten seconds after |
 | Tests the fetch against local repositories | `verify/vectors/test-fetch` | The repository root. About ten seconds |
 | Reads every serialization vector, or refuses it with a reason, and prints the counts | `cargo run --locked -p vectors --bin read-vectors -- "$RATTLE_SVM_VECTORS/test-vectors/stable/vm_serialization/fixtures"` | `verify/` |
+| Prints, for each serialization vector that the reader reads, the name of its case module, how many declarations seam S7 fixes for it, and its claims | `cargo run --locked -p vectors --bin read-vectors -- --declarations "$RATTLE_SVM_VECTORS/test-vectors/stable/vm_serialization/fixtures"` | `verify/` |
 | Tests the reader, its golden counts included | `cargo test --locked -p vectors -- --include-ignored` | `verify/`, with `RATTLE_SVM_VECTORS` set |
 
 Both are short POSIX `sh` wrappers around the Rust workspace in `tools/`, built with `--locked`.
