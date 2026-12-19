@@ -1,6 +1,6 @@
 # ADR-0005: A call to another program sends and fills the whole input, and a success ends with `finish`
 
-Status: Accepted
+Status: Accepted; ADR-0011 supersedes its input as one static, its layout of offsets, and its rows' input operands
 
 ## Context
 
