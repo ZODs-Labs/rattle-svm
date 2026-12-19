@@ -1,6 +1,6 @@
 # Program package
 
-Status: Written, not yet frozen. This document is seam S6. Once frozen, it changes only by an ADR.
+Status: Frozen. This document is seam S6, and changes only by an ADR.
 
 A program package is one example program on Solana with everything its guarantee is made of: the program, the claim
 it is held to, the proof, a witness and broken twins. `programs/<name>/` holds one. This document fixes a package's
