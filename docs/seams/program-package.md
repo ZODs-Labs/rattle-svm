@@ -68,14 +68,15 @@ checked).
 | Name | Type | What it is |
 |---|---|---|
 | `crates` | `List CrateCode` | Every crate of the program, as `IsVerified` takes them (Rattle's `CrateCode`, `rattle/logic/guarantees/src/Crates.antt`, lines 19 to 24) |
-| `main` | `FunctionId` | The id of `main` among their functions |
+| `main` | `FunctionId` | The id of `main` among their functions, clear of Rattle's built-in ids, which its link refuses (`rattle/logic/statements/src/Linking/Staged.antt`, lines 73 to 83): 31, as `rattle/logic/statements/tests/src/System/Exits.antt` uses, will do |
 
 Each function is MIR, written with `RattleLanguage.Syntax` and the builder `fn` of `RattleMachineTests.Build`
 (`rattle/logic/semantics/machine/tests/src/Build.antt`, line 70), as Rattle's MIR tests write one. Each is
-`abbrev pub`, so that a proof can see inside it, with one doc line that gives the Rattle source it stands for. A
-large program puts its functions in modules of their own below the root. `src/` holds no proof and no `Verifies`
-line, and mounts nothing of the package; it may mount `spec/solana` for a value of Solana's that the program reads,
-such as where a word lies in the loader's layout, so that the value is written once.
+`abbrev pub`, so that a proof can see inside it, with one doc line in prose that says what it does, never the Rattle
+source it stands for, which `tools/check-comments` refuses as commented-out code (ADR-0017). A large program puts its
+functions in modules of their own below the root. `src/` holds no proof and no `Verifies` line, and mounts nothing of
+the package; it may mount `spec/solana` for a value of Solana's that the program reads, such as where a word lies in
+the loader's layout, so that the value is written once.
 
 ## The claim, in `specs/`
 
@@ -240,6 +241,8 @@ promises that a run does not fault.
 
 - The names above are the seam's. A package may declare more, each `pub` only where another library uses it.
 - `data` is AnTT's reserved word and names nothing (`antt/docs/elaborator/s2-lexing-layout-mixfix.md`, line 19).
+- A module never has its library's name, such as `src/Counter.antt` in `Counter`: AnTT refuses it as unusable
+  (`antt/docs/packaging.md`, line 360). Each library's root is its `src/Lib.antt`.
 - Each `use` list names exactly what its module uses, since AnTT warns of a name that is brought in and not used.
 
 ## Examples
@@ -296,17 +299,17 @@ from RattleLanguage.Syntax use
 from RattleMachineTests.Build use fn
 from std.List use List, [], ◌∷◌
 
--- fn main() -> u8 { exit(1) }
+-- `main`: it exits with status 1, and makes no other call.
 abbrev pub exits_with_one : Function
 exits_with_one = fn [] (Ty.int u8) [ isize ] λ code.
     assign code (intrinsic (Intrinsic.system_call "exit") [ constant (Ty.int u8) 1 ]) ⨟ skip
 
 abbrev pub crates : List CrateCode
 crates = [
-  record { types = []; impls = []; functions = [ (0, exits_with_one) ]; statics = []; thread_locals = [] } ]
+  record { types = []; impls = []; functions = [ (31, exits_with_one) ]; statics = []; thread_locals = [] } ]
 
 abbrev pub main : FunctionId
-main = 0
+main = 31
 ```
 
 `programs/deny/specs/antt-project.json`:
@@ -420,8 +423,8 @@ TypeMismatch: in `guarantee`
 
 ## Sources
 
-- ADR-0001, ADR-0005, ADR-0008, ADR-0012, ADR-0014 and ADR-0015. `docs/ARCHITECTURE.md`, The folders and The
-  dependency rule; `docs/STANDARD.md`, sections 3, 8 and 15; `toolchain/README.md`, Cases and The patched copy; seam
+- ADR-0001, ADR-0005, ADR-0008, ADR-0012, ADR-0014, ADR-0015 and ADR-0017. `docs/ARCHITECTURE.md`, The folders and
+  The dependency rule; `docs/STANDARD.md`, sections 3, 8 and 15; `toolchain/README.md`, Cases and The patched copy; seam
   S3, `docs/seams/events-and-calls.md`, for `EndsByFinish` and the call table.
 - `anthropics/rattle` at `3237c1496bb7566637d2bacf51c67d8c984d4e56`: `rattle/logic/guarantees/src/Verified.antt`,
   `Guarantee.antt` and `Crates.antt`; `rattle/logic/semantics/machine/src/Machine.antt`;
