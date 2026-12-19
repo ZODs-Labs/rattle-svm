@@ -98,7 +98,10 @@ Rattle checkout is `/rattle`, read only, so a project mounts AnTT's library as `
 path. `FOLDER` is `/work`, read only, unless it lies in the checkout; then it runs at its own place under `/rattle`,
 since AnTT's library is made of links into the checkout's `third_party` folder. The cache is `/cache`: the folder
 that `ANTT_CACHE_DIR` names, which `antt-core` can then recheck, or else a new folder under `TMPDIR`, removed
-afterwards with the copies.
+afterwards with the copies. With `--mount-repository` before `FOLDER`, which `check-vectors` alone passes (ADR-0010), this
+repository is mounted too, read only, at `/repo`, so that the cases' project can mount the harness in
+`theory/conformance` by an absolute path. That mount is the working tree, which nothing here verifies, so
+`check-vectors` refuses to run while `theory/` or `spec/` holds a change; no tracked project file may name `/repo`.
 The verification costs about ten seconds, most of it the tree hash. The two that run many checks,
 `tests/run-antt.sh` and `check-cases`, verify the checkout once and set `RATTLE_CHECKED` to what `check-rattle`
 printed for their own calls, and `run-antt` skips the check while it equals the absolute path of `RATTLE_DIR`. It
@@ -121,7 +124,7 @@ as `--allow-native-ext nat`.
 | `toolchain/tests/measure.sh` | docker | 3 s |
 | `toolchain/tests/check-rattle.sh` | `RATTLE_DIR`; clones it under `TMPDIR` | 57 s |
 | `toolchain/tests/build-antt.sh` | `RATTLE_DIR`; clones it under `TMPDIR`, and runs a copy of this folder whose `antt.sha256` pins what a docker that records its calls and plays back a build log makes | 141 s |
-| `toolchain/tests/run-antt.sh` | `RATTLE_DIR`, and a `TOOLCHAIN_OUT` whose programs `antt.sha256` pins; changes only copies, under `TMPDIR` | 10 s |
+| `toolchain/tests/run-antt.sh` | `RATTLE_DIR`, and a `TOOLCHAIN_OUT` whose programs `antt.sha256` pins; changes only copies, under `TMPDIR`, and records the container's arguments with a docker of its own | 10 s |
 | `toolchain/tests/check-cases.sh` | Runs a copy of this folder whose `run-antt` and `check-rattle` are stubs, under `TMPDIR` | 1 s |
 | `toolchain/tests/false-proofs.sh` | `RATTLE_DIR`, `TOOLCHAIN_OUT` | 11 s |
 

@@ -1,6 +1,6 @@
 #!/bin/sh
-# run-antt FOLDER antt|antt-core [ARGUMENT...]: verifies the checkout, then runs the built program in FOLDER in the
-# build's image and exits with its status; toolchain/README.md gives the paths inside the container.
+# run-antt [--mount-repository] FOLDER antt|antt-core [ARGUMENT...]: verifies the checkout, runs the built program in
+# FOLDER in the build's image and exits with its status; toolchain/README.md gives the paths and /repo's option.
 # shellcheck source-path=SCRIPTDIR
 set -eu
 set -o pipefail
@@ -9,7 +9,13 @@ toolchain=$(cd "$(dirname "$0")" && pwd -P)
 # shellcheck source=host.sh
 . "$toolchain/host.sh"
 
-[ "$#" -ge 2 ] || refuse "usage: run-antt FOLDER antt|antt-core [ARGUMENT...]"
+repository=
+if [ "${1:-}" = --mount-repository ]; then
+  shift
+  repository="type=bind,src=$(cd "$toolchain/.." && pwd -P),dst=/repo,readonly"
+fi
+[ "$#" -ge 2 ] ||
+  refuse "usage: run-antt FOLDER antt|antt-core [ARGUMENT...], or run-antt --mount-repository FOLDER and the same"
 [ -d "$1" ] || refuse "$1 is not a folder."
 folder=$(cd "$1" && pwd -P)
 program=$2
@@ -65,6 +71,7 @@ docker run --rm --platform "$platform" --network none \
   --cpus="$container_cpus" --memory="$container_memory" --memory-swap="$container_memory" \
   --user "$(id -u):$(id -g)" --env HOME=/tmp --env ANTT_CACHE_DIR=/cache \
   --mount "type=bind,src=$folder,dst=/work,readonly" --mount "type=bind,src=$rattle,dst=/rattle,readonly" \
+  ${repository:+--mount} ${repository:+"$repository"} \
   --mount "type=bind,src=$own/bin,dst=/opt/antt,readonly" --mount "type=bind,src=$cache,dst=/cache" \
   --mount "type=bind,src=$toolchain/measure,dst=/opt/toolchain/measure,readonly" \
   --workdir "$workdir" "$base" /opt/toolchain/measure "/opt/antt/$program" "$@" || status=$?

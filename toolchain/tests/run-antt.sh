@@ -1,6 +1,6 @@
 #!/bin/sh
-# Shows that run-antt runs only the pinned programs of a build of this pin, passes on their exit status, and keeps its
-# cache where asked. It needs RATTLE_DIR and TOOLCHAIN_OUT, and changes only copies, under TMPDIR.
+# Shows that run-antt runs only the pinned programs of this pin's build, passes on their status, keeps its cache where
+# asked and mounts /repo only when asked. It needs RATTLE_DIR and TOOLCHAIN_OUT, and changes only copies, under TMPDIR.
 # shellcheck source-path=SCRIPTDIR
 set -eu
 set -o pipefail
@@ -73,6 +73,49 @@ mkdir "$work/repo"
 cp -R "$(cd "$tests/.." && pwd -P)" "$work/repo/toolchain"
 printf 'linux/none  %064d  antt\nlinux/none  %064d  antt-core\n' 0 0 >"$work/repo/toolchain/antt.sha256"
 
+# A docker that answers `version` as docker does here, and for `run` keeps its arguments, one a line, in the file that
+# DOCKER_ARGUMENTS names, so that a check can read the container's mounts.
+mkdir "$work/recording-docker"
+platform=$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')
+# shellcheck disable=SC2016
+printf '#!/bin/sh\ncase $1 in\n  version) echo %s ;;\n  run) shift; printf "%%s\\n" "$@" >"$DOCKER_ARGUMENTS"; %s ;;\nesac\n' \
+  "$platform" "echo 'measure: exit 0, wall 0.0 s'" >"$work/recording-docker/docker"
+chmod +x "$work/recording-docker/docker"
+ours=$(cd "$tests/../.." && pwd -P)
+
+# recorded_arguments NAME OPTION...: runs run-antt with OPTION... and the docker above, keeping the container's
+# arguments in $work/NAME.
+recorded_arguments() {
+  name=$1
+  shift
+  PATH="$work/recording-docker:$PATH" DOCKER_ARGUMENTS="$work/$name" \
+    "$run_antt" "$@" "$work/accepted" antt check src >/dev/null 2>&1
+}
+
+# mounts_this_repository_read_only_when_asked: with the option, the container mounts this repository read only at
+# /repo, and its other arguments are those of the call without the option, but for the folder that each call makes
+# for its copies; without it, nothing is at /repo.
+mounts_this_repository_read_only_when_asked() {
+  recorded_arguments plain-call && recorded_arguments repository-call --mount-repository || return 1
+  ! grep -q 'dst=/repo' "$work/plain-call" || return 1
+  mount="type=bind,src=$ours,dst=/repo,readonly"
+  [ "$(grep -B1 -F -x -e "$mount" "$work/repository-call" | head -1)" = --mount ] || return 1
+  awk -v mount="$mount" '$0 == "--mount" { held = 1; next }
+    held { held = 0; if ($0 != mount) print "--mount" } $0 != mount { print }' "$work/repository-call" |
+    sed -E 's|/run-antt\.[A-Za-z0-9]+/|/COPIES/|' >"$work/without-repository"
+  sed -E 's|/run-antt\.[A-Za-z0-9]+/|/COPIES/|' "$work/plain-call" >"$work/plain-call-copies"
+  diff "$work/plain-call-copies" "$work/without-repository" | sed 's/^/     /'
+  cmp -s "$work/plain-call-copies" "$work/without-repository"
+}
+
+# finds_no_repository_without_the_option: a project of this repository, named by its path under /repo, is not there.
+finds_no_repository_without_the_option() {
+  status=0
+  "$run_antt" "$work/accepted" antt check --no-cache /repo/toolchain/tests/false-proofs/hole/twin/src \
+    >/dev/null 2>&1 || status=$?
+  [ "$status" -ne 0 ]
+}
+
 copy_of_build other-pin && sed 's/^commit .*/commit 0000000000000000000000000000000000000000/' "$out/rattle.rev" \
   >"$work/other-pin/rattle.rev"
 copy_of_build changed-program && printf 'x' >>"$work/changed-program/bin/antt"
@@ -114,4 +157,12 @@ check "a folder of the Rattle checkout runs at its place, where its links resolv
   exits_with 0 "$run_antt" "$rattle/antt/lib" antt check --no-cache src/Path.antt
 check "a check leaves its cache in ANTT_CACHE_DIR" keeps_its_cache_where_asked
 check "without ANTT_CACHE_DIR, nothing is left in TOOLCHAIN_OUT or TMPDIR" leaves_nothing_behind
+# Verifies RQ-VER-061.
+check "with --mount-repository, a project of this repository is checked under /repo" exits_with 0 \
+  "$run_antt" --mount-repository "$work/accepted" antt check --no-cache /repo/toolchain/tests/false-proofs/hole/twin/src
+# Verifies RQ-VER-061.
+check "without it, nothing of this repository is under /repo" finds_no_repository_without_the_option
+# Verifies RQ-VER-061.
+check "it mounts this repository read only at /repo, and changes no other argument" \
+  mounts_this_repository_read_only_when_asked
 finish
