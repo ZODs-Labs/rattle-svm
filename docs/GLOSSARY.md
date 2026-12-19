@@ -52,6 +52,7 @@ and NASA, keep their usual meaning and are not listed.
 | Lamport | Solana's smallest unit of its native token: 0.000000001 SOL [2] |
 | Land | To fast-forward the main branch to a branch whose checks and checker have passed |
 | Lane | One line of work, on a branch of its own, that runs beside others |
+| Layout | The read-only static that the Solana loader gives beside a program's input: a list of the input's statics, and for each position pointers to its account's fields and data and the size of its data when the instruction began. ADR-0011 |
 | Linked program | Rattle's `Program`: the crates of a build linked with a `main`, which `IsVerified` judges [8] |
 | Loader | What a platform gives a linked program as its input, as more statics. Rattle's `Loader` has `may_give`, `statics` and `exports` [8] |
 | Loader twin | A copy of a case whose input is edited into one that no validator gives, so the loader must refuse it. Its counterpart, a comparator twin, puts one recorded value off by one, so its comparator must refuse it. Seam S7 lists both |
@@ -65,6 +66,7 @@ and NASA, keep their usual meaning and are not listed.
 | Owner | The person who decides for the project: what is published, what is spent, and when a milestone starts or passes |
 | Patch | A numbered change to Rattle, one concern each, with its reason at the top, kept in `toolchain/` |
 | Pin | To fix a dependency at one exact commit, version or hash, and check it before use |
+| Placement | Where each static lies in memory. Rattle lets a run pick any placement that its allocation admits, and a guarantee holds for every one [11]. Solana's is where Agave puts the statics of a program's input (ADR-0011) |
 | Platform | What Rattle's logic needs to know about where a program runs: a target, limits and a call table [8], and a loader. Linux is the one Rattle ships [8]. We add Solana |
 | Port | An interface that the core of a design owns, behind which adapters connect outside things |
 | Program | A Solana program: code on Solana that interprets the instructions sent to it [2]. Rattle's own sense of the word is the linked program |
@@ -74,6 +76,7 @@ and NASA, keep their usual meaning and are not listed.
 | Rattle | Anthropic's verified, Rust-like language and its compiler, `anthropics/rattle`, pinned to one commit |
 | Reference backend | The backend written in AnTT, from Rattle's bootstrap backend, that carries the proof. How it is built is ADR-0004 (open) |
 | Reference run | A run of a program's MIR in Rattle's interpreter, whose events the run of its `.so` must match |
+| Region | A range of the VM's addresses that one piece of memory fills, writable or not. Agave gives a program its input as several: pieces of its serialized buffer, and each account's data [12] |
 | Requirement | One testable sentence with "shall", with an ID, a parent, a hazard, a tier and a method. Numbered by area, such as `RQ-PLAT-001` |
 | `requires` | A contract's clause about what must hold when a function is called |
 | `Runner` | The port behind which `verify/` runs a built program |
@@ -122,3 +125,8 @@ and NASA, keep their usual meaning and are not listed.
 9. The same commit: `rattle/docs/REFERENCE.md`, A crate.
 10. `anza-xyz/agave` at tag `v4.5.0`, commit `889c59a6add6f8f9ee10aa604d8efd93cd788353`: `svm/doc/spec.md`,
     Introduction.
+11. `anthropics/rattle` at `3237c1496bb7566637d2bacf51c67d8c984d4e56`:
+    `rattle/logic/semantics/machine/src/Statics.antt`, `Placement`, and `rattle/logic/semantics/memory/src/Memory.antt`,
+    `allocate`.
+12. `anza-xyz/agave` at tag `v4.5.0`, commit `889c59a6add6f8f9ee10aa604d8efd93cd788353`:
+    `program-runtime/src/serialization.rs`, `Serializer`.
