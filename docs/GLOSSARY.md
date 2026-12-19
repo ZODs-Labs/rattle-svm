@@ -15,12 +15,13 @@ and NASA, keep their usual meaning and are not listed.
 | Attack | A review in which fresh agents try to break what a milestone built. Each milestone ends with one |
 | Backend | The part of the compiler that turns MIR into machine code. We plan two: the reference backend and the fast backend |
 | Bazel | The build system that Rattle uses to verify a crate. Rattle says to go by its exit status [9] |
+| Benchmark case | One run that a program's spec in the benchmark fixes: a request, and how its run must end, as trace lines a success prints or the error class of a refusal. Kept in `verify/bench/specs/` (ADR-0018). Not a conformance case |
 | Bootstrap backend | Rattle's small backend in AnTT, with a proof, that compiles the Rattle compiler for the first time. Described in `rattle/bootstrap/BACKEND.md` |
 | Broken twin | An edited copy of a program that must fail to prove, each for its own reason. It shows that a guarantee depends on the code it is about |
 | Cache | The results of earlier AnTT checks, kept for reuse. `antt check` trusts it; a check with `--no-cache` uses none [5] |
 | Call table | The system-call table of a platform: for each system call's name, a row that says what memory it touches and which replies it may give |
 | Call to another program | A request by one program that the runtime run another. Solana's documents call it a cross-program invocation [2]. In our model it is the invoke event |
-| Case | One conformance vector written as AnTT data, with claims about our model on it, each decided by evaluation. Written afresh for each run and never kept, since it copies the vector's data. Seam S7 is their format. Not the cases of `toolchain/check-cases`, each a broken twin beside its harmless twin and the reason it must be refused |
+| Case | One conformance vector written as AnTT data, with claims about our model on it, each decided by evaluation. Written afresh for each run and never kept, since it copies the vector's data. Seam S7 is their format. Not the cases of `toolchain/check-cases`, each a broken twin beside its harmless twin and the reason it must be refused, nor a benchmark case |
 | Checker | The reviewer of a branch, who did not write it and reads it against the standard. This is peer review, not independent verification and validation |
 | Claim | A statement that something about a program, a proof or the compiler is true. Every public claim names its tier and is listed with its evidence |
 | Commit | A git commit. Its message follows the Commits section of the standard. Only git's word: the event at the end of a successful run is the finish event |
@@ -34,6 +35,10 @@ and NASA, keep their usual meaning and are not listed.
 | Elaborator | The part of AnTT that turns source into core terms for the kernel. AnTT trusts it to produce the intended statement [5] |
 | ELF | Executable and Linkable Format: the file format of a built program, the `.so` |
 | `ensures` | A contract's clause about what holds when a function returns |
+| Encoder | The part of the benchmark that writes a spec's instruction in an entrant's own bytes, such as a leading opcode |
+| Entrant | An author whose programs the benchmark measures, with one toolchain, from code fetched at a pinned commit, such as rosetta's Rust programs (ADR-0018) |
+| Entry | One entrant's program for one program of the suite |
+| Error class | What a refusal means in the benchmark, such as `read-only` or `wrong-owner`, whatever number the entry gives it. `verify/bench/specs/README.md` lists them |
 | Event | One entry in a run's trace. In Rattle's semantics a system call's request and its reply are each an event [8] |
 | Fast backend | The optimizing backend, written in Rattle. It is checked against the reference backend on every build |
 | Finding | A fault that a checker or an attacker reports. Once confirmed, it is recorded as a nonconformance |
@@ -41,8 +46,10 @@ and NASA, keep their usual meaning and are not listed.
 | Firedancer | A Solana validator, `firedancer-io/firedancer`. Its project publishes the conformance vectors |
 | Frame | The memory that one call of a function uses for its locals |
 | Front end | The part of Rattle's compiler that lowers source to MIR, which is trusted, since proofs are about the MIR it gives [6] |
+| Gate | The benchmark's rule that an entry is measured only if it ends every benchmark case of its program's spec as the case says |
 | Generated logic | `rattle/logic/generated`, the library with which Rattle's compiler states a crate theorem. At the pin it gives a crate Linux's signatures and input (ADR-0012) [13] |
 | Golden file | A recorded expected output, such as an ELF file or a trace, that a test compares byte for byte |
+| Group | A set of the suite's programs that do about as much: micro and core today. Not a tier, which is a claim's evidence |
 | Guarantee | A contract proved of a program, with its assumptions. What a proof lets a reader rely on |
 | Hand-in | A lane's report when its ticket is done: what it ran, what that printed, and what is not done |
 | Hazard | A way the project's output could harm a user, with its cause and its control. Numbered `HZ-1` and up |
@@ -93,6 +100,7 @@ and NASA, keep their usual meaning and are not listed.
 | Simulator | The program in `verify/` that runs a built `.so` on given accounts and prints its trace |
 | `.so` | The ELF file of a built program: a shared library, in the words of sBPF's documents [7] |
 | Static | In Rattle's MIR, a piece of memory with an id, a type, an initial value and a flag that says whether it is writable. A loader gives a linked program's input as more statics [8] |
+| Suite | The programs the benchmark measures, with their specs and benchmark cases, as one commit of `verify/bench/specs/` holds them |
 | SVM | The Solana Virtual Machine: the parts of a validator that execute transactions, as Agave names them [10]. Never our library, which is the svm library |
 | svm library | `library/svm/`, the Rattle crate that programs use. Never the Solana Virtual Machine |
 | SWE | A numbered requirement of NPR 7150.2D, such as SWE-052 |
