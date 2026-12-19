@@ -1,0 +1,168 @@
+-- Facts about `invoke`'s row on the hand-built input of `Requests`: what the call loads, sends and fills, what it
+-- accepts, and which replies it allows, each beside a request or reply that no validator gives and the row refuses.
+-- Lines are of Agave v4.5.0's program-runtime/src/cpi.rs unless another file is named.
+
+from RattleIntegers.Integer use negsuc, pos
+from RattleLanguage.Options use repeat
+from RattleLanguage.Syntax use u32, u64
+from RattleLanguage.Value use Value, int, ptr
+from Solana.Invoke use accepts_invoke, callee_of, invoke_allows
+from Solana.Table use invoke_row
+from SolanaTests.CallRules use AllowsAPayment, RefusesAWrittenKey
+from SolanaTests.Requests use
+    as_bytes, at, entries, grown_by, invoke_request, invoked, layout, metas, no_seeds, one_key_twice,
+    program_written, read_only_data, read_only_data_written, read_only_paid, sent_with, shrunk_invoked, statics,
+    statics_buffers, statics_in_memory, with_word, words, writable_data
+from std.Bool use false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use none, some
+from std.Path use refl, ◌≡◌
+
+-- The program's place, 2; then a pointer and a size for the metas, the instruction data, the seeds and the layout.
+abbrev operands : List Value
+operands =
+    [ int u32 (pos 2), ptr (at 5000), int u64 (pos 8), ptr (at 6000), int u64 (pos 1), ptr (at 7000),
+      int u64 (pos 1), ptr (at 8000), int u64 (pos 248) ]
+
+-- ---- What the call loads, sends and fills
+
+-- It loads the layout's two counts, then the list of the input's statics that follows them.
+-- Verifies RQ-PLAT-009.
+loads_the_layouts_list : (invoke_row.header operands ≡ record { start = at 8000; size = 16 })
+    × (invoke_row.list (as_bytes (words [ 4, 3 ])) operands ≡ record { start = at 8016; size = 64 })
+loads_the_layouts_list = (refl, refl)
+
+-- Its request shows the program's place and each size; it sends the metas, instruction data, seeds, layout and each
+-- static of the input, and fills each static of the input.
+-- Verifies RQ-PLAT-009.
+sends_and_fills_the_input : invoke_row.footprint (as_bytes (words [ 4, 3 ])) statics_in_memory operands
+    ≡ some (record {
+        arguments = [ 2, 8, 1, 1, 248, 264, 4, 4, 0 ];
+        sent =
+            [ record { start = at 5000; size = 8 }, record { start = at 6000; size = 1 },
+              record { start = at 7000; size = 1 }, record { start = at 8000; size = 248 } ]
+            ++ statics_buffers;
+        filled = statics_buffers;
+      })
+sends_and_fills_the_input = refl
+
+-- A call of a place past the layout's places has no footprint: the runtime routine names the callee by its place.
+-- Verifies RQ-PLAT-016.
+a_place_past_the_layout_is_undefined : invoke_row.footprint (as_bytes (words [ 4, 3 ])) statics_in_memory
+      [ int u32 (pos 3), ptr (at 5000), int u64 (pos 8), ptr (at 6000), int u64 (pos 1), ptr (at 7000),
+        int u64 (pos 1), ptr (at 8000), int u64 (pos 248) ]
+    ≡ none
+a_place_past_the_layout_is_undefined = refl
+
+-- A claim reads the program called from the request: the key at its place.
+-- Verifies RQ-PLAT-009.
+calls_the_program_at_its_place : callee_of (invoked (pos 0) statics) ≡ repeat 32 3
+calls_the_program_at_its_place = refl
+
+-- ---- What the call accepts
+
+-- Verifies RQ-PLAT-009.
+accepts_the_request : accepts_invoke invoke_request.sent ≡ true
+accepts_the_request = refl
+
+-- One place named twice, as a writable and as a signer, is one account.
+-- Verifies RQ-PLAT-009.
+accepts_a_place_named_twice : accepts_invoke (sent_with [ 0, 0, 1, 0, 0, 0, 0, 1 ] [ 9 ] no_seeds) ≡ true
+accepts_a_place_named_twice = refl
+
+-- A flag above 1 fails the call: lines 843 to 847.
+-- Verifies RQ-PLAT-016.
+refuses_a_flag_of_two : accepts_invoke (sent_with [ 0, 0, 2, 0 ] [ 9 ] no_seeds) ≡ false
+refuses_a_flag_of_two = refl
+
+-- Verifies RQ-PLAT-016.
+refuses_a_part_of_a_meta : accepts_invoke (sent_with [ 0, 0, 1, 0, 1 ] [ 9 ] no_seeds) ≡ false
+refuses_a_part_of_a_meta = refl
+
+-- A meta's place lies among the input's places.
+-- Verifies RQ-PLAT-016.
+refuses_a_place_past_the_layout : accepts_invoke (sent_with [ 3, 0, 0, 0 ] [ 9 ] no_seeds) ≡ false
+refuses_a_place_past_the_layout = refl
+
+-- Two entries named in one call that show one key: Agave would find one account for both (Agave v4.5.0,
+-- program-runtime/src/invoke_context.rs, lines 413 to 424).
+-- Verifies RQ-PLAT-016.
+refuses_two_entries_with_one_key : accepts_invoke
+      (metas ∷ [ 9 ] ∷ no_seeds ∷ layout ∷ [ one_key_twice, writable_data, read_only_data, [] ])
+    ≡ false
+refuses_two_entries_with_one_key = refl
+
+-- `MAX_INSTRUCTION_DATA_LEN`, 10,240 bytes, checked at line 215.
+-- Verifies RQ-PLAT-016.
+bounds_the_instruction_data : (accepts_invoke (sent_with metas (repeat 10240 0) no_seeds) ≡ true)
+    × (accepts_invoke (sent_with metas (repeat 10241 0) no_seeds) ≡ false)
+bounds_the_instruction_data = (refl, refl)
+
+-- `MAX_SIGNERS`, 16 sets of seeds, checked at line 749.
+-- Verifies RQ-PLAT-016.
+bounds_the_signers : (accepts_invoke (sent_with metas [ 9 ] (16 ∷ repeat 16 0)) ≡ true)
+    × (accepts_invoke (sent_with metas [ 9 ] (17 ∷ repeat 17 0)) ≡ false)
+bounds_the_signers = (refl, refl)
+
+-- `MAX_SEEDS`, 16 seeds in a set, checked at line 761.
+-- Verifies RQ-PLAT-016.
+bounds_the_seeds : (accepts_invoke (sent_with metas [ 9 ] (1 ∷ 16 ∷ repeat 16 0)) ≡ true)
+    × (accepts_invoke (sent_with metas [ 9 ] (1 ∷ 17 ∷ repeat 17 0)) ≡ false)
+bounds_the_seeds = (refl, refl)
+
+-- `MAX_SEED_LEN`, 32 bytes, solana-address 2.9.0, src/syscalls.rs, line 417.
+-- Verifies RQ-PLAT-016.
+bounds_a_seed : (accepts_invoke (sent_with metas [ 9 ] ([ 1, 1, 32 ] ++ repeat 32 0)) ≡ true)
+    × (accepts_invoke (sent_with metas [ 9 ] ([ 1, 1, 33 ] ++ repeat 33 0)) ≡ false)
+bounds_a_seed = (refl, refl)
+
+-- ---- Which replies it allows
+
+-- Verifies RQ-PLAT-009.
+allows_a_payment : AllowsAPayment invoke_allows
+allows_a_payment = refl
+
+-- Agave never answers an invoke that succeeds with nothing changed but 0: line 1090.
+-- Verifies RQ-PLAT-016.
+allows_nothing_changed : (invoke_allows (invoked (pos 0) statics) ≡ true)
+    × (invoke_allows (invoked (pos 1) statics) ≡ false)
+allows_nothing_changed = (refl, refl)
+
+-- A failed call never replies (lines 1044 and 1045; program-runtime/src/vm.rs, lines 478 to 482). The row allows the
+-- error that fills nothing, which every row must, and no other.
+-- Verifies RQ-PLAT-016.
+allows_one_error : (invoke_allows (invoked (negsuc 0) []) ≡ true)
+    × (invoke_allows (invoked (negsuc 1) []) ≡ false)
+    × (invoke_allows (invoked (negsuc 0) statics) ≡ false)
+allows_one_error = (refl, refl, refl)
+
+-- Verifies RQ-PLAT-016.
+refuses_a_written_key : RefusesAWrittenKey invoke_allows
+refuses_a_written_key = refl
+
+-- Only an account that a meta makes writable is written back: lines 1057 to 1066, and line 1250.
+-- Verifies RQ-PLAT-016.
+refuses_a_read_only_account_changed : (invoke_allows (invoked (pos 0) read_only_paid) ≡ false)
+    × (invoke_allows (invoked (pos 0) read_only_data_written) ≡ false)
+    × (invoke_allows (invoked (pos 0) program_written) ≡ false)
+refuses_a_read_only_account_changed = (refl, refl, refl)
+
+-- An account grows by `MAX_PERMITTED_DATA_INCREASE` at most, past its size when the instruction began: lines 1409 to
+-- 1416.
+-- Verifies RQ-PLAT-016.
+bounds_the_growth : (invoke_allows (invoked (pos 0) (grown_by 10240)) ≡ true)
+    × (invoke_allows (invoked (pos 0) (grown_by 10241)) ≡ false)
+bounds_the_growth = (refl, refl)
+
+-- A reply fills each static of the input, and no other.
+-- Verifies RQ-PLAT-016.
+refuses_a_static_short : invoke_allows (invoked (pos 0) [ entries, writable_data, read_only_data ]) ≡ false
+refuses_a_static_short = refl
+
+-- The data that a named account held past its size as sent may change: Agave may zero it, lines 1294 to 1311 and 1426
+-- to 1431. Its data before that may not.
+-- Verifies RQ-PLAT-016.
+allows_spare_data_changed : (invoke_allows
+        (shrunk_invoked [ with_word 168 2 entries, writable_data, [ 20, 21, 0, 0 ], [] ]) ≡ true)
+    × (invoke_allows (shrunk_invoked [ with_word 168 2 entries, writable_data, [ 0, 21, 22, 23 ], [] ]) ≡ false)
+allows_spare_data_changed = (refl, refl)

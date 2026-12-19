@@ -1,13 +1,16 @@
 -- Facts about the Solana model, checked by AnTT: each value or rule pinned by evaluation, beside a fact that the pin
--- refuses it changed. `Pins` and `Rules` state each pin once, for the broken twins too, and `Inputs` holds the
--- hand-built inputs that the facts share.
+-- refuses it changed. `Pins`, `Rules` and `CallRules` state each pin once, for the broken twins too, and `Inputs` and
+-- `Requests` hold the hand-built inputs and calls that the facts share.
 
 pub mod Pins
 pub mod Inputs
 pub mod Rules
+pub mod Requests
+pub mod CallRules
 mod Target
 mod Giving
 mod Compiling
 mod Layouts
 mod Statics
 mod Admission
+mod Invoking

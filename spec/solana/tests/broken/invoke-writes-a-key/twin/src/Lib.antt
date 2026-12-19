@@ -1,0 +1,39 @@
+-- `invoke`'s row with an account's owner named again among the parts that the callee may write, which changes nothing.
+-- The predicate that pins the refusal of a written key must accept it.
+
+from Prim.Native.Nat use ℕ, ◌+◌
+from RattleDenotation.Platform use Exchange
+from RattleIntegers.Integer use negsuc, pos
+from RattleLanguage.Options use all, any, without
+from Solana.Invoke use
+    Meta, Place, held_in, is_between, is_spare_part, is_writable_part, metas_in, places_of, size_fits, statics_agree
+from SolanaTests.CallRules use RefusesAWrittenKey
+from native.Bool use eqb
+from native.List use length
+from std.Bool use Bool, false, ◌&&◌, ◌||◌
+from std.List use List, ◌∷◌
+from std.Path use refl
+
+abbrev with_the_owner_again : Place → (address : ℕ) → Bool
+with_the_owner_again it address = is_between it.owner (it.owner + 32) address || is_writable_part it address
+
+abbrev writes_keys_back : (sent received : List (List ℕ)) → Bool
+writes_keys_back (metas ∷ _ ∷ _ ∷ layout ∷ statics) received =
+    let older = held_in layout statics in
+    let newer = held_in layout received in
+    let named = places_of layout (metas_in metas) in
+    let writable = places_of layout (without (λ (it : Meta). eqb it.is_writable 0) (metas_in metas)) in
+    let may_differ : ℕ → Bool = λ address.
+      any (λ (it : Place). with_the_owner_again it address) writable
+      || any (λ (it : Place). is_spare_part older it address) named in
+    statics_agree may_differ older received && all (size_fits older newer) writable
+writes_keys_back _ _ = false
+
+abbrev allows_keys : Exchange → Bool
+allows_keys call = elim call.result [
+  | pos code ↦ eqb code 0 && writes_keys_back call.request.sent call.received
+  | negsuc code ↦ eqb code 0 && eqb (length call.received) 0
+]
+
+refuses_a_written_key : RefusesAWrittenKey allows_keys
+refuses_a_written_key = refl

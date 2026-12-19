@@ -1,0 +1,17 @@
+-- What a fact about a row's replies pins, stated once for any `allows`, so that the facts state it of the row and each
+-- broken twin in tests/broken states the same of its edited one.
+
+from RattleDenotation.Platform use Exchange
+from RattleIntegers.Integer use pos
+from SolanaTests.Requests use invoked, key_written, paid
+from std.Bool use Bool, false, true
+from std.Path use ◌≡◌
+
+-- `invoke`'s reply may not write back a key: Agave writes back an account's lamports, owner, size and data alone
+-- (Agave v4.5.0, program-runtime/src/cpi.rs, lines 1392 to 1471).
+abbrev pub RefusesAWrittenKey : (Exchange → Bool) → Type 0
+RefusesAWrittenKey allows = allows (invoked (pos 0) key_written) ≡ false
+
+-- `invoke`'s reply may pay a writable account and change its data.
+abbrev pub AllowsAPayment : (Exchange → Bool) → Type 0
+AllowsAPayment allows = allows (invoked (pos 0) paid) ≡ true

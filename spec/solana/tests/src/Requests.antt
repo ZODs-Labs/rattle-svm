@@ -1,0 +1,152 @@
+-- Hand-built requests and replies of Solana's calls, which the facts and the broken twins share. The input has three
+-- places: a writable signer, a read-only account and the program called, whose entries lie in one static at 1000 and
+-- whose data lie in statics at 2000, 3000 and 4000. The addresses are made up; the rows read only the layout.
+
+from Prim.Native.Nat use ℕ, ◌+◌
+from Prim.Native.String use String
+from RattleDenotation.Platform use Buffer, Exchange, SystemRequest
+from RattleIntegers.Integer use pos, ℤ
+from RattleLanguage.Bytes use Bytes, from_list
+from RattleLanguage.Options use repeat
+from RattleLanguage.Value use Pointer, byte, no_provenance
+from Solana.Serialization use le8
+from native.List use drop, length, take
+from std.List use List, [], map, ◌++◌, ◌∷◌
+
+-- ---- Building bytes
+
+abbrev pub words : List ℕ → List ℕ
+words [] = []
+words (word ∷ rest) = le8 word ++ words rest
+
+-- Bytes in memory with no provenance, as a call's header or list.
+abbrev pub as_bytes : List ℕ → Bytes
+as_bytes numbers = from_list (map (λ n. byte n no_provenance) numbers)
+
+abbrev pub at : (address : ℕ) → Pointer
+at address = record { address = address; provenance = no_provenance }
+
+-- The bytes with the 8-byte word at `offset` replaced.
+abbrev pub with_word : (offset value : ℕ) → List ℕ → List ℕ
+with_word offset value bytes = take offset bytes ++ (le8 value ++ drop (offset + 8) bytes)
+
+abbrev pub with_byte : (offset value : ℕ) → List ℕ → List ℕ
+with_byte offset value bytes = take offset bytes ++ (value ∷ drop (offset + 1) bytes)
+
+-- An account's entry up to its data: the marker, the signer, writable and executable flags, 4 bytes of padding, the
+-- key and the owner, each one byte repeated, then the lamports and the data's size.
+abbrev pub entry : (signer writable key owner lamports size : ℕ) → List ℕ
+entry signer writable key owner lamports size =
+    [ 255, signer, writable, 0, 0, 0, 0, 0 ] ++ repeat 32 key ++ repeat 32 owner ++ le8 lamports ++ le8 size
+
+-- ---- The input
+
+-- Place 0 at 1000, a writable signer of 4 bytes; place 1 at 1088, read-only, of 4 bytes; place 2 at 1176, the program.
+abbrev pub entries : List ℕ
+entries = entry 1 1 1 7 5 4 ++ entry 0 0 2 7 6 4 ++ entry 0 0 3 9 1 0
+
+-- The same, with place 1's entry showing place 0's key.
+abbrev pub one_key_twice : List ℕ
+one_key_twice = entry 1 1 1 7 5 4 ++ entry 0 0 1 7 6 4 ++ entry 0 0 3 9 1 0
+
+abbrev pub writable_data : List ℕ
+writable_data = [ 10, 11, 12, 13 ]
+
+abbrev pub read_only_data : List ℕ
+read_only_data = [ 20, 21, 22, 23 ]
+
+-- Each place's entry, key, owner, lamports, data's size and data, and its data's size when the instruction began.
+abbrev pub layout : List ℕ
+layout = words
+    [ 4, 3, 1000, 264, 2000, 4, 3000, 4, 4000, 0,
+      1000, 1008, 1040, 1072, 1080, 2000, 4,
+      1088, 1096, 1128, 1160, 1168, 3000, 4,
+      1176, 1184, 1216, 1248, 1256, 4000, 0 ]
+
+abbrev pub statics : List (List ℕ)
+statics = [ entries, writable_data, read_only_data, [] ]
+
+-- ---- `invoke`
+
+-- Place 0, writable and a signer, and place 1, read-only.
+abbrev pub metas : List ℕ
+metas = [ 0, 0, 1, 1, 1, 0, 0, 0 ]
+
+abbrev pub no_seeds : List ℕ
+no_seeds = [ 0 ]
+
+abbrev pub sent_with : (metas instruction seeds : List ℕ) → List (List ℕ)
+sent_with named instruction seeds = named ∷ instruction ∷ seeds ∷ layout ∷ statics
+
+-- A call of the program at place 2 with one byte of instruction data.
+abbrev pub invoke_request : SystemRequest
+invoke_request = record {
+  name = "invoke";
+  arguments = [ 2, 8, 1, 1, 248, 264, 4, 4, 0 ];
+  sent = sent_with metas [ 9 ] no_seeds;
+}
+
+abbrev pub invoked : (result : ℤ) (received : List (List ℕ)) → Exchange
+invoked result received = record { request = invoke_request; received = received; result = result }
+
+-- The callee moved a lamport to place 0 and changed its data's last byte.
+abbrev pub paid : List (List ℕ)
+paid = [ with_byte 72 6 entries, [ 10, 11, 12, 99 ], read_only_data, [] ]
+
+-- The callee changed a byte of place 0's key.
+abbrev pub key_written : List (List ℕ)
+key_written = [ with_byte 8 0 entries, writable_data, read_only_data, [] ]
+
+-- The callee changed the lamports of place 1, which the call passed read-only.
+abbrev pub read_only_paid : List (List ℕ)
+read_only_paid = [ with_byte 160 7 entries, writable_data, read_only_data, [] ]
+
+-- The callee changed the data of place 1.
+abbrev pub read_only_data_written : List (List ℕ)
+read_only_data_written = [ entries, writable_data, [ 20, 21, 22, 0 ], [] ]
+
+-- Place 0's data grew by `growth` bytes, which no static holds.
+abbrev pub grown_by : (growth : ℕ) → List (List ℕ)
+grown_by growth = [ with_word 80 (4 + growth) entries, writable_data, read_only_data, [] ]
+
+-- The callee changed the lamports of the program's account, which no meta names.
+abbrev pub program_written : List (List ℕ)
+program_written = [ with_byte 248 2 entries, writable_data, read_only_data, [] ]
+
+-- Before the call, the program shrank place 1's data to 2 bytes, so its last 2 bytes are spare.
+abbrev pub shrunk_request : SystemRequest
+shrunk_request = record invoke_request {
+  sent = metas ∷ [ 9 ] ∷ no_seeds ∷ layout ∷ [ with_word 168 2 entries, writable_data, read_only_data, [] ];
+}
+
+abbrev pub shrunk_invoked : (received : List (List ℕ)) → Exchange
+shrunk_invoked received = record { request = shrunk_request; received = received; result = pos 0 }
+
+-- ---- One buffer sent, and return data
+
+abbrev pub sends : (name : String) (bytes : List ℕ) → SystemRequest
+sends name bytes = record { name = name; arguments = [ length bytes ]; sent = [ bytes ] }
+
+abbrev pub answered : SystemRequest → (result : ℤ) → Exchange
+answered request result = record { request = request; received = []; result = result }
+
+-- A request for the return data with `room` bytes of room.
+abbrev pub get_return : (room : ℕ) → SystemRequest
+get_return room = record { name = "get_return_data"; arguments = [ room ]; sent = [] }
+
+abbrev pub got : (room : ℕ) (result : ℤ) (received : List (List ℕ)) → Exchange
+got room result received = record { request = get_return room; received = received; result = result }
+
+-- The id of the program that set the return data, 32 bytes.
+abbrev pub an_id : List ℕ
+an_id = repeat 32 3
+
+-- ---- Lists in memory, as `invoke` and `finish` load them
+
+abbrev pub statics_in_memory : Bytes
+statics_in_memory = as_bytes (words [ 1000, 264, 2000, 4, 3000, 4, 4000, 0 ])
+
+abbrev pub statics_buffers : List Buffer
+statics_buffers =
+    [ record { start = at 1000; size = 264 }, record { start = at 2000; size = 4 },
+      record { start = at 3000; size = 4 }, record { start = at 4000; size = 0 } ]
