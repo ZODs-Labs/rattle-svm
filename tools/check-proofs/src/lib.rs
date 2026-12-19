@@ -13,6 +13,7 @@ mod project;
 use std::collections::BTreeSet;
 
 use check::paths::has_extension;
+use check::tracked::{Tracked, text_of};
 use check::{CannotRun, Finding, Location};
 
 use allowed::Allowances;
@@ -29,15 +30,6 @@ pub const NATIVES_LIST: &str = "tools/allowed-native-extensions.txt";
 
 /// The name of an `AnTT` project file.
 const PROJECT_FILE: &str = "antt-project.json";
-
-/// A tracked file as check-proofs sees it: its path, and its text if [`needs_text`] says so.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Tracked {
-    /// The path from the repository's root.
-    pub path: String,
-    /// The text, for the files the check reads.
-    pub text: Option<String>,
-}
 
 /// Whether check-proofs reads the text of the tracked file at `path`.
 #[must_use]
@@ -94,16 +86,12 @@ fn judge_antt_file(path: &str, text: &str, axioms: &Allowances) -> Vec<Finding> 
 }
 
 fn list_text<'a>(files: &'a [Tracked], list: &str) -> Result<&'a str, CannotRun> {
-    files
-        .iter()
-        .find(|file| file.path == list)
-        .and_then(|file| file.text.as_deref())
-        .ok_or_else(|| {
-            CannotRun::new(
-                format!("{list} is not tracked"),
-                "Add it, empty or with one `<path> <entry>` per line that the proofs need",
-            )
-        })
+    text_of(files, list, || {
+        CannotRun::new(
+            format!("{list} is not tracked"),
+            "Add it, empty or with one `<path> <entry>` per line that the proofs need",
+        )
+    })
 }
 
 fn is_project(path: &str) -> bool {

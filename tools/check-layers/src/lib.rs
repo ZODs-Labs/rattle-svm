@@ -24,6 +24,7 @@ mod toml;
 use std::collections::BTreeSet;
 
 use check::paths::has_extension;
+use check::tracked::{Tracked, text_of};
 use check::{CannotRun, Finding, Location};
 
 use antt::{PROJECT_FILE, read_paths};
@@ -40,15 +41,6 @@ pub const ARCHITECTURE: &str = "docs/ARCHITECTURE.md";
 
 /// The name of a Cargo manifest.
 const CARGO_MANIFEST: &str = "Cargo.toml";
-
-/// A tracked file as check-layers sees it: its path, and its text if [`needs_text`] says so.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Tracked {
-    /// The path from the repository's root.
-    pub path: String,
-    /// The text, for the files the check parses.
-    pub text: Option<String>,
-}
 
 /// Whether check-layers reads the text of the tracked file at `path`.
 #[must_use]
@@ -75,16 +67,12 @@ pub fn judge(files: &[Tracked]) -> Result<Vec<Finding>, CannotRun> {
 }
 
 fn read_layers(files: &[Tracked]) -> Result<Layers, CannotRun> {
-    let text = files
-        .iter()
-        .find(|file| file.path == ARCHITECTURE)
-        .and_then(|file| file.text.as_deref())
-        .ok_or_else(|| {
-            CannotRun::new(
-                format!("{ARCHITECTURE} is missing, so there is no dependency table to judge by"),
-                "Add it, with the table of Folder, Layer and May import under `## The dependency rule`",
-            )
-        })?;
+    let text = text_of(files, ARCHITECTURE, || {
+        CannotRun::new(
+            format!("{ARCHITECTURE} is missing, so there is no dependency table to judge by"),
+            "Add it, with the table of Folder, Layer and May import under `## The dependency rule`",
+        )
+    })?;
     Layers::parse(text).map_err(|error| {
         CannotRun::new(
             format!(

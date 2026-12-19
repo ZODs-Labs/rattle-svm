@@ -12,6 +12,7 @@ pub mod report;
 #[cfg(any(test, feature = "sandbox"))]
 pub mod sandbox;
 pub mod tables;
+pub mod tracked;
 
 /// The last commit made before the standard: the checks judge only the commits after it.
 pub const BASE_COMMIT: &str = "83d1e2ebd4e5aa502315321b5b25af0905c0c7cc";

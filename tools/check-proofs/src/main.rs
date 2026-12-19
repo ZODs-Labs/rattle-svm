@@ -3,26 +3,13 @@
 use std::process::ExitCode;
 
 use check::git::Repository;
-use check::{CannotRun, Finding, conclude, emit};
-use check_proofs::{CHECK, Tracked, judge, needs_text};
+use check::tracked::read_tracked;
+use check::{conclude, emit};
+use check_proofs::{CHECK, judge, needs_text};
 
 fn main() -> ExitCode {
-    emit(&conclude(CHECK, judge_repository().into()))
-}
-
-fn judge_repository() -> Result<Vec<Finding>, CannotRun> {
-    let repository = Repository::discover()?;
-    let mut files = Vec::new();
-    for file in repository.tracked_files()? {
-        let text = if needs_text(&file.path) {
-            Some(String::from_utf8_lossy(&repository.read(&file)?).into_owned())
-        } else {
-            None
-        };
-        files.push(Tracked {
-            path: file.path,
-            text,
-        });
-    }
-    judge(&files)
+    let judged = Repository::discover()
+        .and_then(|repository| read_tracked(&repository, needs_text))
+        .and_then(|files| judge(&files));
+    emit(&conclude(CHECK, judged.into()))
 }
