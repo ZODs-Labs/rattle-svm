@@ -1016,12 +1016,13 @@ Our model of Solana shall allow every behaviour that real validators show on the
 The vector fetch shall refuse any download whose commit or hash differs from the pinned one, and shall never place vectors inside the repository.
 
 - Parent: RQ-VER-023
-- Children: RQ-VER-047
+- Children: RQ-VER-047, RQ-VER-057
 - Hazards: HZ-7
 - Tests and proofs: —
 - Commits:
   - dd6f13f8a57d feat(vectors): fetch the conformance vectors at a pinned commit and hash
   - 12b82afe791a docs(assurance): record what the vector fetch and reader require
+  - f90d1ea1e093 fix(vectors): run git in the vector fetch without a graft file
 - Nonconformances: —
 
 ### RQ-VER-025
@@ -1314,21 +1315,30 @@ The vector fetch shall refuse a checkout that holds a link, a special file, or a
   - tools/check-layers/src/table/tests.rs::cannot_read_a_part_of_rattle_it_does_not_know
   - tools/check-layers/src/tests.rs::passes_a_rattle_path_that_a_part_the_row_names_holds
   - tools/check-layers/src/tests.rs::passes_a_src_in_its_own_folder
+  - tools/check-layers/src/tests.rs::passes_the_bootstrap_folders_on_the_rows_that_name_their_part
   - tools/check-layers/src/tests.rs::refuses_a_rattle_mount_where_the_row_names_no_part_that_holds_it
   - tools/check-layers/src/tests.rs::refuses_a_rattle_src_where_the_row_names_no_part_that_holds_it
   - tools/check-layers/src/tests.rs::refuses_a_src_in_a_folder_its_row_may_not_import
   - tools/check-layers/src/tests.rs::refuses_an_absolute_src
   - tools/check-layers/src/tests.rs::refuses_an_antt_path_that_leads_out_of_the_repository
+  - tools/check-layers/src/tests.rs::refuses_bootstrap_folders_that_no_part_on_the_row_holds
   - tools/check/src/rattle/tests.rs::holds_its_folders_and_every_path_below_them
   - tools/check/src/rattle/tests.rs::holds_no_path_outside_its_folders
   - tools/check/src/rattle/tests.rs::holds_no_path_that_climbs_with_two_dots
   - tools/check/src/rattle/tests.rs::names_each_part_as_a_row_writes_it
+  - tools/check/src/rattle/tests.rs::the_bootstrap_backend_holds_itself_and_each_folder_its_project_mounts
+  - tools/check/src/rattle/tests.rs::the_bootstrap_backend_holds_neither_its_proof_nor_the_x86_model_nor_the_generated_mounts
+  - tools/check/src/rattle/tests.rs::the_bootstrap_backend_holds_no_library_nested_in_a_folder_it_holds
+  - tools/check/src/rattle/tests.rs::the_bootstrap_proof_holds_no_library_nested_in_a_folder_it_holds
+  - tools/check/src/rattle/tests.rs::the_bootstrap_proof_holds_no_other_folder_and_not_the_generated_mounts
+  - tools/check/src/rattle/tests.rs::the_bootstrap_proof_holds_the_backend_the_x86_model_and_each_folder_its_project_mounts
 - Commits:
   - 37d32e0fd98d fix(check-layers): judge an AnTT project's src as it judges a mount
   - b7051628b731 feat(check): name the parts of Rattle and the folders each one holds
   - af32f6a21766 fix(check-layers): allow a Rattle mount only for a part the row names
   - 21eea1834fb5 fix(check-layers): refuse an AnTT path that leads out of the repository
   - c93e55a8f3f0 docs(assurance): record that the checks read every path and all history
+  - 3f386ba82ffb feat(check): name Rattle's bootstrap backend and proof on layer rows
 - Nonconformances: NC-008
 
 ### RQ-VER-051
@@ -1431,6 +1441,18 @@ Every build and run of the toolchain shall name its container platform, and refu
   - 18c885781c7e docs(assurance): record that only the pinned checker runs
 - Nonconformances: —
 
+### RQ-VER-057
+
+The vector fetch shall run git without a graft file, replace refs, the system and global git configuration, or the caller's git environment variables.
+
+- Parent: RQ-VER-024
+- Children: —
+- Hazards: HZ-7
+- Tests and proofs: —
+- Commits:
+  - 02262c873d9b docs(assurance): record that the vector fetch reads no graft file
+- Nonconformances: NC-011
+
 ## Hazards
 
 ### HZ-1
@@ -1473,4 +1495,4 @@ A reader understands a guarantee to say more than it does
 
 A dependency or a build step is changed by someone else
 
-- Requirements: RQ-VER-009, RQ-VER-011, RQ-VER-012, RQ-VER-013, RQ-VER-016, RQ-VER-024, RQ-VER-043, RQ-VER-044, RQ-VER-045, RQ-VER-046, RQ-VER-047, RQ-VER-051, RQ-VER-052, RQ-VER-055, RQ-VER-056
+- Requirements: RQ-VER-009, RQ-VER-011, RQ-VER-012, RQ-VER-013, RQ-VER-016, RQ-VER-024, RQ-VER-043, RQ-VER-044, RQ-VER-045, RQ-VER-046, RQ-VER-047, RQ-VER-051, RQ-VER-052, RQ-VER-055, RQ-VER-056, RQ-VER-057
