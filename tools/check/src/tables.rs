@@ -57,13 +57,15 @@ pub fn read_rows<'a>(path: &str, text: &'a str, header: &[&str]) -> (Vec<Row<'a>
     (rows, findings)
 }
 
-/// Every run of lines that start with `|`, each line split into cells.
+/// Every run of lines that start with `|`, each line split into cells. A table shown in a fenced
+/// block of code or in an HTML comment is an example, not a record, so those lines are not read.
 fn tables(text: &str) -> Vec<Vec<Row<'_>>> {
     let mut tables: Vec<Vec<Row<'_>>> = Vec::new();
     let mut current: Vec<Row<'_>> = Vec::new();
+    let mut region = Region::Text;
     for (index, line) in text.lines().enumerate() {
         let trimmed = line.trim();
-        if trimmed.starts_with('|') {
+        if region == Region::Text && trimmed.starts_with('|') {
             current.push(Row {
                 line: LineNumber::at_index(index),
                 cells: split_cells(trimmed),
@@ -71,9 +73,53 @@ fn tables(text: &str) -> Vec<Vec<Row<'_>>> {
         } else if !current.is_empty() {
             tables.push(std::mem::take(&mut current));
         }
+        region = region.after(trimmed);
     }
     tables.extend((!current.is_empty()).then_some(current));
     tables
+}
+
+/// Where a line of Markdown stands: in the text, in a fenced block of code opened by a run of
+/// this character, or in an HTML comment.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Region {
+    Text,
+    Fence(char),
+    Comment,
+}
+
+impl Region {
+    /// The region of the next line, given the trimmed text of a line in this one.
+    fn after(self, trimmed: &str) -> Self {
+        match self {
+            Self::Text => match fence_mark(trimmed) {
+                Some(mark) => Self::Fence(mark),
+                None if opens_comment(trimmed) => Self::Comment,
+                None => Self::Text,
+            },
+            Self::Fence(mark) if fence_mark(trimmed) == Some(mark) => Self::Text,
+            Self::Comment if trimmed.contains("-->") => Self::Text,
+            Self::Fence(_) | Self::Comment => self,
+        }
+    }
+}
+
+/// The character of the fence that a line opens or closes: three backticks or three tildes.
+fn fence_mark(trimmed: &str) -> Option<char> {
+    if trimmed.starts_with("```") {
+        Some('`')
+    } else if trimmed.starts_with("~~~") {
+        Some('~')
+    } else {
+        None
+    }
+}
+
+/// Whether a line leaves an HTML comment open: its last `<!--` is not closed after it.
+fn opens_comment(trimmed: &str) -> bool {
+    trimmed
+        .rsplit_once("<!--")
+        .is_some_and(|(_, rest)| !rest.contains("-->"))
 }
 
 fn split_cells(line: &str) -> Vec<&str> {

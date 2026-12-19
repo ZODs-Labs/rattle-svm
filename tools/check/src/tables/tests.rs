@@ -75,3 +75,36 @@ fn refuses_a_row_with_a_pipe_in_its_text() {
         ]
     );
 }
+
+/// Verifies RQ-VER-006.
+#[test]
+fn reads_no_table_inside_a_fenced_block_of_code() {
+    let text = "```\n| ID | Title |\n|---|---|\n| A | one |\n```\n\n\
+                ~~~md\n| X |\n```\n| Y |\n~~~\n\n\
+                | ID | Name |\n|---|---|\n| B | two |\n";
+    let (rows, findings) = read_rows("x.md", text, &HEADER);
+    assert_eq!(findings, Vec::<Finding>::new());
+    assert_eq!(
+        rows,
+        [Row {
+            line: LineNumber::at_index(14),
+            cells: vec!["B", "two"]
+        }]
+    );
+}
+
+/// Verifies RQ-VER-006.
+#[test]
+fn reads_no_table_inside_an_html_comment() {
+    let text = "<!-- An example:\n| ID | Title |\n|---|---|\n| A | one |\n-->\n\
+                <!-- | X | -->\n| ID | Name |\n|---|---|\n| B | two |\n";
+    let (rows, findings) = read_rows("x.md", text, &HEADER);
+    assert_eq!(findings, Vec::<Finding>::new());
+    assert_eq!(
+        rows,
+        [Row {
+            line: LineNumber::at_index(8),
+            cells: vec!["B", "two"]
+        }]
+    );
+}
