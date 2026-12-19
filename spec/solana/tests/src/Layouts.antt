@@ -2,15 +2,20 @@
 -- checks by hand: the regions and addresses recorded there, as those numbers, and the whole buffer, worked out by hand
 -- from Agave v4.5.0's program-runtime/src/serialization.rs at the lines named. Their bytes are chosen here.
 
-from Prim.Native.Nat use ℕ
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌
 from RattleLanguage.Options use repeat
+from RattleLanguage.Syntax use Constant, StaticId, scalar_constant, static_constant
 from Solana.Compiled use upgradeable_loader
 from Solana.Input use Input
-from Solana.Loader use AccountAddresses, Region, account_addresses, regions, serialized_buffer
+from Solana.Invoke use Place, place_of, places_in
+from Solana.Loader use
+    AccountAddresses, Region, account_addresses, layout_words, placed_at, regions, serialized_buffer
 from Solana.Serialization use deprecated_loader, input_start
 from SolanaTests.Inputs use account, key, place, program
-from std.Bool use Bool, false, true
-from std.List use List, [], ◌++◌, ◌∷◌
+from SolanaTests.Requests use words
+from native.Bool use eqb
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], map, ◌++◌, ◌∷◌
 from std.Path use refl, ◌≡◌
 
 -- `MM_INPUT_START`, `MM_REGION_SIZE * 4` with `MM_REGION_SIZE` 2^32: solana-sbpf 0.27.0, src/ebpf.rs, lines 41 and 51.
@@ -183,3 +188,45 @@ no_data : (regions (record aligned_one { accounts = [ program, account 2 3 500 [
     × (regions (record old_one { accounts = [ record program { owner = deprecated_loader }, account 2 3 500 [] ] })
       ≡ [ region 17179869184 59 true, region 17179869243 663 true ])
 no_data = (refl, refl)
+
+-- ---- The layout as the rows read it
+
+-- A word of the layout as the program reads it: the address where `placed_at` puts the static, plus the offset.
+abbrev address_of : List (StaticId × ℕ) → StaticId → ℕ
+address_of [] _ = 0
+address_of ((id, address) ∷ rest) wanted = cond (eqb id wanted) address (address_of rest wanted)
+
+abbrev word_of : List (StaticId × ℕ) → Constant → ℕ
+word_of placed (static_constant id offset) = address_of placed id + offset
+word_of _ (scalar_constant _ bits) = bits
+word_of _ _ = 0
+
+abbrev read_layout : Input → List ℕ
+read_layout input = words (map (word_of (placed_at input)) (layout_words input))
+
+abbrev places_read : (layout : List ℕ) (position count : ℕ) → List Place
+places_read _ _ zero = []
+places_read layout position (suc count) = place_of layout position ∷ places_read layout (suc position) count
+
+abbrev as_place : AccountAddresses → Place
+as_place fields = record {
+  entry = fields.entry_address;
+  key = fields.key_address;
+  owner = fields.owner_address;
+  lamports = fields.lamports_address;
+  size = fields.lamports_address + 8;
+  data_start = fields.data_address;
+  original_size = fields.original_data_bytes;
+}
+
+abbrev rows_read : Input → List Place
+rows_read input = places_read (read_layout input) 0 (places_in (read_layout input))
+
+-- The places that `invoke`'s row reads from the layout, each static placed as Agave places it, are the fields that
+-- `account_addresses` gives, which the facts above hold to the vectors' numbers.
+-- Verifies RQ-PLAT-004, RQ-PLAT-009.
+rows_read_the_addresses : (rows_read aligned_one ≡ map as_place (account_addresses aligned_one))
+    × (rows_read old_one ≡ map as_place (account_addresses old_one))
+    × (rows_read with_pointers ≡ map as_place (account_addresses with_pointers))
+    × (rows_read passed_twice ≡ map as_place (account_addresses passed_twice))
+rows_read_the_addresses = (refl, refl, refl, refl)

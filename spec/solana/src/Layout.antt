@@ -1,0 +1,64 @@
+-- The layout's 64-bit words (ADR-0011, details section 5): the counts of statics and places, a start and size for each
+-- static, then seven words for each place. The loader writes it through `layout_of` and the rows read it at these word
+-- indexes; a fact on the loader's inputs ties the two.
+
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌
+from native.List use length
+from std.List use List, [], map, ◌++◌, ◌∷◌
+
+-- A place's seven fields, in the order the layout gives them: where its entry, key, owner, lamports, data's size and
+-- data lie, and its data's size when the instruction began.
+pub data PlaceField : Type 0 where
+  entry_field key_field owner_field lamports_field size_field data_field original_size_field : PlaceField
+
+abbrev pub place_fields : List PlaceField
+place_fields =
+    [ entry_field, key_field, owner_field, lamports_field, size_field, data_field, original_size_field ]
+
+abbrev pub field_index : PlaceField → ℕ
+field_index entry_field = 0
+field_index key_field = 1
+field_index owner_field = 2
+field_index lamports_field = 3
+field_index size_field = 4
+field_index data_field = 5
+field_index original_size_field = 6
+
+-- The words of each place.
+abbrev pub place_words : ℕ
+place_words = 7
+
+-- ---- Word indexes
+
+abbrev pub statics_count_word : ℕ
+statics_count_word = 0
+
+abbrev pub places_count_word : ℕ
+places_count_word = 1
+
+-- The start of the input's `k`-th static; its size is the word after.
+abbrev pub static_word : (k : ℕ) → ℕ
+static_word k = 2 + 2 * k
+
+abbrev pub place_word : (statics position : ℕ) → PlaceField → ℕ
+place_word statics position field = 2 + 2 * statics + place_words * position + field_index field
+
+-- The word after the last place's.
+abbrev pub places_end : (statics places : ℕ) → ℕ
+places_end statics places = 2 + 2 * statics + place_words * places
+
+-- ---- The words in order
+
+abbrev pub pairs : {A : Type 0} → List (A × A) → List A
+pairs [] = []
+pairs ((first, second) ∷ rest) = first ∷ second ∷ pairs rest
+
+abbrev pub fields_of : {A : Type 0} → List (PlaceField → A) → List A
+fields_of [] = []
+fields_of (place ∷ rest) = map place place_fields ++ fields_of rest
+
+-- The layout of the input's statics and its places, each static a start and a size, with `number` writing a count.
+abbrev pub layout_of : {A : Type 0} (number : ℕ → A)
+    → (statics : List (A × A)) (places : List (PlaceField → A)) → List A
+layout_of number statics places =
+    number (length statics) ∷ number (length places) ∷ (pairs statics ++ fields_of places)

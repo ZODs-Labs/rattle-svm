@@ -12,6 +12,9 @@ from RattleLanguage.Value use Pointer, Value, int, ptr
 from RattleSpecs.SystemCalls use list_at
 from RattleStatements.Linking.Bare {0} use no_buffer
 from Solana.Input use key_bytes, most_data_bytes, most_instruction_bytes, most_places
+from Solana.Layout use
+    PlaceField, data_field, entry_field, key_field, lamports_field, original_size_field, owner_field, place_word,
+    places_count_word, places_end, size_field, static_word, statics_count_word
 from Solana.Lists use buffers_in, word_in
 from Solana.Loader use le_value
 from Solana.Serialization use room_to_grow
@@ -36,21 +39,20 @@ most_seeds = 16
 abbrev pub longest_seed : ℕ
 longest_seed = 32
 
--- ---- The layout as the request shows it (ADR-0011, details section 5), little-endian 64-bit words: the number of
--- the input's statics, the number of places, a pointer and a size for each static, then seven words for each place.
+-- ---- The layout as the request shows it, at the word indexes that `Layout` gives
 
 abbrev pub word_at : (layout : List ℕ) (index : ℕ) → ℕ
 word_at layout index = le_value (take 8 (drop (8 * index) layout))
 
 abbrev pub statics_in : (layout : List ℕ) → ℕ
-statics_in layout = word_at layout 0
+statics_in layout = word_at layout statics_count_word
 
 abbrev pub places_in : (layout : List ℕ) → ℕ
-places_in layout = word_at layout 1
+places_in layout = word_at layout places_count_word
 
 -- The size of a layout of `statics` statics and `places` places.
 abbrev pub layout_bytes : (statics places : ℕ) → ℕ
-layout_bytes statics places = 16 + 16 * statics + 56 * places
+layout_bytes statics places = 8 * places_end statics places
 
 -- Where a place's fields lie, as the layout points to them: its entry, key, owner, lamports, data's size and data, and
 -- its data's size when the instruction began. A repeated place has its first place's.
@@ -65,15 +67,15 @@ pub record Place : Type 0 where
 
 abbrev pub place_of : (layout : List ℕ) (position : ℕ) → Place
 place_of layout position =
-    let field = λ (n : ℕ). word_at layout (2 + 2 * statics_in layout + 7 * position + n) in
+    let field = λ (it : PlaceField). word_at layout (place_word (statics_in layout) position it) in
     record {
-      entry = field 0;
-      key = field 1;
-      owner = field 2;
-      lamports = field 3;
-      size = field 4;
-      data_start = field 5;
-      original_size = field 6;
+      entry = field entry_field;
+      key = field key_field;
+      owner = field owner_field;
+      lamports = field lamports_field;
+      size = field size_field;
+      data_start = field data_field;
+      original_size = field original_size_field;
     }
 
 -- A static of the input as a request or a reply shows it: where the layout says it starts, and its bytes.
@@ -84,7 +86,7 @@ pub record Held : Type 0 where
 abbrev pub held_from : (layout : List ℕ) (index : ℕ) → List (List ℕ) → List Held
 held_from _ _ [] = []
 held_from layout index (bytes ∷ rest) =
-    record { start = word_at layout (2 + 2 * index); bytes = bytes } ∷ held_from layout (suc index) rest
+    record { start = word_at layout (static_word index); bytes = bytes } ∷ held_from layout (suc index) rest
 
 abbrev pub held_in : (layout : List ℕ) → List (List ℕ) → List Held
 held_in layout statics = held_from layout 0 statics

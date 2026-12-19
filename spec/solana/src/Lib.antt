@@ -4,6 +4,7 @@ pub mod Target
 pub mod Input
 pub mod Compiled
 pub mod Serialization
+pub mod Layout
 pub mod Loader
 pub mod Lists
 pub mod Invoke

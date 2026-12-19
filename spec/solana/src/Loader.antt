@@ -9,6 +9,9 @@ from RattleLanguage.Syntax use
 from RattleLinuxInputs.Inputs use constants_of
 from RattleMachine.Statics use Placement
 from Solana.Input use Input, InstructionAccount, account_of, first_place, may_give
+from Solana.Layout use
+    PlaceField, data_field, entry_field, key_field, lamports_field, layout_of, original_size_field, owner_field,
+    size_field
 from Solana.Serialization use
     InputLayout, Piece, aligned_layout, buffer_piece, data_piece, entry_length, input_layout, input_start, le8,
     old_layout, pieces_of, to_eight, zeros
@@ -279,32 +282,29 @@ abbrev pub statics_from : Input → (held : List Part) (id : StaticId) → List 
 statics_from _ _ _ [] = []
 statics_from input held id (one ∷ rest) = static_of input held id one ∷ statics_from input held (suc id) rest
 
--- Each static's start and size.
-abbrev pub static_list : (id : StaticId) → List Part → List Constant
-static_list _ [] = []
-static_list id (one ∷ rest) =
-    static_constant id 0 ∷ scalar_constant Ty.raw_pointer (length one.cells) ∷ static_list (suc id) rest
+-- Each static's start and size, the first with the id `id`.
+abbrev pub static_entries : (id : StaticId) → List Part → List (Constant × Constant)
+static_entries _ [] = []
+static_entries id (one ∷ rest) =
+    (static_constant id 0, scalar_constant Ty.raw_pointer (length one.cells)) ∷ static_entries (suc id) rest
 
--- For a place: pointers to its entry, key, owner, lamports, size and data, and its data's first size. The size lies
--- 8 bytes after the lamports in both layouts.
-abbrev pub place_list : List Part → AccountAddresses → List Constant
-place_list held fields =
-    let at = pointer_to first_input_id held in
-    [ at fields.entry_address, at fields.key_address, at fields.owner_address, at fields.lamports_address,
-      at (fields.lamports_address + 8), pointer_to_data first_input_id held fields.data_address,
-      scalar_constant Ty.raw_pointer fields.original_data_bytes ]
+-- A place's fields: pointers to its entry, key, owner, lamports, size and data, and its data's first size. The size
+-- lies 8 bytes after the lamports in both layouts.
+abbrev pub place_value : List Part → AccountAddresses → PlaceField → Constant
+place_value held fields entry_field = pointer_to first_input_id held fields.entry_address
+place_value held fields key_field = pointer_to first_input_id held fields.key_address
+place_value held fields owner_field = pointer_to first_input_id held fields.owner_address
+place_value held fields lamports_field = pointer_to first_input_id held fields.lamports_address
+place_value held fields size_field = pointer_to first_input_id held (fields.lamports_address + 8)
+place_value held fields data_field = pointer_to_data first_input_id held fields.data_address
+place_value _ fields original_size_field = scalar_constant Ty.raw_pointer fields.original_data_bytes
 
-abbrev pub concat_constants : List (List Constant) → List Constant
-concat_constants [] = []
-concat_constants (one ∷ rest) = one ++ concat_constants rest
-
--- The layout's words: how many statics hold the input, how many places there are, each static, then each place.
+-- The layout's words, in the order that `Layout` gives.
 abbrev pub layout_words : Input → List Constant
 layout_words input =
     let held = parts input in
-    let fields = addresses_in input held in
-    scalar_constant Ty.raw_pointer (length held) ∷ scalar_constant Ty.raw_pointer (length fields)
-      ∷ static_list first_input_id held ++ concat_constants (map (place_list held) fields)
+    layout_of (scalar_constant Ty.raw_pointer) (static_entries first_input_id held)
+      (map (place_value held) (addresses_in input held))
 
 -- The read-only layout, which the backend builds at entry and the program names (ADR-0011).
 abbrev pub layout_static : Input → Static
