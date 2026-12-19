@@ -126,7 +126,7 @@ Every value of the Solana target, and every rule of its loader and system-call t
 The Solana loader shall give a program its serialized accounts and instruction data as statics in the byte layout in which a validator passes them to the program, read-only wherever a validator maps them read-only.
 
 - Parent: RQ-PLAT-001
-- Children: RQ-PLAT-006
+- Children: RQ-PLAT-006, RQ-PLAT-023
 - Hazards: HZ-2
 - Tests and proofs: —
 - Commits: —
@@ -137,7 +137,7 @@ The Solana loader shall give a program its serialized accounts and instruction d
 The Solana loader shall allow every serialized input that a validator gives a program in the conformance vectors that we use.
 
 - Parent: RQ-VER-023
-- Children: RQ-PLAT-018
+- Children: RQ-PLAT-018, RQ-PLAT-024, RQ-PLAT-025
 - Hazards: HZ-2
 - Tests and proofs: —
 - Commits: —
@@ -292,6 +292,42 @@ The Solana loader shall serialize the invoked program's own account as read-only
 - Commits:
   - 6699c58b83d5 feat(vectors): lay out a case as Agave's source does, rule by rule
   - 12b82afe791a docs(assurance): record what the vector fetch and reader require
+- Nonconformances: —
+
+### RQ-PLAT-023
+
+The Solana loader's statics shall give every serialized input in the conformance vectors that we use the regions, the fields' addresses and the buffer hash that the vector records, and data regions that hold each account's own bytes.
+
+- Parent: RQ-PLAT-004
+- Children: —
+- Hazards: HZ-2
+- Tests and proofs: —
+- Commits:
+  - 065a2a15424e docs(assurance): require the conformance run that ADR-0010 decides
+- Nonconformances: —
+
+### RQ-PLAT-024
+
+The Solana loader shall refuse each input in a kept set of inputs that no validator gives, one for each clause it has to refuse.
+
+- Parent: RQ-PLAT-005
+- Children: —
+- Hazards: HZ-2
+- Tests and proofs: —
+- Commits:
+  - 065a2a15424e docs(assurance): require the conformance run that ADR-0010 decides
+- Nonconformances: —
+
+### RQ-PLAT-025
+
+For every conformance vector that we use, the Solana loader shall refuse each loader twin that the case writer makes, and each comparator of the conformance harness shall refuse its off-by-one twin.
+
+- Parent: RQ-PLAT-005
+- Children: —
+- Hazards: HZ-2
+- Tests and proofs: —
+- Commits:
+  - 065a2a15424e docs(assurance): require the conformance run that ADR-0010 decides
 - Nonconformances: —
 
 ### RQ-VER-001
@@ -1001,7 +1037,7 @@ The same input shall give the same trace, byte for byte, on every run.
 Our model of Solana shall allow every behaviour that real validators show on the conformance vectors that we use.
 
 - Parent: —
-- Children: RQ-PLAT-005, RQ-PLAT-013, RQ-VER-024, RQ-VER-025
+- Children: RQ-PLAT-005, RQ-PLAT-013, RQ-VER-024, RQ-VER-025, RQ-VER-060
 - Hazards: HZ-2
 - Tests and proofs: —
 - Commits:
@@ -1016,7 +1052,7 @@ Our model of Solana shall allow every behaviour that real validators show on the
 The vector fetch shall refuse any download whose commit or hash differs from the pinned one, and shall never place vectors inside the repository.
 
 - Parent: RQ-VER-023
-- Children: RQ-VER-047, RQ-VER-057
+- Children: RQ-VER-047, RQ-VER-057, RQ-VER-061
 - Hazards: HZ-7
 - Tests and proofs: —
 - Commits:
@@ -1453,6 +1489,30 @@ The vector fetch shall run git without a graft file, replace refs, the system an
   - 02262c873d9b docs(assurance): record that the vector fetch reads no graft file
 - Nonconformances: NC-011
 
+### RQ-VER-060
+
+The conformance command shall write a case for every vector that the reader reads, check every case with AnTT into an empty cache of its own, and recheck that cache with the slow kernel. It shall fail unless the reader's counts equal those recorded for the pinned vectors, the report's modules, admitted declarations and files that are no modules match the reader's counts, and the refused (vector, claim) pairs, each with the digest of its message, equal the list of known refusals in `verify/`.
+
+- Parent: RQ-VER-023
+- Children: —
+- Hazards: HZ-2, HZ-5
+- Tests and proofs: —
+- Commits:
+  - 065a2a15424e docs(assurance): require the conformance run that ADR-0010 decides
+- Nonconformances: —
+
+### RQ-VER-061
+
+The case writer shall write only into new folders outside every repository, and the conformance command shall remove them after the run and refuse to run while `theory/` or `spec/` holds any change, untracked or ignored file that is not committed.
+
+- Parent: RQ-VER-024
+- Children: —
+- Hazards: HZ-7
+- Tests and proofs: —
+- Commits:
+  - 065a2a15424e docs(assurance): require the conformance run that ADR-0010 decides
+- Nonconformances: —
+
 ## Hazards
 
 ### HZ-1
@@ -1465,7 +1525,7 @@ Compiled code does something its source does not, and funds move
 
 A guarantee is true of our model and false of Solana
 
-- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054
+- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-060
 
 ### HZ-3
 
@@ -1483,7 +1543,7 @@ The deployed bytes are not the bytes that were proved
 
 The proof checker accepts a false proof
 
-- Requirements: RQ-VER-011, RQ-VER-014, RQ-VER-015, RQ-VER-016, RQ-VER-017, RQ-VER-048, RQ-VER-055
+- Requirements: RQ-VER-011, RQ-VER-014, RQ-VER-015, RQ-VER-016, RQ-VER-017, RQ-VER-048, RQ-VER-055, RQ-VER-060
 
 ### HZ-6
 
@@ -1495,4 +1555,4 @@ A reader understands a guarantee to say more than it does
 
 A dependency or a build step is changed by someone else
 
-- Requirements: RQ-VER-009, RQ-VER-011, RQ-VER-012, RQ-VER-013, RQ-VER-016, RQ-VER-024, RQ-VER-043, RQ-VER-044, RQ-VER-045, RQ-VER-046, RQ-VER-047, RQ-VER-051, RQ-VER-052, RQ-VER-055, RQ-VER-056, RQ-VER-057
+- Requirements: RQ-VER-009, RQ-VER-011, RQ-VER-012, RQ-VER-013, RQ-VER-016, RQ-VER-024, RQ-VER-043, RQ-VER-044, RQ-VER-045, RQ-VER-046, RQ-VER-047, RQ-VER-051, RQ-VER-052, RQ-VER-055, RQ-VER-056, RQ-VER-057, RQ-VER-061
