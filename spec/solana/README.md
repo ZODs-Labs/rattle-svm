@@ -215,12 +215,12 @@ A guarantee holds for every placement that Rattle's `allocate` admits: not at 0,
 lines 82 to 91). `IsVerified` asks only that some placement starts (`Verified.antt`, lines 37 to 40), so that Agave's
 is one of them has to be shown, or a guarantee would say nothing of the real run (HZ-3).
 
-`admits`, in `tests/src/Admission.antt`, proves it of add_static's own step (T2). For every input that `may_give`
-allows, any declarations on the Solana target in which types may nest, any placement for which `PlacesAsSolana`
-holds, and any memory whose blocks all end by 2^34, it places each static of the input, one after another, as
-`add_static` does (`rattle/logic/semantics/machine/src/Statics.antt`, lines 72 to 94): it instantiates the static's
-terms, lays out its type by Rattle's `type_layout`, and allocates a block at `placement.of_static` of its id with that
-layout's size and alignment. Its parts:
+`admits`, in `theory/host/src/Admission.antt`, proves it of add_static's own step (T2). For every input that `may_give`
+allows, any declarations on the Solana target in which types may nest, any placement for which `PlacesAsSolana` holds,
+and any memory whose blocks all end by 2^34, it places each static of the input, one after another, as `add_static` does
+(`rattle/logic/semantics/machine/src/Statics.antt`, lines 72 to 94): it instantiates the static's terms, lays out its
+type by Rattle's `type_layout`, and allocates a block at `placement.of_static` of its id with that layout's size and
+alignment. Its parts:
 
 - Rattle's layout of each static's type, `part_laid_out`: on the Solana target an array of n `u8`s has size n and
   alignment 1, and an array of n `u64`s or n raw pointers size 8n and alignment 8, for any n below 2^62.

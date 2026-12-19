@@ -8,10 +8,12 @@
     "RattleGuarantees": "/rattle/rattle/logic/guarantees",
     "RattleLanguage": "/rattle/rattle/logic/semantics/language",
     "RattleMachine": "/rattle/rattle/logic/semantics/machine",
+    "RattleMemory": "/rattle/rattle/logic/semantics/memory",
     "RattleSolanaSignatures": "/rattle/rattle/logic/solana/signatures",
     "RattleSpecs": "/rattle/rattle/logic/specs",
     "RattleStatements": "/rattle/rattle/logic/statements",
     "Solana": "../../spec/solana",
+    "SolanaTests": "../../spec/solana/tests",
     "native": "/rattle/antt/lib/native",
     "std": "/rattle/antt/lib"
   },

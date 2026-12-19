@@ -3,6 +3,7 @@
 -- each module gives, and what is still owed.
 
 pub mod Host
+pub mod Admission
 pub mod Facts
 pub mod Loader
 pub mod Known
