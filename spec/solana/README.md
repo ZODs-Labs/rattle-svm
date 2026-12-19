@@ -2,15 +2,15 @@
 
 What Rattle's logic needs to know about Solana, in AnTT, so that `IsVerified` can judge a program that runs there
 (ADR-0001). It is trusted: it is believed, not proved, and is to be tested against real validators. So far it holds
-the target, `solana` in `src/Target.antt`, and the loader's inputs: `src/Input.antt` says which a validator may give a
-program, and `src/Compiled.antt` the flags of a top-level instruction compiled alone; `src/Serialization.antt` lays an
-input out as Agave does, and `src/Loader.antt` gives it as statics, the loader that `IsVerified` takes, and reads from
-them what a serialization vector records. `src/Table.antt` is the system-call table that `IsVerified` takes, whose
-rows read what `src/Lists.antt`, `src/Invoke.antt` and `src/ReturnData.antt` define, and `src/Finishing.antt` says what
-every claim must imply of a `finish`. `src/Layout.antt` is the one definition of the layout's words, which the loader
-writes and the rows read. `signatures/src/` holds the signature a crate assumes of each system call, and
-`theory/fits` proves that each fits its row. Seam S3, `docs/seams/events-and-calls.md`, states the calls for the
-library, the programs and `verify`. The limits come later.
+the target, `solana` in `src/Target.antt`, the limits of a build, `solana_limits` in `src/Limits.antt`, and the
+loader's inputs: `src/Input.antt` says which a validator may give a program, and `src/Compiled.antt` the flags of a
+top-level instruction compiled alone; `src/Serialization.antt` lays an input out as Agave does, and `src/Loader.antt`
+gives it as statics, the loader that `IsVerified` takes, and reads from them what a serialization vector records.
+`src/Table.antt` is the system-call table that `IsVerified` takes, whose rows read what `src/Lists.antt`,
+`src/Invoke.antt` and `src/ReturnData.antt` define, and `src/Finishing.antt` says what every claim must imply of a
+`finish`. `src/Layout.antt` is the one definition of the layout's words, which the loader writes and the rows read.
+`signatures/src/` holds the signature a crate assumes of each system call, and `theory/fits` proves that each fits its
+row. Seam S3, `docs/seams/events-and-calls.md`, states the calls for the library, the programs and `verify`.
 
 ## Checking it
 
@@ -53,6 +53,38 @@ it refuses a target with that value changed.
 
 The facts also show that `solana` meets what Rattle's logic asks of a target, `IsValidTarget`, and that every host
 on it meets facts 0 and 1, which every function asks of its host ([5]).
+
+## The limits
+
+`IsVerified` takes the limits of a build as Rattle's `CompilationConfig` ([5]
+`rattle/logic/semantics/language/src/Limits.antt`), which holds one value. A fact in `tests/src/Limits.antt` pins it,
+as `tests/src/Pins.antt` states, and a negative fact beside it shows that the pin refuses it changed.
+
+| Field | Value | Why | Source |
+|---|---|---|---|
+| `max_type_depth` | 128 | How deeply a program's types may nest by value or through associated types before generic code that lays one out aborts. No fact of Solana's fixes it: Rattle's build picks it for all of a program's crates, and refuses code built with another. 128 is the compiler's default, which Rattle's own tests take too, and a guarantee holds for its depth and any larger one, so a smaller depth would make it say less | [5] `rattle/compiler/limits/src/lib.rt`, line 120, `DEFAULT_TYPE_DEPTH`; `rattle/docs/REFERENCE.md`, line 448; `rattle/logic/guarantees/README.md`, line 34; `rattle/logic/semantics/language/tests/src/Targets.antt`, line 40 |
+
+### What `IsVerified` does not take
+
+sBPF and Agave limit a run in five more ways. None of them is a field of Rattle's `CompilationConfig`, `Target` or
+`Loader`, so no guarantee states them: they are the backend's to meet.
+
+| Limit | Value | Source |
+|---|---|---|
+| A function's frame | 4,096 bytes | [2] `src/vm.rs`, line 52, `DEFAULT_STACK_FRAME_SIZE`. [1] `program-runtime/src/execution_budget.rs`, line 87 |
+| Call depth | 64 calls, one within another | [1] `execution_budget.rs`, line 24, `MAX_CALL_DEPTH`, which `syscalls/src/lib.rs`, lines 341 and 342, gives the VM with the frame size |
+| Stack | 262,144 bytes, a frame for each call | [2] `src/vm.rs`, lines 148 to 150, `stack_size` |
+| Heap | 32,768 bytes, or what the transaction requests: a multiple of 1,024 bytes up to 262,144 | [4] `src/lib.rs`, line 39, `HEAP_LENGTH`. [1] `execution_budget.rs`, lines 35, 36 and 88; `compute-budget-instruction/src/compute_budget_instruction_details.rs`, lines 105 to 119 and 191 to 194 |
+| Compute units | What the transaction requests, or 200,000 for each instruction that runs a program; 1,400,000 at most, shared by all of the transaction's instructions | [1] `execution_budget.rs`, lines 26 and 31; `compute_budget_instruction_details.rs`, lines 121 to 128 and 211 to 218 |
+
+Rattle's semantics lets a run end with a stack overflow wherever it reserves room for a frame or a scope, and a run
+that runs out of stack or heap meets any `ensures` ([5] `rattle/logic/semantics/machine/src/Machine.antt`, lines 58
+to 64; `rattle/logic/guarantees/src/Guarantee.antt`, lines 69 to 71; `rattle/logic/guarantees/README.md`, line 34).
+So a run that sBPF stops at its frame, its call depth or its heap is a run of the model that ends so, provided the
+compiled program fails the instruction there and has touched nothing outside its memory: that is the backend's duty.
+Compute units have no counterpart in Rattle. A run that uses them all fails the instruction partway, so its events
+are a prefix of a run of the model: the claim's `always` holds of them, and its `ensures` and `terminates` say
+nothing of it. A total program, proved to end, can still fail on Solana for want of compute units.
 
 ## The loader's inputs
 
@@ -304,6 +336,8 @@ addresses the model gives as recorded there and whose whole buffer as worked out
 conformance run judges the rest against every vector. The admission of the placement is proved (T2) of this model and
 Rattle's `add_static`, not of Agave. `has_threads` and `has_mapping` being false make
 Rattle's type checker refuse a program that starts a thread or maps memory; `has_fetch` refuses nothing by itself.
+The limits' one value is the default of Rattle's compiler, not a fact of Solana's, and sBPF's frame, call depth,
+stack, heap and compute units are outside the model (The limits).
 
 The model is stricter than Agave where a program grows an account's data: a store past the data is undefined, so a
 program that reallocates cannot be proved, and a callee that grows an account leaves bytes past its static that no
