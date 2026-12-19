@@ -357,6 +357,11 @@ starts its sentence with `Withdrawn:` and keeps its ID.
 - Rattle is pinned to one commit in `toolchain/rattle.rev`. Our changes to it are numbered patches, one concern
   each, with a reason at the top. The patch set stays small, and its size is reported at each review.
 - Every tool, container image, crate and data set is pinned by exact version and hash. Lock files are committed.
+- **Latest releases.** Each of them is pinned at its latest stable release, and moves when a new one comes out. A
+  part with no releases, such as Rattle, is pinned at the latest commit of its main branch. Alphas, betas and release
+  candidates don't count. A pin held at an older release says why in a comment beside it, such as another dependency
+  that requires the older one, and moves once that reason is gone. The benchmark's entrants are the one exception:
+  they build as their authors pin them, since that build is the one their published figures come from (ADR-0018).
 - Two clean builds give the same bytes. From milestone 2 the second build runs on another machine.
 - A new dependency needs an ADR: what it does, who maintains it, its licence, its size, and what we would do
   without it.
@@ -448,6 +453,7 @@ stay untracked.
 | No axiom, hole or native extension in our AnTT files and project files unless `tools/allowed-axioms.txt` or `tools/allowed-native-extensions.txt` allows it for that file | 8 | `tools/check-proofs`, RQ-VER-048 |
 | Every tracked file in `spec/` is named, by its path or a folder below `spec/` that holds it, in the What or Version cell of a row of `docs/assurance/TRUSTED.md`; `spec/` alone names none. Every path written as the first word of a code span in a row, less a leading `./`, is tracked, the pins in Version cells among them. A path in plain text, after another word in a code span, or outside the rows is not read | 8 | `tools/check-trusted`, RQ-VER-058 |
 | Every external part that a claim rests on, such as AnTT or Rattle, has a row in `TRUSTED.md`, and each pin still holds the version that its row states. `tools/check-trusted` reads the parts from the rows, not from the proofs, so it cannot see a part that a proof uses and no row names, and it does not read what a pin holds | 8 | By hand: a checker |
+| Every pin a change adds or moves is at its latest stable release, or a comment beside it says why not | 10 | By hand: a checker |
 | Commit messages keep their form, with no merge, `wip:`, `fixup!` or `squash!` commit | 11 | `tools/check-commits`, RQ-VER-007 |
 | In comments: no requirement ID outside tests and proofs, no `TODO`, `FIXME`, `XXX` or `HACK`, no date, local path or commented-out code, and no comment longer than three lines. In any tracked text file: no ticket ID | 5 | `tools/check-comments`, RQ-VER-008 |
 | In comments: nothing that says what the next line does; no milestone, plan, review, finding or nonconformance number; no name of a person or agent, and no history; nothing from private notes; no joke, emphasis or apology; and only the references that section 5 allows | 5 | By hand: a checker |
