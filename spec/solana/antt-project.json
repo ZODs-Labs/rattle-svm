@@ -1,7 +1,10 @@
 {
   "name": "Solana",
   "mounts": {
+    "RattleGuarantees": "/rattle/rattle/logic/guarantees",
     "RattleLanguage": "/rattle/rattle/logic/semantics/language",
+    "RattleLinuxInputs": "/rattle/rattle/logic/linux/inputs",
+    "RattleMachine": "/rattle/rattle/logic/semantics/machine",
     "native": "/rattle/antt/lib/native",
     "std": "/rattle/antt/lib"
   },

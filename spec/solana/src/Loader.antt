@@ -1,0 +1,411 @@
+-- The Solana loader as Rattle's `IsVerified` takes it (rattle/logic/guarantees/src/Verified.antt, lines 25 to 28): the
+-- inputs it may give, the statics that hold one, one for each region that Agave maps or a part of one (ADR-0011),
+-- the read-only layout that points to them, and where Agave places each static of the input.
+
+from Prim.Native.Nat use suc, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌
+from RattleGuarantees.Verified use Loader
+from RattleLanguage.Syntax use
+    Constant, Static, StaticId, Ty, aggregate_constant, scalar_constant, static_constant, u64, u8
+from RattleLinuxInputs.Inputs use constants_of
+from RattleMachine.Statics use Placement
+from Solana.Input use Input, InstructionAccount, account_of, first_place, may_give
+from Solana.Serialization use
+    InputLayout, Piece, aligned_layout, buffer_piece, data_piece, entry_length, input_layout, input_start, le8,
+    old_layout, pieces_of, to_eight, zeros
+from Solana.Target use solana
+from native.Bool use eqb, leb, ltb
+from native.List use drop, get_or, length, take
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List, [], map, ◌++◌, ◌∷◌
+from std.Path use ◌≡◌
+
+-- What a static of the input holds: buffer bytes, an account's data, or the account pointers.
+pub data Role : Type 0 where
+  buffer_role data_role pointers_role : Role
+
+-- How a static's bytes are typed: as bytes, as 64-bit words, or as pointers.
+pub data Shape : Type 0 where
+  bytes_shape words_shape pointers_shape : Shape
+
+-- A static of the input: the piece it is cut from, where Agave puts it, the zeros of the buffer before its region that
+-- no region maps, its bytes as Agave writes them, and how they are typed. A pointers part's bytes stand for its words,
+-- whose values the statics give.
+pub record Part : Type 0 where
+  pub piece : ℕ
+  pub address : ℕ
+  pub skipped : ℕ
+  pub cells : List ℕ
+  pub is_writable : Bool
+  pub starts_piece : Bool
+  pub role : Role
+  pub shape : Shape
+
+-- An address and a size that 64-bit words fill.
+abbrev pub fits_words : (address size : ℕ) → Bool
+fits_words address size = eqb (address % 8) 0 && eqb (size % 8) 0
+
+-- `shape` where the part's address and size fit words, and bytes where they do not.
+abbrev pub shape_if_fits : (address : ℕ) → List ℕ → Shape → Shape
+shape_if_fits address cells shape = cond (fits_words address (length cells)) shape bytes_shape
+
+-- A part at `address`, before its piece's fields are set.
+abbrev pub part_at : (address : ℕ) → List ℕ → Role → Shape → Part
+part_at address cells role shape = record {
+  piece = 0;
+  address = address;
+  skipped = 0;
+  cells = cells;
+  is_writable = false;
+  starts_piece = false;
+  role = role;
+  shape = shape;
+}
+
+-- The part, unless it has no bytes.
+abbrev pub kept : Part → List Part
+kept one = cond (ltb 0 (length one.cells)) [ one ] []
+
+-- A buffer region of the aligned layout is cut at its first and last multiples of 8: its 64-bit words aligned to 8,
+-- then its account pointers, and the bytes outside them aligned to 1, since Rattle rounds an aligned type's size up to
+-- its alignment. The old layout pads nothing, so a region of it is one static of bytes.
+abbrev pub cut_buffer : InputLayout → (address : ℕ) → Piece → List Part
+cut_buffer aligned_layout address piece =
+    let head = take (to_eight address) piece.contents in
+    let rest = drop (to_eight address) piece.contents in
+    let pointer_bytes = 8 * piece.pointer_words in
+    let words_length = 8 * ((length rest - pointer_bytes) / 8) in
+    let body = take words_length rest in
+    let pointers = take pointer_bytes (drop words_length rest) in
+    let tail = drop (words_length + pointer_bytes) rest in
+    let at = address + length head in
+    let after = at + length body in
+    kept (part_at address head buffer_role bytes_shape)
+    ++ (kept (part_at at body buffer_role (shape_if_fits at body words_shape))
+      ++ (kept (part_at after pointers pointers_role (shape_if_fits after pointers pointers_shape))
+        ++ kept (part_at (after + length pointers) tail buffer_role bytes_shape)))
+cut_buffer old_layout address piece = kept (part_at address piece.contents buffer_role bytes_shape)
+
+-- An account's data is one static, aligned to 8 where its address and size fit words. The old layout maps no region
+-- for an account with no data.
+abbrev pub cut_data : InputLayout → (address : ℕ) → Piece → List Part
+cut_data aligned_layout address piece =
+    [ part_at address piece.contents data_role (shape_if_fits address piece.contents words_shape) ]
+cut_data old_layout address piece = kept (part_at address piece.contents data_role bytes_shape)
+
+abbrev pub cut : InputLayout → (address : ℕ) → Piece → List Part
+cut layout address piece = elim piece.kind [
+  | buffer_piece ↦ cut_buffer layout address piece
+  | data_piece ↦ cut_data layout address piece
+]
+
+-- A part of piece `n`, with the piece's writability and skipped zeros.
+abbrev pub into_piece : (n : ℕ) → Piece → Part → Part
+into_piece n piece one = record one { piece = n; skipped = piece.skipped; is_writable = piece.is_writable }
+
+-- The parts of piece `n`, the first of which starts its region.
+abbrev pub in_piece : (n : ℕ) → Piece → List Part → List Part
+in_piece _ _ [] = []
+in_piece n piece (first ∷ rest) =
+    record (into_piece n piece first) { starts_piece = true } ∷ map (into_piece n piece) rest
+
+-- The statics of `pieces`, from piece `n` at `at` on, each piece after its gap.
+abbrev pub parts_from : InputLayout → (n at : ℕ) → List Piece → List Part
+parts_from _ _ _ [] = []
+parts_from layout n at (piece ∷ rest) =
+    in_piece n piece (cut layout (at + piece.gap) piece)
+    ++ parts_from layout (suc n) (at + piece.gap + length piece.contents) rest
+
+-- The statics that hold the input, in the VM's order: the one running sum of where each lies.
+abbrev pub parts : Input → List Part
+parts input = parts_from (input_layout input) 0 input_start (pieces_of input)
+
+-- ---- Where each place's fields lie, read from the statics
+
+-- Where piece `n`'s last static ends; 0 if it has none.
+abbrev pub piece_end : List Part → (n : ℕ) → ℕ
+piece_end [] _ = 0
+piece_end (one ∷ rest) n =
+    let later = piece_end rest n in
+    cond (eqb one.piece n && eqb later 0) (one.address + length one.cells) later
+
+-- Where a place's account's entry, key, owner, lamports and data lie, and its data's length when the instruction began.
+pub record AccountAddresses : Type 0 where
+  pub entry_address : ℕ
+  pub key_address : ℕ
+  pub owner_address : ℕ
+  pub lamports_address : ℕ
+  pub data_address : ℕ
+  pub original_data_bytes : ℕ
+
+abbrev pub no_addresses : AccountAddresses
+no_addresses = record {
+  entry_address = 0;
+  key_address = 0;
+  owner_address = 0;
+  lamports_address = 0;
+  data_address = 0;
+  original_data_bytes = 0;
+}
+
+abbrev pub key_offset : InputLayout → ℕ
+key_offset aligned_layout = 8
+key_offset old_layout = 3
+
+abbrev pub lamports_offset : InputLayout → ℕ
+lamports_offset aligned_layout = 72
+lamports_offset old_layout = 35
+
+-- The owner follows the lamports in the aligned layout, and the data in the old one.
+abbrev pub owner_address_of : InputLayout → (entry data_start data_bytes : ℕ) → ℕ
+owner_address_of aligned_layout entry _ _ = entry + 40
+owner_address_of old_layout _ data_start data_bytes = data_start + data_bytes
+
+-- The places before the next one: how many there are, how many named their account first, and their fields.
+pub record Progress : Type 0 where
+  pub position : ℕ
+  pub rank : ℕ
+  pub found : List AccountAddresses
+
+mod _ (input : Input) (held : List Part) where
+  -- The fields of the `rank`-th account that a place names first, whose entry ends piece 2 * rank and whose data
+  -- starts there.
+  abbrev pub addresses_at : (rank : ℕ) → InstructionAccount → AccountAddresses
+  addresses_at rank place =
+      let layout = input_layout input in
+      let data_start = piece_end held (2 * rank) in
+      let entry = data_start - entry_length layout in
+      let data_bytes = length (account_of input place).data_bytes in
+      record {
+        entry_address = entry;
+        key_address = entry + key_offset layout;
+        owner_address = owner_address_of layout entry data_start data_bytes;
+        lamports_address = entry + lamports_offset layout;
+        data_address = data_start;
+        original_data_bytes = data_bytes;
+      }
+
+  -- The fields of each place that remains. A repeated place has its first place's.
+  abbrev pub addresses_from : Progress → List InstructionAccount → List AccountAddresses
+  addresses_from progress [] = progress.found
+  addresses_from progress (place ∷ rest) =
+      let first = first_place input.instruction_accounts place.account_index in
+      cond (ltb first progress.position)
+        (addresses_from
+          (record progress {
+            position = suc progress.position;
+            found = progress.found ++ [ get_or progress.found first no_addresses ];
+          })
+          rest)
+        (addresses_from
+          (record {
+            position = suc progress.position;
+            rank = suc progress.rank;
+            found = progress.found ++ [ addresses_at progress.rank place ];
+          })
+          rest)
+
+abbrev pub addresses_in : Input → List Part → List AccountAddresses
+addresses_in input held =
+    addresses_from input held (record { position = 0; rank = 0; found = [] }) input.instruction_accounts
+
+-- ---- The statics
+
+-- The layout's id, and the first of the input's statics; the others follow it. Linux's are 2000 to 2002
+-- (rattle/logic/linux/inputs/src/Inputs.antt, lines 38 to 47).
+abbrev pub layout_id : StaticId
+layout_id = 3000
+
+abbrev pub first_input_id : StaticId
+first_input_id = 3001
+
+-- A pointer to `address`, into the first static from `id` on that holds it, or the address alone if none does.
+abbrev pub pointer_to : (id : StaticId) → List Part → (address : ℕ) → Constant
+pointer_to _ [] address = scalar_constant Ty.raw_pointer address
+pointer_to id (one ∷ rest) address =
+    cond (leb one.address address && ltb address (one.address + length one.cells))
+      (static_constant id (address - one.address))
+      (pointer_to (suc id) rest address)
+
+abbrev pub is_data_role : Role → Bool
+is_data_role data_role = true
+is_data_role _ = false
+
+-- A pointer to the start of the static that holds the data at `address`, which may have no bytes; the address alone
+-- for an account of the old layout with no data, which has no static.
+abbrev pub pointer_to_data : (id : StaticId) → List Part → (address : ℕ) → Constant
+pointer_to_data _ [] address = scalar_constant Ty.raw_pointer address
+pointer_to_data id (one ∷ rest) address =
+    cond (is_data_role one.role && eqb one.address address) (static_constant id 0)
+      (pointer_to_data (suc id) rest address)
+
+-- The number that 8 bytes give, least significant first.
+abbrev pub le_value : List ℕ → ℕ
+le_value [] = 0
+le_value (byte ∷ rest) = byte + 256 * le_value rest
+
+-- Each run of 8 bytes, read by `read`.
+abbrev pub in_words : (read : ℕ → Constant) → List ℕ → List Constant
+in_words read (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ b5 ∷ b6 ∷ b7 ∷ rest) =
+    read (le_value [ b0, b1, b2, b3, b4, b5, b6, b7 ]) ∷ in_words read rest
+in_words _ _ = []
+
+abbrev pub type_of : Part → Ty
+type_of one = elim one.shape [
+  | bytes_shape ↦ Ty.array (Ty.int u8) (length one.cells)
+  | words_shape ↦ Ty.array (Ty.int u64) (length one.cells / 8)
+  | pointers_shape ↦ Ty.array Ty.raw_pointer (length one.cells / 8)
+]
+
+-- The constants of a static: each byte, each word, or a pointer to each place's entry.
+abbrev pub constants_for : Input → (held : List Part) → Part → List Constant
+constants_for input held one = elim one.shape [
+  | bytes_shape ↦ map (scalar_constant (Ty.int u8)) one.cells
+  | words_shape ↦ in_words (scalar_constant (Ty.int u64)) one.cells
+  | pointers_shape ↦
+      map (λ (fields : AccountAddresses). pointer_to first_input_id held fields.entry_address) (addresses_in input held)
+]
+
+abbrev pub static_of : Input → (held : List Part) (id : StaticId) → Part → Static
+static_of input held id one = record {
+  id = id;
+  terms = [];
+  type = type_of one;
+  initial = aggregate_constant (type_of one) 0 (constants_of (constants_for input held one));
+  writable = one.is_writable;
+}
+
+-- The statics of the parts that remain, the first with the id `id`.
+abbrev pub statics_from : Input → (held : List Part) (id : StaticId) → List Part → List Static
+statics_from _ _ _ [] = []
+statics_from input held id (one ∷ rest) = static_of input held id one ∷ statics_from input held (suc id) rest
+
+-- Each static's start and size.
+abbrev pub static_list : (id : StaticId) → List Part → List Constant
+static_list _ [] = []
+static_list id (one ∷ rest) =
+    static_constant id 0 ∷ scalar_constant Ty.raw_pointer (length one.cells) ∷ static_list (suc id) rest
+
+-- For a place: pointers to its entry, key, owner, lamports, size and data, and its data's first size. The size lies
+-- 8 bytes after the lamports in both layouts.
+abbrev pub place_list : List Part → AccountAddresses → List Constant
+place_list held fields =
+    let at = pointer_to first_input_id held in
+    [ at fields.entry_address, at fields.key_address, at fields.owner_address, at fields.lamports_address,
+      at (fields.lamports_address + 8), pointer_to_data first_input_id held fields.data_address,
+      scalar_constant Ty.raw_pointer fields.original_data_bytes ]
+
+abbrev pub concat_constants : List (List Constant) → List Constant
+concat_constants [] = []
+concat_constants (one ∷ rest) = one ++ concat_constants rest
+
+-- The layout's words: how many statics hold the input, how many places there are, each static, then each place.
+abbrev pub layout_words : Input → List Constant
+layout_words input =
+    let held = parts input in
+    let fields = addresses_in input held in
+    scalar_constant Ty.raw_pointer (length held) ∷ scalar_constant Ty.raw_pointer (length fields)
+      ∷ static_list first_input_id held ++ concat_constants (map (place_list held) fields)
+
+-- The read-only layout, which the backend builds at entry and the program names (ADR-0011).
+abbrev pub layout_static : Input → Static
+layout_static input =
+    let type = Ty.array Ty.raw_pointer (length (layout_words input)) in
+    record {
+      id = layout_id;
+      terms = [];
+      type = type;
+      initial = aggregate_constant type 0 (constants_of (layout_words input));
+      writable = false;
+    }
+
+-- The statics that hold the input.
+abbrev pub input_statics : Input → List Static
+input_statics input = statics_from input (parts input) first_input_id (parts input)
+
+abbrev pub solana_loader : Loader Input
+solana_loader = record {
+  may_give = may_give;
+  statics = λ input. input_statics input ++ [ layout_static input ];
+  exports = [ layout_id ];
+}
+
+-- ---- Where Agave places them
+
+-- Each static of the input, by its id, and the VM address of its first byte.
+abbrev pub placed_from : (id : StaticId) → List Part → List (StaticId × ℕ)
+placed_from _ [] = []
+placed_from id (one ∷ rest) = (id, one.address) ∷ placed_from (suc id) rest
+
+abbrev pub placed_at : Input → List (StaticId × ℕ)
+placed_at input = placed_from first_input_id (parts input)
+
+abbrev pub Places : (StaticId → ℕ) → List (StaticId × ℕ) → Type 0
+Places _ [] = Unit {0}
+Places of_static (here ∷ rest) = (of_static here.0 ≡ here.1) × Places of_static rest
+
+-- A placement of Rattle's that puts each static of the input where Agave does. The layout's place is the backend's.
+abbrev pub PlacesAsSolana : Input → Placement solana → Type 0
+PlacesAsSolana input placement = Places placement.of_static (placed_at input)
+
+-- ---- What a serialization vector records, as the statics give it
+
+pub record Region : Type 0 where
+  pub vm_address : ℕ
+  pub size_bytes : ℕ
+  pub is_writable : Bool
+
+abbrev pub region_of : Part → Region
+region_of one = record { vm_address = one.address; size_bytes = length one.cells; is_writable = one.is_writable }
+
+-- The regions of the parts that remain, after `current`: each part that starts a piece starts a region.
+abbrev pub joined_from : Region → List Part → List Region
+joined_from current [] = [ current ]
+joined_from current (one ∷ rest) =
+    cond one.starts_piece (current ∷ joined_from (region_of one) rest)
+      (joined_from (record current { size_bytes = current.size_bytes + length one.cells }) rest)
+
+abbrev pub joined : List Part → List Region
+joined [] = []
+joined (one ∷ rest) = joined_from (region_of one) rest
+
+-- The regions that a vector records: the statics of each piece, joined.
+abbrev pub regions : Input → List Region
+regions input = joined (parts input)
+
+-- For each place, where its account's entry, key, owner, lamports and data lie, and its original data length.
+abbrev pub account_addresses : Input → List AccountAddresses
+account_addresses input = addresses_in input (parts input)
+
+abbrev pub concat : List (List ℕ) → List ℕ
+concat [] = []
+concat (bytes ∷ rest) = bytes ++ concat rest
+
+-- What a static adds to Agave's buffer: buffer bytes, nothing for account data, the pointers' values.
+abbrev pub buffer_bytes : Input → (held : List Part) → Part → List ℕ
+buffer_bytes input held one = elim one.role [
+  | buffer_role ↦ one.cells
+  | data_role ↦ []
+  | pointers_role ↦
+      concat (map (λ (fields : AccountAddresses). le8 fields.entry_address) (addresses_in input held))
+]
+
+-- Agave's buffer from the parts that remain, with the zeros skipped before a region.
+abbrev pub buffer_from : Input → (held : List Part) → List Part → List ℕ
+buffer_from _ _ [] = []
+buffer_from input held (one ∷ rest) =
+    cond one.starts_piece (zeros one.skipped) [] ++ buffer_bytes input held one ++ buffer_from input held rest
+
+-- The buffer whose XXH64 a vector records, which holds no account data.
+abbrev pub serialized_buffer : Input → List ℕ
+serialized_buffer input = buffer_from input (parts input) (parts input)
+
+-- The bytes of the first static from `held` on that holds the data at `address`.
+abbrev pub data_cells : List Part → (address : ℕ) → List ℕ
+data_cells [] _ = []
+data_cells (one ∷ rest) address =
+    cond (is_data_role one.role && eqb one.address address) one.cells (data_cells rest address)
+
+-- For each place, the bytes of the static that holds its account's data.
+abbrev pub data_region_bytes : Input → List (List ℕ)
+data_region_bytes input =
+    map (λ (fields : AccountAddresses). data_cells (parts input) fields.data_address) (account_addresses input)

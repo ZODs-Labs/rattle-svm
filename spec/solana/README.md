@@ -4,7 +4,8 @@ What Rattle's logic needs to know about Solana, in AnTT, so that `IsVerified` ca
 (ADR-0001). It is trusted: it is believed, not proved, and is to be tested against real validators. So far it holds
 the target, `solana` in `src/Target.antt`, and the loader's inputs: `src/Input.antt` says which a validator may give a
 program, and `src/Compiled.antt` the flags of a top-level instruction compiled alone; `src/Serialization.antt` lays an
-input out as Agave does. The limits and the call table come later.
+input out as Agave does, and `src/Loader.antt` gives it as statics, the loader that `IsVerified` takes, and reads from
+them what a serialization vector records. The limits and the call table come later.
 
 ## Checking it
 
@@ -85,8 +86,12 @@ is decoded from base58 ([7] `src/lib.rs`, line 17).
 
 `src/Serialization.antt` lays an input out as Agave does with both address-space features on: as pieces, each a run
 of the VM's input addresses that one region maps, after the address space that no region maps, with the zero bytes of
-the buffer before it that no region maps. Lines are of [1] `program-runtime/src/serialization.rs` unless another file
-is named.
+the buffer before it that no region maps. Where each lies is not the pieces': `src/Loader.antt` cuts them into
+statics, keeping one running sum of addresses from `MM_INPUT_START`, and reads from the statics what a serialization
+vector records (`docs/vectors.md`), below. `tests/src/Layouts.antt` pins `MM_INPUT_START`, and gives, on hand-built
+inputs of the shapes of the three vectors that `docs/vectors.md` checks by hand, the regions and addresses recorded
+there, as the numbers it records, and the whole buffer, worked out by hand from the lines named beside it. Lines are
+of [1] `program-runtime/src/serialization.rs` unless another file is named.
 
 | Rule | Source |
 |---|---|
@@ -108,6 +113,53 @@ is named.
 A shared account whose data can be changed is mapped read-only until its first store, which maps it writable
 (lines 56 to 69; `transaction-context/src/transaction.rs`, lines 678 to 790). The model makes it writable, as the
 program sees it; the vector reader's rule is the same, and agrees with all 1,000 vectors (`docs/vectors.md`).
+
+## The statics
+
+`src/Loader.antt` gives `solana_loader : Loader Input` (Rattle's `rattle/logic/guarantees/src/Verified.antt`, lines
+25 to 28), as ADR-0011 decides. Its statics are, in the VM's order, one for each region of the input or each part of
+one, and then the layout:
+
+- A buffer region of the aligned layout is cut at its first and last multiples of 8: the 64-bit words between are a
+  static of `u64`s, aligned to 8, and the one to seven bytes before and after are statics of bytes, aligned to 1.
+  Rattle may place a static wherever its type's alignment allows, and rounds an aligned type's size up to its
+  alignment ([5] `rattle/logic/semantics/memory/src/Memory.antt`, lines 82 to 91;
+  `rattle/third_party/rust/logic/semantics/language/src/Layout/Rules.antt`, line 112), so only whole words can be
+  aligned to 8. A cut with no bytes is no static.
+- An account's data is one static, of its bytes as Agave maps them, writable as its region is, and aligned to 8 where
+  its address and size are multiples of 8; in the aligned layout an account with no data has a static of no bytes, as
+  its region of no bytes, and in the old layout none, as Agave maps none. The account pointers are a static of
+  pointers, each to the static that holds that entry, after the zeros that align them, cut from the last region. The
+  old layout pads nothing, and each region of it is one static of bytes.
+- The layout, read-only, holds the number of the input's statics and of the places, a pointer to each static and its
+  size, and for each place pointers to its entry, key, owner, lamports, size and data, and its data's size when the
+  instruction began. A repeated place has its first place's. It is the loader's one export, and the backend builds it
+  at entry, where it chooses.
+- The input's statics have the ids from 3001 on, and the layout 3000, beside Linux's 2000 to 2002
+  ([5] `rattle/logic/linux/inputs/src/Inputs.antt`, lines 38 to 47). Each static's first value is built by Linux's
+  `constants_of` (the same file, lines 49 to 51), which `src/Loader.antt` imports from `RattleLinuxInputs.Inputs`.
+
+At 255 accounts of one byte of data each, the most statics that ADR-0011, section 7, counts, the loader gives 767
+statics and a layout of 3,321 words, 26,568 bytes, as `tests/src/Statics.antt` shows.
+
+`placed_at` gives each static of the input by its id with the VM address of its first byte, and
+`PlacesAsSolana input placement` says that a placement of Rattle's puts each where Agave does; the layout's place is
+the backend's. `tests/src/Statics.antt` shows on hand-built inputs how the regions are cut and typed, where each static
+lies, and what the layout points to.
+
+## What the conformance harness reads
+
+The harness in `theory/conformance` builds an `Input` from a case of `docs/seams/cases.md` field by field, and takes it
+through `as_compiled`, as the vectors' harness compiles each instruction. Then it reads, from `src/Loader.antt`, what
+the statics give: their addresses come from the one running sum of `parts`, which `placed_at` gives too.
+
+| Comparator | Reads |
+|---|---|
+| `may_give_input` | `solana_loader.may_give`, which is `may_give` |
+| `gives_recorded_hash` | `serialized_buffer`: each static's buffer bytes, and the account pointers' values, after the zeros that no region maps, which is the buffer whose XXH64 a vector records |
+| `gives_recorded_regions` | `regions`: the statics of each piece joined back into its region |
+| `gives_recorded_addresses` | `account_addresses`: for each place, the addresses of its key, owner, lamports and data, read from where the statics of its entry end, and its original data length |
+| `gives_data_region_bytes` | `data_region_bytes`: for each place, the bytes of the static that holds its account's data |
 
 ## What the facts do not show
 
