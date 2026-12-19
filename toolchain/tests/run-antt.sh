@@ -97,17 +97,21 @@ recorded_arguments() {
     "$run_antt" "$@" "$work/accepted" antt check src >/dev/null 2>&1
 }
 
-# mounts_this_repository_read_only_when_asked: with the option, the container mounts this repository read only at
-# /repo, and its other arguments are those of the call without the option, but for the folder that each call makes
-# for its copies, which names the container too; without it, nothing is at /repo.
+# mounts_this_repository_read_only_when_asked: with the option, the container mounts each top-level entry of this
+# repository that git tracks read only at its place below /repo, and the repository's root nowhere; its other
+# arguments are those of the call without the option, but for the folder of copies, which names the container too.
 mounts_this_repository_read_only_when_asked() {
   recorded_arguments plain-call && recorded_arguments repository-call --mount-repository || return 1
   ! grep -q 'dst=/repo' "$work/plain-call" || return 1
-  mount="type=bind,src=$ours,dst=/repo,readonly"
-  [ "$(grep -B1 -F -x -e "$mount" "$work/repository-call" | head -1)" = --mount ] || return 1
-  awk -v mount="$mount" '$0 == "--mount" { held = 1; next }
-    held { held = 0; if ($0 != mount) print "--mount" } $0 != mount { print }' "$work/repository-call" |
-    sed -E 's|run-antt\.[A-Za-z0-9]+|COPIES|' >"$work/without-repository"
+  git -C "$ours" ls-tree --name-only HEAD | while IFS= read -r entry; do
+    [ ! -e "$ours/$entry" ] || echo "type=bind,src=$ours/$entry,dst=/repo/$entry,readonly"
+  done | sort >"$work/repository-wanted"
+  grep -A1 -x -e --mount "$work/repository-call" | grep -F 'dst=/repo' | sort >"$work/repository-mounted"
+  diff "$work/repository-wanted" "$work/repository-mounted" | sed 's/^/     /'
+  cmp -s "$work/repository-wanted" "$work/repository-mounted" && [ -s "$work/repository-mounted" ] || return 1
+  awk '$0 == "--mount" { held = 1; next }
+    held { held = 0; if ($0 !~ /,dst=\/repo\//) print "--mount" } $0 !~ /,dst=\/repo\// { print }' \
+    "$work/repository-call" | sed -E 's|run-antt\.[A-Za-z0-9]+|COPIES|' >"$work/without-repository"
   sed -E 's|run-antt\.[A-Za-z0-9]+|COPIES|' "$work/plain-call" >"$work/plain-call-copies"
   diff "$work/plain-call-copies" "$work/without-repository" | sed 's/^/     /'
   cmp -s "$work/plain-call-copies" "$work/without-repository"
@@ -172,6 +176,17 @@ git -C "$tracked" -c user.name=test -c user.email=test@example.invalid commit -q
 printf 'private\n' >"$tracked/notes.local.md"
 mkdir "$tracked/untracked"
 tracked=$(cd "$tracked" && pwd -P)
+
+# mounts_only_what_git_tracks_at_repo: with --mount-repository, below /repo too, that repository's container sees each
+# tracked top-level entry, and neither the untracked file, nor .git, nor the repository's root.
+mounts_only_what_git_tracks_at_repo() {
+  PATH="$work/recording-docker:$PATH" DOCKER_ARGUMENTS="$work/tracked-repository-call" \
+    "$tracked/toolchain/run-antt" --mount-repository "$work/accepted" antt check src >/dev/null 2>&1 || return 1
+  grep -F 'dst=/repo' "$work/tracked-repository-call" | sed 's/^/     /'
+  grep -q -x -F "type=bind,src=$tracked/spec,dst=/repo/spec,readonly" "$work/tracked-repository-call" &&
+    grep -q -x -F "type=bind,src=$tracked/toolchain,dst=/repo/toolchain,readonly" "$work/tracked-repository-call" &&
+    ! grep -q -e 'notes\.local\.md' -e '\.git' -e 'dst=/repo,' "$work/tracked-repository-call"
+}
 
 # mounts_only_what_git_tracks: of that repository, the container mounts each tracked top-level entry at its place,
 # and neither the untracked file, nor .git, nor the repository's root.
@@ -257,7 +272,9 @@ check "with --mount-repository, a project of this repository is checked under /r
   "$run_antt" --mount-repository "$work/accepted" antt check --no-cache /repo/toolchain/tests/false-proofs/hole/twin/src
 # Verifies RQ-VER-061.
 check "without it, nothing of this repository is under /repo" finds_no_repository_without_the_option
-# Verifies RQ-VER-061.
-check "it mounts this repository read only at /repo, and changes no other argument" \
+# Verifies RQ-VER-061, RQ-VER-066.
+check "it mounts only what this repository's git tracks, read only, below /repo, and changes no other argument" \
   mounts_this_repository_read_only_when_asked
+# Verifies RQ-VER-066.
+check "below /repo the container sees no untracked top-level file and no .git" mounts_only_what_git_tracks_at_repo
 finish

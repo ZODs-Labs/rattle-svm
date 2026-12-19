@@ -11,10 +11,10 @@ toolchain=$(cd "$(dirname "$0")" && pwd -P)
 # shellcheck source=copy.sh
 . "$toolchain/copy.sh"
 
-repository=
+mounts_repository=no
 if [ "${1:-}" = --mount-repository ]; then
   shift
-  repository="type=bind,src=$(cd "$toolchain/.." && pwd -P),dst=/repo,readonly"
+  mounts_repository=yes
 fi
 [ "$#" -ge 2 ] ||
   refuse "usage: run-antt FOLDER antt|antt-core [ARGUMENT...], or run-antt --mount-repository FOLDER and the same"
@@ -88,11 +88,24 @@ tracked_entries() {
     GIT_CONFIG_GLOBAL=/dev/null GIT_NO_REPLACE_OBJECTS=1 git -C "$1" -c core.quotePath=false ls-tree --name-only HEAD
 }
 
+# tracked_mounts REPOSITORY DESTINATION: a --mount value for each top-level entry that git tracks at REPOSITORY's HEAD
+# and that exists, one a line, each read only at its place below DESTINATION.
+tracked_mounts() {
+  entries=$(tracked_entries "$1") || return 1
+  while IFS= read -r entry; do
+    [ -z "$entry" ] || [ ! -e "$1/$entry" ] ||
+      printf 'type=bind,src=%s/%s,dst=%s/%s,readonly\n' "$1" "$entry" "$2" "$entry"
+  done <<EOF
+$entries
+EOF
+}
+
 # A folder runs at its own place in the tree that holds it, so that its relative paths resolve, as AnTT's library's
-# links into the checkout and theory/conformance's mount of spec/solana need. Of this repository, only the top-level
-# entries that git tracks are mounted, each at its place below /work, so .git and untracked notes stay out.
+# links into the checkout and theory/conformance's mount of spec/solana need. Of this repository, at /work and at /repo,
+# only the top-level entries that git tracks are mounted, each at its place, so .git and untracked notes stay out.
 ours=$(cd "$toolchain/.." && pwd -P)
 set -- "$base" /opt/toolchain/measure "/opt/antt/$program" "$@"
+mounts=
 case $folder/ in
   "$rattle"/*) set -- --workdir "/rattle${folder#"$rattle"}" --mount "type=bind,src=$folder,dst=/work,readonly" "$@" ;;
   "$ours"/*)
@@ -106,23 +119,28 @@ EOF
     then
       refuse "$folder lies in $first, which this repository's git does not track, so run-antt does not mount it."
     fi
-    while IFS= read -r entry; do
-      [ -z "$entry" ] || [ ! -e "$ours/$entry" ] ||
-        set -- --mount "type=bind,src=$ours/$entry,dst=/work/$entry,readonly" "$@"
-    done <<EOF
-$tracked
-EOF
+    mounts=$(tracked_mounts "$ours" /work) || refuse "git could not list the top-level entries that $ours tracks."
     set -- --workdir "/work$below" "$@"
     ;;
   *) set -- --workdir /work --mount "type=bind,src=$folder,dst=/work,readonly" "$@" ;;
 esac
+if [ "$mounts_repository" = yes ]; then
+  at_repo=$(tracked_mounts "$ours" /repo) || refuse "git could not list the top-level entries that $ours tracks."
+  mounts="$mounts
+$at_repo"
+fi
+while IFS= read -r mount; do
+  [ -z "$mount" ] || set -- --mount "$mount" "$@"
+done <<EOF
+$mounts
+EOF
 
 # The container is created, then started with the client in the background, so that its name is known before anything
 # runs and this shell can take a signal while it waits.
 docker create --rm --name "$container" --platform "$platform" --network none \
   --cpus="$container_cpus" --memory="$container_memory" --memory-swap="$container_memory" \
   --user "$(id -u):$(id -g)" --env HOME=/tmp --env ANTT_CACHE_DIR=/cache \
-  --mount "type=bind,src=$rattle,dst=/rattle,readonly" ${repository:+--mount} ${repository:+"$repository"} \
+  --mount "type=bind,src=$rattle,dst=/rattle,readonly" \
   --mount "type=bind,src=$own/bin,dst=/opt/antt,readonly" --mount "type=bind,src=$cache,dst=/cache" \
   --mount "type=bind,src=$toolchain/measure,dst=/opt/toolchain/measure,readonly" "$@" >/dev/null ||
   refuse "docker could not create the container."

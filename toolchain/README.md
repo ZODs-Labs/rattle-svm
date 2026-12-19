@@ -113,10 +113,12 @@ not, reaps the client, removes the copies and exits with 143, 130 or 129. Under 
 runs its job as a background job of a shell, SIGINT is ignored from the start, and a shell cannot trap a signal that
 was ignored when it started, so there SIGTERM and SIGHUP are what stop `run-antt`. `check-vectors` runs each call
 under `timeout --foreground`, which stays in its process group, so a deadline on the whole run reaches each `run-antt`
-too. With `--mount-repository` before `FOLDER`, which `check-vectors` alone
-passes (ADR-0010), this repository is mounted too, read only, at `/repo`, so that the cases' project can mount the
-harness in `theory/conformance` by an absolute path. That mount is the working tree, which nothing here verifies, so
-`check-vectors` refuses to run while `theory/` or `spec/` holds a change; no tracked project file may name `/repo`.
+too. With `--mount-repository` before `FOLDER`, which `check-vectors` alone passes (ADR-0010), this repository is
+mounted too below `/repo`, by the same rule as below `/work`: each top-level entry that git tracks at `HEAD`, read only,
+at its place, and nothing else, so that the cases' project can mount the harness in `theory/conformance` by an
+absolute path while `.git` and untracked notes stay out. Those entries are the working tree, which nothing here
+verifies, so `check-vectors` refuses to run while `theory/` or `spec/` holds a change; no tracked project file may
+name `/repo`.
 The verification costs about ten seconds, most of it the tree hash. The two that run many checks,
 `tests/run-antt.sh` and `check-cases`, verify the checkout once and set `RATTLE_CHECKED` to what `check-rattle`
 printed for their own calls, and `run-antt` skips the check while it equals the absolute path of `RATTLE_DIR`. It
@@ -324,7 +326,7 @@ case's `reason` file; status 3, a limit, is no refusal. These are the kept set o
 | RQ-VER-055 | `run-antt` refuses programs whose SHA-256 differ from `antt.sha256`, and `build-antt` fails on them | `tests/run-antt.sh`, `tests/build-antt.sh` |
 | RQ-VER-064 | `copy-rattle` makes the copy only after `check-rattle`, from an archive of the pinned commit that hashes to the pinned tree, refuses a patch that does not apply exactly, runs `generate.sh` in the copy and writes its manifest | `tests/copy-rattle.sh`, and the copy under Measured |
 | RQ-VER-065 | `run-antt` refuses a copy whose tree hash is not the one `copy.sha256` pins, or at the first line of its manifest that the inputs and the tree, as they are then, do not give | `tests/copy-rattle.sh` |
-| RQ-VER-066 | `run-antt` runs a folder of this repository at its place below `/work`, where it mounts only the top-level entries that git tracks, so a project may mount another folder of it by a relative path and sees no `.git` or untracked file | `tests/run-antt.sh` |
+| RQ-VER-066 | `run-antt` runs a folder of this repository at its place below `/work`, and with `--mount-repository` mounts the repository below `/repo`; in both it mounts only the top-level entries that git tracks, so a project may mount another folder of it by a relative path and sees no `.git` or untracked file | `tests/run-antt.sh` |
 | RQ-VER-067 | `run-antt` creates its container under a name before it starts it, and on SIGTERM, SIGINT or SIGHUP removes that container, running or not, and its copies | `tests/run-antt.sh` |
 
 ## Measured
