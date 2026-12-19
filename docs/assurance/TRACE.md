@@ -95,10 +95,15 @@ Nothing that a reference or a function pointer can name shall be placed at addre
 - Parent: —
 - Children: RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-007, RQ-PLAT-012, RQ-PLAT-014, RQ-PLAT-019, RQ-PLAT-020, RQ-PLAT-021, RQ-PLAT-022
 - Hazards: HZ-2
-- Tests and proofs: —
+- Tests and proofs:
+  - spec/solana/tests/src/Statics.antt::loads_the_layout
 - Commits:
   - c22df7fda5f7 spec(solana): state Solana's target as Rattle's IsVerified takes it
   - 6e2f413ec075 docs(adr): patch one copy of Rattle to give a crate Solana's platform
+  - 941fd7e9aa69 spec(solana): state the inputs that a validator may give a program
+  - 7def30cc68ba spec(solana): lay out a program's input as Agave serializes it
+  - 6fd4b88a8ff2 spec(solana): give the input as statics, and what a vector records
+  - 3ef64561b52a test(solana): show how the statics cut, type, point and lie
 - Nonconformances: —
 
 ### RQ-PLAT-002
@@ -141,6 +146,8 @@ Every value of the Solana target, and every rule of its loader and system-call t
   - c22df7fda5f7 spec(solana): state Solana's target as Rattle's IsVerified takes it
   - d698f29679e1 docs(assurance): require each value of the Solana target
   - aea34d1a7254 docs(assurance): trust the Solana target and what it rests on
+  - 941fd7e9aa69 spec(solana): state the inputs that a validator may give a program
+  - 7def30cc68ba spec(solana): lay out a program's input as Agave serializes it
 - Nonconformances: —
 
 ### RQ-PLAT-004
@@ -150,9 +157,33 @@ The Solana loader shall give a program its serialized accounts and instruction d
 - Parent: RQ-PLAT-001
 - Children: RQ-PLAT-006, RQ-PLAT-023, RQ-PLAT-026
 - Hazards: HZ-2
-- Tests and proofs: —
+- Tests and proofs:
+  - spec/solana/tests/src/Layouts.antt::aligned_addresses
+  - spec/solana/tests/src/Layouts.antt::aligned_buffer
+  - spec/solana/tests/src/Layouts.antt::aligned_regions
+  - spec/solana/tests/src/Layouts.antt::no_data
+  - spec/solana/tests/src/Layouts.antt::old_addresses
+  - spec/solana/tests/src/Layouts.antt::old_buffer
+  - spec/solana/tests/src/Layouts.antt::old_regions
+  - spec/solana/tests/src/Layouts.antt::others_data_is_read_only
+  - spec/solana/tests/src/Layouts.antt::passed_twice_regions
+  - spec/solana/tests/src/Layouts.antt::pointer_addresses
+  - spec/solana/tests/src/Layouts.antt::pointer_buffer
+  - spec/solana/tests/src/Layouts.antt::pointer_regions
+  - spec/solana/tests/src/Layouts.antt::starts_the_input_at_2_to_the_34
+  - spec/solana/tests/src/Statics.antt::counts_at_255_accounts
+  - spec/solana/tests/src/Statics.antt::cuts_the_regions
+  - spec/solana/tests/src/Statics.antt::holds_the_data
+  - spec/solana/tests/src/Statics.antt::points_to_each_entry
+  - spec/solana/tests/src/Statics.antt::points_to_the_fields
+  - spec/solana/tests/src/Statics.antt::types_data_of_8_bytes_as_a_word
+  - spec/solana/tests/src/Statics.antt::types_the_cuts
 - Commits:
   - 12e16f8534e7 docs(adr): give the input as one static for each region Agave maps
+  - 7def30cc68ba spec(solana): lay out a program's input as Agave serializes it
+  - 6fd4b88a8ff2 spec(solana): give the input as statics, and what a vector records
+  - 8d0378fd8c21 test(solana): pin the hand-checked shapes' regions, addresses and bytes
+  - 3ef64561b52a test(solana): show how the statics cut, type, point and lie
 - Nonconformances: —
 
 ### RQ-PLAT-005
@@ -160,11 +191,13 @@ The Solana loader shall give a program its serialized accounts and instruction d
 The Solana loader shall allow every serialized input that a validator gives a program in the conformance vectors that we use.
 
 - Parent: RQ-VER-023
-- Children: RQ-PLAT-018, RQ-PLAT-024, RQ-PLAT-025
+- Children: RQ-PLAT-018, RQ-PLAT-024, RQ-PLAT-025, RQ-PLAT-028
 - Hazards: HZ-2
 - Tests and proofs: —
 - Commits:
   - ebbf84424168 docs(seams): define the case format
+  - 941fd7e9aa69 spec(solana): state the inputs that a validator may give a program
+  - c269f238942a test(solana): pin which inputs the loader allows
 - Nonconformances: —
 
 ### RQ-PLAT-006
@@ -174,8 +207,14 @@ The Solana loader shall allow an input with no accounts, an input with empty ins
 - Parent: RQ-PLAT-004
 - Children: —
 - Hazards: HZ-2, HZ-3
-- Tests and proofs: —
-- Commits: —
+- Tests and proofs:
+  - spec/solana/tests/src/Giving.antt::allows_an_account_passed_twice
+  - spec/solana/tests/src/Giving.antt::allows_no_accounts_and_no_data
+  - spec/solana/tests/src/Layouts.antt::passed_twice_addresses
+  - spec/solana/tests/src/Layouts.antt::passed_twice_regions
+- Commits:
+  - c269f238942a test(solana): pin which inputs the loader allows
+  - 8d0378fd8c21 test(solana): pin the hand-checked shapes' regions, addresses and bytes
 - Nonconformances: —
 
 ### RQ-PLAT-007
@@ -306,17 +345,30 @@ Each system call that a crate may declare shall be proved to fit its row of the 
 
 ### RQ-PLAT-018
 
-The Solana loader shall serialize the invoked program's own account as read-only unless the upgradeable loader is present, and a repeated instruction account with the OR of its occurrences' signer and writable flags.
+The Solana loader shall serialize each place with the flags that the instruction gives it, allowing any flags that the places of one account share, the invoked program's own account writable among them; and `spec/solana` shall state that a top-level instruction compiled alone gives each place the OR of its account's places' flags, and makes the invoked program's own account read-only unless the upgradeable loader is the program or one of the instruction's accounts.
 
 - Parent: RQ-PLAT-005
 - Children: —
 - Hazards: HZ-2
 - Tests and proofs:
+  - spec/solana/tests/src/Compiling.antt::a_writable_program_is_refused
+  - spec/solana/tests/src/Compiling.antt::demotes_the_program
+  - spec/solana/tests/src/Compiling.antt::demoting_everything_is_refused
+  - spec/solana/tests/src/Compiling.antt::gives_the_compiled_instruction
+  - spec/solana/tests/src/Compiling.antt::keeps_the_program_beside_the_loader
+  - spec/solana/tests/src/Compiling.antt::ors_repeats
+  - spec/solana/tests/src/Compiling.antt::unmerged_flags_are_refused
+  - spec/solana/tests/src/Giving.antt::allows_the_program_its_own_account_writable
   - verify/vectors/src/rebuild.rs::keeps_the_program_writable_when_the_upgradeable_loader_is_present
   - verify/vectors/src/rebuild.rs::ors_the_flags_of_a_repeated_account_and_demotes_the_program
 - Commits:
   - 6699c58b83d5 feat(vectors): lay out a case as Agave's source does, rule by rule
   - 12b82afe791a docs(assurance): record what the vector fetch and reader require
+  - 941fd7e9aa69 spec(solana): state the inputs that a validator may give a program
+  - c269f238942a test(solana): pin which inputs the loader allows
+  - 9dca396176f6 test(solana): pin how a top-level instruction's flags compile
+  - 9432853d4ef0 test(solana): refuse compilings that skip the demotion or the OR
+  - 1f743e3d1ac4 docs(assurance): require the loader's bounds, flags and placement
 - Nonconformances: —
 
 ### RQ-PLAT-019
@@ -403,9 +455,24 @@ The Solana loader shall refuse each input in a kept set of inputs that no valida
 - Parent: RQ-PLAT-005
 - Children: —
 - Hazards: HZ-2
-- Tests and proofs: —
+- Tests and proofs:
+  - spec/solana/tests/src/Giving.antt::a_data_byte_past_255_is_refused
+  - spec/solana/tests/src/Giving.antt::a_place_past_the_accounts_is_refused
+  - spec/solana/tests/src/Giving.antt::a_program_that_is_no_account_is_refused
+  - spec/solana/tests/src/Giving.antt::an_address_of_31_bytes_is_refused
+  - spec/solana/tests/src/Giving.antt::an_instruction_byte_past_255_is_refused
+  - spec/solana/tests/src/Giving.antt::an_owner_of_31_bytes_is_refused
+  - spec/solana/tests/src/Giving.antt::data_past_10_mib_is_refused
+  - spec/solana/tests/src/Giving.antt::lamports_past_u64_are_refused
+  - spec/solana/tests/src/Giving.antt::more_than_10240_bytes_of_data_are_refused
+  - spec/solana/tests/src/Giving.antt::more_than_255_places_are_refused
+  - spec/solana/tests/src/Giving.antt::refuses_10241_bytes_of_data
+  - spec/solana/tests/src/Giving.antt::refuses_10_mib_and_a_byte
+  - spec/solana/tests/src/Giving.antt::refuses_256_places
+  - spec/solana/tests/src/Giving.antt::repeats_that_disagree_are_refused
 - Commits:
   - 065a2a15424e docs(assurance): require the conformance run that ADR-0010 decides
+  - c269f238942a test(solana): pin which inputs the loader allows
 - Nonconformances: —
 
 ### RQ-PLAT-025
@@ -423,14 +490,23 @@ For every conformance vector that we use, the Solana loader shall refuse each lo
 
 ### RQ-PLAT-026
 
-`spec/solana` shall state, for each input that the loader allows, the VM address at which Agave v4.5.0 places each of the loader's statics, and it shall be proved that Rattle's `allocate` admits each static at that address.
+`spec/solana` shall state, for each input that the loader allows, the VM address at which Agave v4.5.0 places each static of the input, and it shall be proved that Rattle's `add_static` places each static of the input at that address, with its type's layout, after blocks that end by 2^34.
 
 - Parent: RQ-PLAT-004
-- Children: —
+- Children: RQ-PLAT-029
 - Hazards: HZ-2, HZ-3
-- Tests and proofs: —
+- Tests and proofs:
+  - spec/solana/tests/src/Admission.antt::admits
+  - spec/solana/tests/src/Admission.antt::no_memory_ends_by_2_to_the_34
+  - spec/solana/tests/src/Admission.antt::places_a_given_input
+  - spec/solana/tests/src/Statics.antt::cuts_the_regions
+  - spec/solana/tests/src/Statics.antt::laid_out_as_cut
 - Commits:
   - d06366ecab5d docs(assurance): require the input's placement to be one Rattle admits
+  - 6fd4b88a8ff2 spec(solana): give the input as statics, and what a vector records
+  - 3ef64561b52a test(solana): show how the statics cut, type, point and lie
+  - 6dfdb54a6270 proof(solana): prove that add_static places the input as Agave does
+  - 1f743e3d1ac4 docs(assurance): require the loader's bounds, flags and placement
 - Nonconformances: —
 
 ### RQ-PLAT-027
@@ -443,6 +519,34 @@ The patched generated logic shall give a crate the signature of each row of Sola
 - Tests and proofs: —
 - Commits:
   - bcb69b3850ac docs(assurance): require the patched copy of Rattle from ADR-0012
+- Nonconformances: —
+
+### RQ-PLAT-028
+
+The Solana loader shall allow an input at each bound that Agave v4.5.0 checks: 10,240 bytes of instruction data, 255 places, 10 MiB of data in an account, and a balance of 2^64 − 1.
+
+- Parent: RQ-PLAT-005
+- Children: —
+- Hazards: HZ-2
+- Tests and proofs:
+  - spec/solana/tests/src/Giving.antt::allows_10240_bytes_of_data
+  - spec/solana/tests/src/Giving.antt::allows_10_mib_of_data
+  - spec/solana/tests/src/Giving.antt::allows_255_places
+  - spec/solana/tests/src/Giving.antt::allows_lamports_of_u64_max
+- Commits:
+  - 1f743e3d1ac4 docs(assurance): require the loader's bounds, flags and placement
+- Nonconformances: —
+
+### RQ-PLAT-029
+
+It shall be proved that Rattle's initial memory starts for every input that the Solana loader allows: the rest of `add_static`'s checks, the program's own statics ending by 2^34, the layout static's place, and the registers at entry.
+
+- Parent: RQ-PLAT-026
+- Children: —
+- Hazards: HZ-3
+- Tests and proofs: —
+- Commits:
+  - 1f743e3d1ac4 docs(assurance): require the loader's bounds, flags and placement
 - Nonconformances: —
 
 ### RQ-VER-001
@@ -1845,13 +1949,13 @@ Compiled code does something its source does not, and funds move
 
 A guarantee is true of our model and false of Solana
 
-- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-PLAT-026, RQ-PLAT-027, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-058, RQ-VER-060, RQ-VER-063
+- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-PLAT-026, RQ-PLAT-027, RQ-PLAT-028, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-058, RQ-VER-060, RQ-VER-063
 
 ### HZ-3
 
 A guarantee is true only because its assumptions can never hold
 
-- Requirements: RQ-PLAT-006, RQ-PLAT-014, RQ-PLAT-015, RQ-PLAT-026, RQ-VER-048
+- Requirements: RQ-PLAT-006, RQ-PLAT-014, RQ-PLAT-015, RQ-PLAT-026, RQ-PLAT-029, RQ-VER-048
 
 ### HZ-4
 
