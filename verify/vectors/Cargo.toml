@@ -15,6 +15,8 @@ name = "write-cases"
 path = "src/bin/write-cases.rs"
 
 [dependencies]
+serde_json.workspace = true
+sha2.workspace = true
 solana-address.workspace = true
 solana-sdk-ids.workspace = true
 
