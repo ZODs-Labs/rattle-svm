@@ -178,9 +178,13 @@ one, and then the layout:
   old layout pads nothing, and each region of it is one static of bytes.
 - The layout, read-only, holds the number of the input's statics and of the places, a pointer to each static and its
   size, for each place pointers to its entry, key, owner, lamports, size and data, and its data's size when the
-  instruction began, and then the number of the statics that a reply may fill, every buffer static and the data of
-  each account passed writable, and a pointer to each and its size. A repeated place has its first place's. A static
-  of no bytes has the pointer 0 in both lists, as Rattle's `IsList` asks; a place's data pointer still names it.
+  instruction began, then the program's key as 4 words, each 8 of its bytes least significant first, a pointer to the
+  instruction data and its size, and then the number of the statics that a reply may fill, every buffer static and
+  the data of each account passed writable, and a pointer to each and its size (ADR-0017). A repeated place has its
+  first place's. A static of no bytes has the pointer 0 in both lists, as Rattle's `IsList` asks, and so does
+  instruction data of no bytes; a place's data pointer still names its static. The key is the loader's copy, since
+  the statics can split its last bytes off; the instruction data always lies in one static, in the aligned layout the
+  last region's words, since the key follows it.
   `src/Layout.antt` gives the word index of each, and the loader writes the layout through it. It is the loader's one
   export, and the backend builds it at entry, where it chooses.
 - The input's statics have the ids from 3001 on, and the layout 3000, beside Linux's 2000 to 2002
@@ -188,7 +192,7 @@ one, and then the layout:
   `constants_of` (the same file, lines 49 to 51), which `src/Loader.antt` imports from `RattleLinuxInputs.Inputs`.
 
 At 255 accounts of one byte of data each, the most statics that ADR-0011, section 7, counts, the loader gives 767
-statics and a layout of 4,346 words, as `tests/src/Statics.antt` shows: 3,321 before the list of the 512 buffer
+statics and a layout of 4,352 words, as `tests/src/Statics.antt` shows: 3,327 before the list of the 512 buffer
 statics that a reply may fill, which adds 1,025. A buffer region gives at most three statics, the last four, and each
 account's data one, so n places give at most 4n + 4 statics, 1,024 at 255, the most that Rattle's list signatures
 allow; this is read from `cut_buffer` and `parts_from`, not proved.
