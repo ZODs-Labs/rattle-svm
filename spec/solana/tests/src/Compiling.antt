@@ -1,0 +1,48 @@
+-- Facts about the flags that a top-level instruction gets when it is compiled into a message of its own, as the
+-- conformance harnesses do, each pinned as `Rules` states it, beside a negative fact that the pin refuses a
+-- compiling that lacks the rule.
+
+from Solana.Compiled use as_compiled
+from Solana.Input use Input, InstructionAccount, may_give
+from SolanaTests.Inputs use uncompiled
+from SolanaTests.Rules use DemotesTheProgram, KeepsTheProgramBesideTheLoader, OrsRepeats
+from std.Bool use false, false≢true, true, true≢false
+from std.List use map
+from std.Path use refl, ◌≡◌
+
+-- Verifies RQ-PLAT-018.
+ors_repeats : OrsRepeats as_compiled
+ors_repeats = (refl, refl)
+
+-- The pin refuses an instruction whose places keep the flags they were given.
+-- Verifies RQ-PLAT-018.
+unmerged_flags_are_refused : OrsRepeats (λ (input : Input). input) → ⊥
+unmerged_flags_are_refused h = false≢true h.0
+
+-- Verifies RQ-PLAT-018.
+demotes_the_program : DemotesTheProgram as_compiled
+demotes_the_program = refl
+
+-- The pin refuses an instruction that leaves the program's own account writable.
+-- Verifies RQ-PLAT-018.
+a_writable_program_is_refused : DemotesTheProgram (λ (input : Input). input) → ⊥
+a_writable_program_is_refused h = true≢false h
+
+-- Verifies RQ-PLAT-018.
+keeps_the_program_beside_the_loader : KeepsTheProgramBesideTheLoader as_compiled
+keeps_the_program_beside_the_loader = refl
+
+-- The pin refuses an instruction that makes every account read-only.
+-- Verifies RQ-PLAT-018.
+demoting_everything_is_refused : KeepsTheProgramBesideTheLoader
+      (λ (input : Input). record input {
+        instruction_accounts =
+            map (λ (p : InstructionAccount). record p { is_writable = false }) input.instruction_accounts;
+      })
+    → ⊥
+demoting_everything_is_refused h = false≢true h
+
+-- A validator gives the compiled instruction, whose repeated places agree, and no validator gives it uncompiled.
+-- Verifies RQ-PLAT-018.
+gives_the_compiled_instruction : (may_give (as_compiled uncompiled) ≡ true) × (may_give uncompiled ≡ false)
+gives_the_compiled_instruction = (refl, refl)

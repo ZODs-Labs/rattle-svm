@@ -1,0 +1,26 @@
+-- What each fact about a compiled instruction's flags pins, stated once for any way of compiling, so that the facts
+-- state it of `as_compiled` and each broken twin in tests/broken states the same of its edited one.
+
+from Prim.Native.Nat use ℕ
+from Solana.Input use Input, InstructionAccount
+from SolanaTests.Inputs use place, uncompiled, with_upgradeable_loader
+from native.List use get_or
+from std.Bool use false, true
+from std.Path use ◌≡◌
+
+abbrev pub place_at : Input → ℕ → InstructionAccount
+place_at input n = get_or input.instruction_accounts n (place 9 false false)
+
+-- The account passed twice takes the OR of its places' flags: the first place, given writable, becomes a signer, and
+-- the second, given as a signer, becomes writable.
+abbrev pub OrsRepeats : (Input → Input) → Type 0
+OrsRepeats compile =
+    ((place_at (compile uncompiled) 0).is_signer ≡ true) × ((place_at (compile uncompiled) 2).is_writable ≡ true)
+
+-- The program's own account, passed writable, is read-only.
+abbrev pub DemotesTheProgram : (Input → Input) → Type 0
+DemotesTheProgram compile = (place_at (compile uncompiled) 3).is_writable ≡ false
+
+-- Beside the upgradeable loader, the program's own account stays writable.
+abbrev pub KeepsTheProgramBesideTheLoader : (Input → Input) → Type 0
+KeepsTheProgramBesideTheLoader compile = (place_at (compile with_upgradeable_loader) 3).is_writable ≡ true
