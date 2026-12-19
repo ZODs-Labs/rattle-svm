@@ -1,6 +1,6 @@
 # ADR-0011: The loader gives the input as one static for each region that Agave maps
 
-Status: Accepted
+Status: Accepted; ADR-0014 supersedes its read-only data of accounts passed writable
 
 ## Context
 

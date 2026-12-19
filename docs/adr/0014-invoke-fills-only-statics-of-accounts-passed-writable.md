@@ -1,6 +1,6 @@
 # ADR-0014: invoke fills only the statics of accounts passed writable, through a patched signature that fills a list
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 
