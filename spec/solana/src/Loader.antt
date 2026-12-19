@@ -282,11 +282,18 @@ abbrev pub statics_from : Input → (held : List Part) (id : StaticId) → List 
 statics_from _ _ _ [] = []
 statics_from input held id (one ∷ rest) = static_of input held id one ∷ statics_from input held (suc id) rest
 
+-- A static's start in a list of the layout's: a pointer to it, or 0 if it has no bytes, as Rattle's `IsList` asks
+-- (rattle/logic/specs/src/SystemCalls.antt, lines 334 to 341).
+abbrev pub start_of : (id : StaticId) → Part → Constant
+start_of id one = cond (ltb 0 (length one.cells)) (static_constant id 0) (scalar_constant Ty.raw_pointer 0)
+
+abbrev pub size_of : Part → Constant
+size_of one = scalar_constant Ty.raw_pointer (length one.cells)
+
 -- Each static's start and size, the first with the id `id`.
 abbrev pub static_entries : (id : StaticId) → List Part → List (Constant × Constant)
 static_entries _ [] = []
-static_entries id (one ∷ rest) =
-    (static_constant id 0, scalar_constant Ty.raw_pointer (length one.cells)) ∷ static_entries (suc id) rest
+static_entries id (one ∷ rest) = (start_of id one, size_of one) ∷ static_entries (suc id) rest
 
 -- A place's fields: pointers to its entry, key, owner, lamports, size and data, and its data's first size. The size
 -- lies 8 bytes after the lamports in both layouts.

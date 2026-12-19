@@ -10,12 +10,13 @@ from RattleLanguage.Syntax use Static, Ty, scalar_constant, static_constant, u64
 from RattleLanguage.Types use Declarations
 from Solana.Compiled use upgradeable_loader
 from Solana.Input use Input, InstructionAccount
+from Solana.Layout use data_field, place_word, static_word
 from Solana.Loader use
     Part, buffer_role, bytes_shape, constants_for, data_region_bytes, input_statics, layout_id, layout_words, parts,
     placed_at, pointers_shape, solana_loader, words_shape
 from Solana.Target use solana
 from SolanaTests.Inputs use account, given, key, place, program
-from native.List use drop, get_or, length
+from native.List use drop, get_or, length, take
 from std.Bool use false, true
 from std.List use List, [], map, ◌∷◌
 from std.Option use Option, none, some
@@ -147,3 +148,15 @@ laid_out one =
 laid_out_as_cut : map laid_out (input_statics aligned_one)
     ≡ [ some (96, 8), some (5, 1), some (3, 1), some (80, 8), some (4, 1) ]
 laid_out_as_cut = refl
+
+abbrev no_data : Input
+no_data = record aligned_one { accounts = [ program, account 2 3 500 [] ] }
+
+-- A static with no bytes starts at 0 in the layout's lists, as Rattle's `IsList` asks of a list's buffers, while the
+-- place's data pointer still names the static.
+-- Verifies RQ-PLAT-004.
+an_empty_static_starts_at_0 : (take 2 (drop (static_word 1) (layout_words no_data))
+      ≡ [ scalar_constant Ty.raw_pointer 0, scalar_constant Ty.raw_pointer 0 ])
+    × (get_or (layout_words no_data) (place_word 4 0 data_field) (scalar_constant Ty.raw_pointer 1)
+      ≡ static_constant 3002 0)
+an_empty_static_starts_at_0 = (refl, refl)
