@@ -108,7 +108,7 @@ that uses it is told first.
 |---|---|---|---|
 | S1 Words | `compiler/words` and `compiler/select` | `docs/seams/words.md` | not yet written; Rattle's `RattleMini.Words` (ADR-0004) |
 | S2 Instruction table | `compiler/isa`, `compiler/select`, `compiler/link`, `spec/machine` | `docs/seams/instruction-table.md` | not yet written; ours (ADR-0004) |
-| S3 Events and call table | `spec/solana`, `library/svm`, `programs`, `verify` | `docs/seams/events-and-calls.md` | written (ADR-0014); frozen when it lands |
+| S3 Events and call table | `spec/solana`, `library/svm`, `programs`, `verify` | `docs/seams/events-and-calls.md` | frozen; ours (ADR-0005, ADR-0011, ADR-0014) |
 | S4 Runtime routine ABI | `compiler/select` and `compiler/runtime` | `docs/seams/runtime-routines.md` | not yet written; ours (ADR-0004) |
 | S5 Trace format, one JSON object per line | built programs, the simulator, the reference run | `docs/seams/trace.md` | frozen |
 | S6 Program package | `programs/*` and every tool that reads them | `docs/seams/program-package.md` | not yet written |

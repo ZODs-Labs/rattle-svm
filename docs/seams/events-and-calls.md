@@ -1,6 +1,6 @@
 # Events and call table
 
-Status: Written, to be frozen when it lands. This document is seam S3. Once frozen, it changes only by an ADR.
+Status: Frozen. This document is seam S3, and changes only by an ADR.
 
 A program on Solana acts on the world only through Rattle's system calls, and `spec/solana/src/Table.antt` gives the
 row of each that Rattle's `IsVerified` takes as its `system_calls` (ADR-0005, as ADR-0011 and ADR-0014 amend it). The
