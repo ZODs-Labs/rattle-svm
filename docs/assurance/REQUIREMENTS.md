@@ -38,6 +38,9 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | RQ-PLAT-016 | Each row of the Solana system-call table shall refuse every reply in a kept set of replies that no validator gives and that the row exists to refuse. | RQ-PLAT-013 | HZ-2 | T1 | Test |
 | RQ-PLAT-017 | Each system call that a crate may declare shall be proved to fit its row of the Solana system-call table. | RQ-PLAT-007 | HZ-2 | T2 | Proof |
 | RQ-PLAT-018 | The Solana loader shall serialize the invoked program's own account as read-only unless the upgradeable loader is present, and a repeated instruction account with the OR of its occurrences' signer and writable flags. | RQ-PLAT-005 | HZ-2 | T1 | Test |
+| RQ-PLAT-023 | The Solana loader's statics shall give every serialized input in the conformance vectors that we use the regions, the fields' addresses and the buffer hash that the vector records, and data regions that hold each account's own bytes. | RQ-PLAT-004 | HZ-2 | T1 | Test |
+| RQ-PLAT-024 | The Solana loader shall refuse each input in a kept set of inputs that no validator gives, one for each clause it has to refuse. | RQ-PLAT-005 | HZ-2 | T1 | Test |
+| RQ-PLAT-025 | For every conformance vector that we use, the Solana loader shall refuse each loader twin that the case writer makes, and each comparator of the conformance harness shall refuse its off-by-one twin. | RQ-PLAT-005 | HZ-2 | T1 | Test |
 
 ## Compiler
 
@@ -95,6 +98,8 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | RQ-VER-054 | The runner shall refuse a compute unit limit above the largest one a validator accepts. | RQ-VER-018 | HZ-2 | T1 | Test |
 | RQ-VER-055 | `run-antt` shall refuse to run a checker whose SHA-256 differs from the one pinned in the repository. | RQ-VER-011 | HZ-5, HZ-7 | T1 | Test |
 | RQ-VER-056 | Every build and run of the toolchain shall name its container platform, and refuse a platform for which the repository pins no checker. | RQ-VER-013 | HZ-7 | T1 | Test |
+| RQ-VER-060 | The conformance command shall write a case for every vector that the reader reads, check every case with AnTT into an empty cache of its own, and recheck that cache with the slow kernel. It shall fail unless the reader's counts equal those recorded for the pinned vectors, the report's modules, admitted declarations and files that are no modules match the reader's counts, and the refused (vector, claim) pairs, each with the digest of its message, equal the list of known refusals in `verify/`. | RQ-VER-023 | HZ-2, HZ-5 | T1 | Test |
+| RQ-VER-061 | The case writer shall write only into new folders outside every repository, and the conformance command shall remove them after the run and refuse to run while `theory/` or `spec/` holds any change, untracked or ignored file that is not committed. | RQ-VER-024 | HZ-7 | T1 | Test |
 | RQ-VER-048 | `check-proofs` shall refuse an axiom, a hole, or an enabled native extension in our tree unless a list in the repository allows it for that file. | RQ-VER-001 | HZ-3, HZ-5 | T1 | Test |
 | RQ-VER-049 | `check-trace` shall count a Verifies line only on a test that runs: not ignored, and in a file that its build reaches. | RQ-VER-001 | HZ-6 | T1 | Test |
 | RQ-VER-050 | `check-layers` shall judge every path in an AnTT project file, refuse one that leads out of the repository, and allow a mount of the pinned Rattle only where the row names the part of Rattle that holds it. | RQ-VER-004 | HZ-1 | T1 | Test |
