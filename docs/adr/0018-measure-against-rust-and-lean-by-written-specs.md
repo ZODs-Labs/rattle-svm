@@ -37,13 +37,13 @@ Cost: none now. Rules out early targets for our backend, and the baseline the ro
 
 Our own suite ([details](0018-measure-against-rust-and-lean-by-written-specs-details.md)):
 
-- **Programs, in four tiers:** micro (noop, log, compare two keys), core (counter, lamport transfer, vault), CPI
+- **Programs, in four groups:** micro (noop, log, compare two keys), core (counter, lamport transfer, vault), CPI
   (create an account at a program-derived address, an SPL token transfer) and DeFi (a constant-product swap, rosetta's
   token subset). Each has a written spec: accounts, instruction, checks, effects, and the error of each refusal.
 - **A gate:** an entry counts only if it passes every case of its program's spec, success and each refusal, with the
   same account effects and error class. An entry that fails is reported as failing, never measured.
 - **One runtime:** Agave's program runtime at the release our vectors pin, sBPF v3, that release's mainnet features.
-  Our runner moves to that release first. Mollusk's bencher must agree exactly on one program of each tier.
+  Our runner moves to that release first. Mollusk's bencher must agree exactly on one program of each group.
 - **Two tables, never ranked against each other.** Cost: compute units on each path, the program's own share of them,
   `.so` and `.text` bytes, peak stack frames and heap. Assurance: what is proved, at what level, what is trusted,
   proof and build time, and lines of spec and of proof.

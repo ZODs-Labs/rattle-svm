@@ -2,12 +2,12 @@
 
 ## 1. The programs
 
-| Tier | Program | What it does | Taken from |
+| Group | Program | What it does | Taken from |
 |---|---|---|---|
 | Micro | Noop | Returns success, reading nothing | lean-svm's `Noop` |
 | Micro | Log | Logs a fixed string with `sol_log_` | rosetta's `helloworld` |
-| Micro | Compare keys | Compares two keys from the instruction | rosetta's `pubkey` |
-| Core | Counter | Adds one to a 64-bit count in an account the program owns, after checking signer, writability, owner, size and overflow | lean-svm's `Counter`; our milestone 1 counter (RQ-PLAT-014) |
+| Micro | Compare keys | Compares an account's key with its owner's key | rosetta's `pubkey` |
+| Core | Counter | Adds one to a 64-bit count in an account the program owns, after checking that it is passed, writable, owned by the program and large enough, and that the count does not overflow | lean-svm's `Counter`; our milestone 1 counter (RQ-PLAT-014) |
 | Core | Transfer lamports | Moves an amount, a little-endian 64-bit integer, between two accounts | rosetta's `transfer-lamports` |
 | Core | Vault | Deposits and withdraws with owner, alias and signer checks | lean-svm's `Vault` |
 | CPI | Create at a derived address | Creates an account at a program-derived address through the system program | rosetta's `cpi` |
@@ -43,8 +43,10 @@ This is what makes one entry's lower count a property of its code, not of a chec
 
 - Agave's program runtime at the release that `verify/vectors/pins` follows (v4.5.0 today), through our runner, with
   sBPF v3 and that release's mainnet feature set. Our runner runs Agave 4.3.2's today (LiteSVM 0.18.4), so it moves
-  to the pinned release before the first published number.
-- A cross-check: Mollusk's bencher, at the version that follows the same release, runs one program of each tier. Its
+  to the pinned release before the first published number. An entrant built with its authors' pinned toolchain may
+  emit an older sBPF version, as rosetta's and lean-svm's Rust entries emit v0; the record names each ELF's version
+  (RQ-VER-071).
+- A cross-check: Mollusk's bencher, at the version that follows the same release, runs one program of each group. Its
   compute units must equal ours. A difference is reported, and the cause found, before anything is published.
 - Compute units are deterministic, so each case runs once. Wall-clock time, JIT speed and the fee market are not
   measured: they depend on the validator and the machine, not on the program.
@@ -105,7 +107,7 @@ Added at acceptance as RQ-VER-068 to RQ-VER-070:
 - RQ-VER-068: the benchmark measures an entry only if it passes every case of its program's spec on the pinned runtime.
 - RQ-VER-069: every entrant is fetched at a pinned commit and hash and built in a pinned container, and every published
   number names them and the runtime's release.
-- RQ-VER-070: Mollusk's bencher and our runner give the same compute units on one program of each tier.
+- RQ-VER-070: Mollusk's bencher and our runner give the same compute units on one program of each group.
 
 ## 9. What the published comparisons say today
 
