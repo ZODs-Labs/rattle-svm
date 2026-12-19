@@ -1,0 +1,73 @@
+-- Hand-built inputs that the facts share: no vector's data, only keys, balances and bytes chosen here.
+
+from Prim.Native.Nat use ℕ
+from Solana.Compiled use upgradeable_loader
+from Solana.Input use Account, Input, InstructionAccount
+from std.Bool use Bool, false, true
+from std.List use List, [], ◌∷◌
+
+-- The key whose last byte is `n` and whose other 31 bytes are 0.
+abbrev pub key : ℕ → List ℕ
+key n = [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, n ]
+
+-- BPFLoader2111111111111111111111111111111111, which gives its programs the aligned layout.
+abbrev pub loader_v2 : List ℕ
+loader_v2 = [ 2, 168, 246, 145, 78, 136, 161, 110, 57, 90, 225, 40, 148, 143, 250, 105, 86, 147, 55, 104, 24, 221, 71,
+    67, 82, 33, 243, 198, 0, 0, 0, 0 ]
+
+abbrev pub account : (address owner lamports : ℕ) → List ℕ → Account
+account address owner lamports bytes = record {
+  address = key address;
+  lamports = lamports;
+  is_executable = false;
+  owner = key owner;
+  data_bytes = bytes;
+}
+
+-- The program, at key 1, owned by the second loader.
+abbrev pub program : Account
+program = record {
+  address = key 1;
+  lamports = 1;
+  is_executable = true;
+  owner = loader_v2;
+  data_bytes = [ 127, 69, 76, 70 ];
+}
+
+abbrev pub place : (index : ℕ) (is_signer is_writable : Bool) → InstructionAccount
+place index is_signer is_writable = record { account_index = index; is_signer = is_signer; is_writable = is_writable }
+
+-- Three accounts, the program first, and places that pass the second twice.
+abbrev pub given : Input
+given = record {
+  program_id = key 1;
+  accounts = [ program, account 2 1 500 [ 1, 2, 3 ], account 3 4 0 [] ];
+  instruction_accounts = [ place 1 true true, place 2 false false, place 1 true true ];
+  instruction_data = [ 7, 8 ];
+  has_account_pointers = false;
+}
+
+-- The program called with no accounts and no data.
+abbrev pub bare : Input
+bare = record {
+  program_id = key 1;
+  accounts = [ program ];
+  instruction_accounts = [];
+  instruction_data = [];
+  has_account_pointers = false;
+}
+
+-- An instruction before Agave merges its places: the second account passed twice with other flags, and the
+-- program's own account passed writable.
+abbrev pub uncompiled : Input
+uncompiled = record given {
+  instruction_accounts = [ place 1 false true, place 2 false false, place 1 true false, place 0 false true ];
+}
+
+-- The same, with the upgradeable loader among the instruction's accounts.
+abbrev pub with_upgradeable_loader : Input
+with_upgradeable_loader = record uncompiled {
+  accounts = [ program, account 2 1 500 [ 1, 2, 3 ], account 3 4 0 [], record program { address = upgradeable_loader } ];
+  instruction_accounts = [ place 1 false true, place 2 false false, place 1 true false, place 0 false true,
+      place 3 false false ];
+}

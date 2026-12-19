@@ -1,5 +1,8 @@
--- Facts about the Solana model, checked by AnTT: each value pinned by evaluation, beside a fact that the pin refuses
--- that value changed, and Rattle's conditions on a target. `Pins` states each pin once, for the broken twins too.
+-- Facts about the Solana model, checked by AnTT: each value or rule pinned by evaluation, beside a fact that the pin
+-- refuses it changed. `Pins` states each pin once, for the broken twins too, and `Inputs` holds the hand-built inputs
+-- that the facts share.
 
 pub mod Pins
+pub mod Inputs
 mod Target
+mod Giving

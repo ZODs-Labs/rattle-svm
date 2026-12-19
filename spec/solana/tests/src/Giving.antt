@@ -1,0 +1,129 @@
+-- Facts about the inputs that the Solana loader allows: inputs that a validator gives, each bound allowed at its value,
+-- and a negative fact for each clause of `may_give`, which refuses an input that breaks that clause alone.
+
+from Prim.Native.Nat use ◌<◌, ◌^◌
+from RattleLanguage.Options use repeat
+from Solana.Input use
+    Account, Input, are_bytes, is_account, is_key, may_give, most_data_bytes, most_instruction_bytes, most_places
+from SolanaTests.Inputs use account, bare, given, key, place, program
+from native.List use length
+from std.Bool use false, true
+from std.List use [], ◌++◌, ◌∷◌
+from std.Path use refl, ◌≡◌
+
+-- The program's own account, passed writable, as a caller may pass it to the program it calls.
+abbrev passed_its_own_account : Input
+passed_its_own_account = record given { instruction_accounts = given.instruction_accounts ++ [ place 0 false true ] }
+
+-- Verifies RQ-PLAT-006.
+allows_an_account_passed_twice : may_give given ≡ true
+allows_an_account_passed_twice = refl
+
+-- Verifies RQ-PLAT-006.
+allows_no_accounts_and_no_data : may_give bare ≡ true
+allows_no_accounts_and_no_data = refl
+
+-- Verifies RQ-PLAT-018.
+allows_the_program_its_own_account_writable : may_give passed_its_own_account ≡ true
+allows_the_program_its_own_account_writable = refl
+
+-- The given input with its second account replaced.
+abbrev with_second : Account → Input
+with_second second = record given { accounts = [ program, second, account 3 4 0 [] ] }
+
+-- Verifies RQ-PLAT-024.
+an_address_of_31_bytes_is_refused : may_give (with_second (record (account 2 1 500 [ 1, 2, 3 ]) {
+      address = [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2 ];
+    }))
+    ≡ false
+an_address_of_31_bytes_is_refused = refl
+
+-- Verifies RQ-PLAT-024.
+an_owner_of_31_bytes_is_refused : may_give (with_second (record (account 2 1 500 [ 1, 2, 3 ]) {
+      owner = [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 ];
+    }))
+    ≡ false
+an_owner_of_31_bytes_is_refused = refl
+
+-- Verifies RQ-PLAT-024.
+lamports_past_u64_are_refused : may_give (with_second (account 2 1 18446744073709551616 [ 1, 2, 3 ])) ≡ false
+lamports_past_u64_are_refused = refl
+
+-- Verifies RQ-PLAT-024.
+a_data_byte_past_255_is_refused : may_give (with_second (account 2 1 500 [ 1, 256, 3 ])) ≡ false
+a_data_byte_past_255_is_refused = refl
+
+-- An account with more data than any account can hold, for every such account.
+-- Verifies RQ-PLAT-024.
+data_past_10_mib_is_refused : (a : Account) → most_data_bytes < length a.data_bytes → is_account a ≡ false
+data_past_10_mib_is_refused a long = grind
+
+-- More places than an instruction can have, for every such input.
+-- Verifies RQ-PLAT-024.
+more_than_255_places_are_refused : (input : Input)
+    → most_places < length input.instruction_accounts → may_give input ≡ false
+more_than_255_places_are_refused input many = grind
+
+-- Verifies RQ-PLAT-024.
+a_place_past_the_accounts_is_refused : may_give (record given {
+      instruction_accounts = place 3 false false ∷ given.instruction_accounts;
+    })
+    ≡ false
+a_place_past_the_accounts_is_refused = refl
+
+-- Verifies RQ-PLAT-024.
+repeats_that_disagree_are_refused : may_give (record given {
+      instruction_accounts = [ place 1 true true, place 2 false false, place 1 false true ];
+    })
+    ≡ false
+repeats_that_disagree_are_refused = refl
+
+-- More instruction data than an instruction can carry, for every such input.
+-- Verifies RQ-PLAT-024.
+more_than_10240_bytes_of_data_are_refused : (input : Input)
+    → most_instruction_bytes < length input.instruction_data → may_give input ≡ false
+more_than_10240_bytes_of_data_are_refused input long = grind
+
+-- Verifies RQ-PLAT-024.
+an_instruction_byte_past_255_is_refused : may_give (record given { instruction_data = [ 7, 256 ] }) ≡ false
+an_instruction_byte_past_255_is_refused = refl
+
+-- Verifies RQ-PLAT-024.
+a_program_that_is_no_account_is_refused : may_give (record given { program_id = key 9 }) ≡ false
+a_program_that_is_no_account_is_refused = refl
+
+-- ---- Each bound, allowed at its value and refused past it
+
+-- As much instruction data as a call from another program may pass.
+-- Verifies RQ-PLAT-005.
+allows_10240_bytes_of_data : may_give (record given { instruction_data = repeat 10240 0 }) ≡ true
+allows_10240_bytes_of_data = refl
+
+-- Verifies RQ-PLAT-024.
+refuses_10241_bytes_of_data : may_give (record given { instruction_data = repeat 10241 0 }) ≡ false
+refuses_10241_bytes_of_data = refl
+
+-- As many places as an instruction may have.
+-- Verifies RQ-PLAT-005.
+allows_255_places : may_give (record given { instruction_accounts = repeat 255 (place 1 true true) }) ≡ true
+allows_255_places = refl
+
+-- Verifies RQ-PLAT-024.
+refuses_256_places : may_give (record given { instruction_accounts = repeat 256 (place 1 true true) }) ≡ false
+refuses_256_places = refl
+
+-- The largest balance.
+-- Verifies RQ-PLAT-005.
+allows_lamports_of_u64_max : may_give (with_second (account 2 1 18446744073709551615 [ 1, 2, 3 ])) ≡ true
+allows_lamports_of_u64_max = refl
+
+-- An account with as much data as any account may hold, for every such account, since a list of 10 MiB is too long
+-- to evaluate.
+-- Verifies RQ-PLAT-005.
+allows_10_mib_of_data : (a : Account) → is_key a.address ≡ true → is_key a.owner ≡ true → a.lamports < 2 ^ 64
+    → length a.data_bytes ≡ 10485760 → are_bytes a.data_bytes ≡ true → is_account a ≡ true
+allows_10_mib_of_data a address owner lamports size bytes = grind
+
+-- Verifies RQ-PLAT-024.
+refuses_10_mib_and_a_byte : (a : Account) → length a.data_bytes ≡ 10485761 → is_account a ≡ false
+refuses_10_mib_and_a_byte a size = grind

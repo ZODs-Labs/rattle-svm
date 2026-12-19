@@ -6,6 +6,7 @@
     "RattleLanguage": "/rattle/rattle/logic/semantics/language",
     "RattleOwnership": "/rattle/rattle/logic/ownership",
     "Solana": "..",
+    "native": "/rattle/antt/lib/native",
     "std": "/rattle/antt/lib"
   },
   "native-extensions": ["nat", "char", "string"]
