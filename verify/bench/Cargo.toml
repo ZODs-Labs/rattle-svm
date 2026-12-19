@@ -6,6 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[[bin]]
+name = "bench"
+path = "src/main.rs"
+
 [dependencies]
 litesvm-runner.workspace = true
 runner.workspace = true

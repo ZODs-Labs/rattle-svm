@@ -30,3 +30,6 @@ pub use record::{
 pub use run::{CaseCost, Ending, Measurement, Missed, ending, measure};
 pub use specs::{ReadCasesError, read_cases};
 pub use table::record_table;
+
+/// The pins of the entrants' code, as `verify/bench/fetch` reads them.
+pub const PINS: &str = include_str!("../pins");
