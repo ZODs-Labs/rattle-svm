@@ -2,22 +2,24 @@
 -- checks by hand: the regions and addresses recorded there, as those numbers, and the whole buffer, worked out by hand
 -- from Agave v4.5.0's program-runtime/src/serialization.rs at the lines named. Their bytes are chosen here.
 
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌
 from RattleLanguage.Options use repeat, without
 from RattleLanguage.Syntax use Constant, StaticId, scalar_constant, static_constant
 from Solana.Compiled use upgradeable_loader
 from Solana.Input use Input
 from Solana.Invoke use Place, place_of, places_in, statics_in, word_at
-from Solana.Layout use fillable_count_word, fillable_word
+from Solana.Layout use fillable_count_word, fillable_word, instruction_word, key_word
 from Solana.Loader use
-    AccountAddresses, Part, Region, account_addresses, layout_words, parts, placed_at, regions, serialized_buffer
+    AccountAddresses, Part, Region, account_addresses, first_input_id, instruction_entry, layout_words, parts,
+    placed_at, regions, serialized_buffer
 from Solana.Serialization use deprecated_loader, input_start
 from SolanaTests.Inputs use account, key, place, program
 from SolanaTests.Requests use words
 from native.Bool use eqb
-from native.List use length
+from native.List use drop, get_elem?, length, take
 from std.Bool use Bool, cond, false, not, true
 from std.List use List, [], map, ◌++◌, ◌∷◌
+from std.Option use none, some
 from std.Path use refl, ◌≡◌
 
 -- `MM_INPUT_START`, `MM_REGION_SIZE * 4` with `MM_REGION_SIZE` 2^32: solana-sbpf 0.27.0, src/ebpf.rs, lines 41 and 51.
@@ -258,3 +260,57 @@ lists_what_a_reply_may_fill : (fillable_listed aligned_one
     × (fillable_listed passed_twice ≡ fillable_parts passed_twice)
     × (length (fillable_listed passed_twice) ≡ 5)
 lists_what_a_reply_may_fill = (refl, refl, refl, refl)
+
+-- ---- The program's key and the instruction data (ADR-0017)
+
+abbrev key_read : Input → List ℕ
+key_read input =
+    let layout = read_layout input in
+    map (λ (k : ℕ). word_at layout (key_word (statics_in layout) (places_in layout) k)) [ 0, 1, 2, 3 ]
+
+abbrev instruction_read : Input → ℕ × ℕ
+instruction_read input =
+    let layout = read_layout input in
+    let at = instruction_word (statics_in layout) (places_in layout) in
+    (word_at layout at, word_at layout (suc at))
+
+-- The bytes that the layout's pointer to the instruction data reaches, as many as its size, in the one static that it
+-- points into.
+abbrev data_reached : Input → List ℕ
+data_reached input =
+    let held = parts input in
+    let size = length input.instruction_data in
+    elim (instruction_entry input held).0 [
+      | static_constant id offset ↦ elim (get_elem? held (id - first_input_id)) [
+          | some one ↦ take size (drop offset one.cells)
+          | none ↦ []
+        ]
+      | _ ↦ []
+    ]
+
+-- The layout holds the program's key, 8 of its bytes to a word, least significant first: key 1, 31 zeros and then 1,
+-- ends in the word 2^56. Read back, the words give each input's key.
+-- Verifies RQ-PLAT-004.
+holds_the_key : (key_read aligned_one ≡ [ 0, 0, 0, 72057594037927936 ])
+    × (words (key_read aligned_one) ≡ aligned_one.program_id)
+    × (words (key_read old_one) ≡ old_one.program_id)
+    × (words (key_read with_pointers) ≡ with_pointers.program_id)
+holds_the_key = (refl, refl, refl, refl)
+
+-- The layout points to the instruction data where the buffers above put it, as in the aligned input 2^34 + 10,360,
+-- after 3 zeros, the rent epoch and the length; it gives its size, and the start 0 for instruction data of no bytes.
+-- Verifies RQ-PLAT-004.
+points_to_the_instruction_data : (instruction_read aligned_one ≡ (17179879544, 36))
+    × (instruction_read old_one ≡ (17179869421, 582))
+    × (instruction_read with_pointers ≡ (17179889952, 110))
+    × (instruction_read passed_twice ≡ (17179879552, 36))
+    × (instruction_read (record aligned_one { instruction_data = [] }) ≡ (0, 0))
+points_to_the_instruction_data = (refl, refl, refl, refl, refl)
+
+-- The pointer reaches all of the instruction data inside the one static that it points into, with account pointers
+-- after the key and in the old layout too.
+-- Verifies RQ-PLAT-004.
+reaches_the_instruction_data : (data_reached aligned_one ≡ instruction_36)
+    × (data_reached old_one ≡ repeat 582 7)
+    × (data_reached with_pointers ≡ repeat 110 5)
+reaches_the_instruction_data = (refl, refl, refl)
