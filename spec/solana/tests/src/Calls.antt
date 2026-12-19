@@ -12,7 +12,7 @@ from Solana.Finishing use asks_nothing_after_finish, last_is_finish
 from Solana.Table use
     exit_row, finish_row, get_return_row, invoke_row, log_row, report_row, set_return_row, solana_calls
 from Solana.Target use solana
-from SolanaTests.Requests use answered, as_bytes, at, sends, statics_buffers, statics_in_memory
+from SolanaTests.Requests use answered, as_bytes, at, every_static, every_static_in_memory, sends
 from std.Bool use false, true
 from std.List use [], ◌∷◌
 from std.Option use none, some
@@ -62,8 +62,8 @@ report_answers_0 = (refl, refl)
 -- Verifies RQ-PLAT-010.
 finishes_with_its_list : (finish_row.list (as_bytes []) [ int u32 (pos 0), ptr (at 9000), int u64 (pos 4) ]
       ≡ list_at solana (at 9000) 4)
-    × (finish_row.footprint (as_bytes []) statics_in_memory [ int u32 (pos 0), ptr (at 9000), int u64 (pos 4) ]
-      ≡ some (footprint_with false 0 [] statics_buffers))
+    × (finish_row.footprint (as_bytes []) every_static_in_memory [ int u32 (pos 0), ptr (at 9000), int u64 (pos 4) ]
+      ≡ some (footprint_with false 0 [] every_static))
 finishes_with_its_list = (refl, refl)
 
 -- `finish` compiles to no instruction, so it answers 0 alone (ADR-0005).

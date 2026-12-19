@@ -1,0 +1,35 @@
+-- `invoke`'s footprint with nothing filled, as if a reply could not change the statics that Agave refreshes. The
+-- predicate that pins what the row sends and fills, which the facts state of the row, must refuse it.
+
+from RattleDenotation.Platform use Buffer, Footprint
+from RattleIntegers.Integer use pos
+from RattleLanguage.Bytes use Bytes
+from RattleLanguage.Options use bind
+from RattleLanguage.Syntax use u32, u64
+from RattleLanguage.Value use Value, int, ptr
+from Solana.Invoke use buffer_of
+from Solana.Lists use buffers_in
+from SolanaTests.CallRules use FillsTheList
+from native.List use length
+from std.List use List, [], map, ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use refl
+
+abbrev fills_nothing : (list : Bytes) → List Value → Option Footprint
+fills_nothing list
+    [ int u32 (pos program), ptr metas, int u64 (pos metas_size), ptr instruction, int u64 (pos instruction_size),
+      ptr seeds, int u64 (pos seeds_size), ptr layout, int u64 (pos layout_size), ptr _, int u64 (pos count) ] =
+    bind (buffers_in count list) λ statics. some (record {
+      arguments =
+          [ program, metas_size, instruction_size, seeds_size, layout_size ]
+          ++ (length statics ∷ map (λ (b : Buffer). b.size) statics);
+      sent =
+          [ buffer_of metas metas_size, buffer_of instruction instruction_size, buffer_of seeds seeds_size,
+            buffer_of layout layout_size ]
+          ++ statics;
+      filled = [];
+    })
+fills_nothing _ _ = none
+
+fills_the_list : FillsTheList fills_nothing
+fills_the_list = refl

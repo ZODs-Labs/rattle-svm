@@ -1,10 +1,14 @@
--- What a fact about a row's replies pins, stated once for any `allows`, so that the facts state it of the row and each
--- broken twin in tests/broken states the same of its edited one.
+-- What a fact about a row pins, stated once for any `allows` or footprint, so that the facts state it of the row and
+-- each broken twin in tests/broken states the same of its edited one.
 
-from RattleDenotation.Platform use Exchange
+from RattleDenotation.Platform use Exchange, Footprint
 from RattleIntegers.Integer use pos
-from SolanaTests.Requests use invoked, key_written, paid
+from RattleLanguage.Bytes use Bytes
+from RattleLanguage.Value use Value
+from SolanaTests.Requests use at, invoke_operands, invoked, key_written, paid, statics_buffers, statics_in_memory
 from std.Bool use Bool, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, some
 from std.Path use ◌≡◌
 
 -- `invoke`'s reply may not write back a key: Agave writes back an account's lamports, owner, size and data alone
@@ -15,3 +19,16 @@ RefusesAWrittenKey allows = allows (invoked (pos 0) key_written) ≡ false
 -- `invoke`'s reply may pay a writable account and change its data.
 abbrev pub AllowsAPayment : (Exchange → Bool) → Type 0
 AllowsAPayment allows = allows (invoked (pos 0) paid) ≡ true
+
+-- `invoke` sends its four buffers and each static of its list, and fills each static of the list, which Agave may
+-- change (ADR-0014).
+abbrev pub FillsTheList : (Bytes → List Value → Option Footprint) → Type 0
+FillsTheList footprint = footprint statics_in_memory invoke_operands
+    ≡ some (record {
+        arguments = [ 2, 8, 1, 1, 304, 3, 264, 4, 4 ];
+        sent =
+            [ record { start = at 5000; size = 8 }, record { start = at 6000; size = 1 },
+              record { start = at 7000; size = 1 }, record { start = at 8000; size = 304 } ]
+            ++ statics_buffers;
+        filled = statics_buffers;
+      })

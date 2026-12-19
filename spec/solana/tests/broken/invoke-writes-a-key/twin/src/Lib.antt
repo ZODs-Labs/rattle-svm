@@ -6,11 +6,12 @@ from RattleDenotation.Platform use Exchange
 from RattleIntegers.Integer use negsuc, pos
 from RattleLanguage.Options use all, any, without
 from Solana.Invoke use
-    Meta, Place, held_in, is_between, is_spare_part, is_writable_part, metas_in, places_of, size_fits, statics_agree
+    Meta, Place, held_in, is_between, is_spare_part, is_well_formed, is_writable_part, keys_named_apart, metas_in,
+    places_of, size_fits, statics_agree
 from SolanaTests.CallRules use RefusesAWrittenKey
 from native.Bool use eqb
 from native.List use length
-from std.Bool use Bool, false, ◌&&◌, ◌||◌
+from std.Bool use Bool, false, not, ◌&&◌, ◌||◌
 from std.List use List, ◌∷◌
 from std.Path use refl
 
@@ -31,7 +32,10 @@ writes_keys_back _ _ = false
 
 abbrev allows_keys : Exchange → Bool
 allows_keys call = elim call.result [
-  | pos code ↦ eqb code 0 && writes_keys_back call.request.sent call.received
+  | pos code ↦
+      eqb code 0
+      && (is_well_formed call.request.sent
+        && (not (keys_named_apart call.request.sent) || writes_keys_back call.request.sent call.received))
   | negsuc code ↦ eqb code 0 && eqb (length call.received) 0
 ]
 

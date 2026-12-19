@@ -30,6 +30,12 @@ spec/solana/tests/broken/invoke-writes-a-key/refused/antt-project.json string
 spec/solana/tests/broken/invoke-writes-a-key/twin/antt-project.json nat
 spec/solana/tests/broken/invoke-writes-a-key/twin/antt-project.json char
 spec/solana/tests/broken/invoke-writes-a-key/twin/antt-project.json string
+spec/solana/tests/broken/invoke-fills-nothing/refused/antt-project.json nat
+spec/solana/tests/broken/invoke-fills-nothing/refused/antt-project.json char
+spec/solana/tests/broken/invoke-fills-nothing/refused/antt-project.json string
+spec/solana/tests/broken/invoke-fills-nothing/twin/antt-project.json nat
+spec/solana/tests/broken/invoke-fills-nothing/twin/antt-project.json char
+spec/solana/tests/broken/invoke-fills-nothing/twin/antt-project.json string
 spec/solana/tests/broken/program-left-writable/refused/antt-project.json nat
 spec/solana/tests/broken/program-left-writable/refused/antt-project.json char
 spec/solana/tests/broken/program-left-writable/refused/antt-project.json string

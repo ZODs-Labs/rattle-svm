@@ -10,7 +10,7 @@ from RattleLanguage.Syntax use u8
 from RattleLanguage.Target use is_report
 from RattleLanguage.Value use Value, int
 from RattleStatements.Linking.Bare {0} use is_zero, no_buffer, silent_report
-from Solana.Invoke use accepts_invoke, invoke_allows, invoke_footprint, layout_counts, statics_list
+from Solana.Invoke use invoke_allows, invoke_footprint, invoke_list
 from Solana.Lists use sent_list, sent_list_footprint
 from Solana.ReturnData use get_return_allows, is_short_return, return_footprint
 from std.Bool use cond, false, true
@@ -41,12 +41,14 @@ get_return_row = record {
   can_answer = λ _ _. (pos 0, refl, refl);
 }
 
+-- `invoke` calls another program through Agave's `sol_invoke_signed_c`, by the runtime routine. It accepts every
+-- request: what Agave refuses gets no success, through `allows`.
 abbrev pub invoke_row : SystemCall
 invoke_row = record {
-  header = layout_counts;
-  list = statics_list;
-  footprint = invoke_footprint;
-  accepts = accepts_invoke;
+  header = λ _. no_buffer;
+  list = invoke_list;
+  footprint = λ _. invoke_footprint;
+  accepts = λ _. true;
   exits = false;
   allows = λ _ call. invoke_allows call;
   can_answer = λ _ _. (negsuc 0, refl, refl);

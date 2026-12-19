@@ -1,0 +1,13 @@
+{
+  "name": "SolanaTwin",
+  "mounts": {
+    "RattleDenotation": "/rattle/rattle/logic/semantics/denotation",
+    "RattleIntegers": "/rattle/rattle/logic/semantics/integers",
+    "RattleLanguage": "/rattle/rattle/logic/semantics/language",
+    "Solana": "../../../..",
+    "SolanaTests": "../../..",
+    "native": "/rattle/antt/lib/native",
+    "std": "/rattle/antt/lib"
+  },
+  "native-extensions": ["nat", "char", "string"]
+}

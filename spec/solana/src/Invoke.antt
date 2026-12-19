@@ -1,21 +1,21 @@
--- What `invoke`, a call to another program, sends, fills and may answer (ADR-0005, as ADR-0011 amends it): the metas,
--- instruction data, signer seeds and layout, and each static of the input, which it reads from the layout and fills.
--- spec/solana/README.md, The calls, names each rule's source.
+-- What `invoke`, a call to another program, sends, fills and may answer (ADR-0005, as ADRs 0011 and 0014 amend it):
+-- the metas, instruction data, seeds and layout, and each static that a reply may fill, read from the layout's list.
+-- docs/seams/events-and-calls.md (seam S3) gives each operand, and spec/solana/README.md, The calls, each source.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌
 from RattleDenotation.Platform use Buffer, Exchange, Footprint
 from RattleIntegers.Integer use negsuc, pos
-from RattleLanguage.Bytes use Bytes, from_offset
-from RattleLanguage.Options use all, any, bind, only_if, without
+from RattleLanguage.Bytes use Bytes
+from RattleLanguage.Options use all, any, bind, without
 from RattleLanguage.Syntax use u32, u64
 from RattleLanguage.Value use Pointer, Value, int, ptr
 from RattleSpecs.SystemCalls use list_at
 from RattleStatements.Linking.Bare {0} use no_buffer
 from Solana.Input use key_bytes, most_data_bytes, most_instruction_bytes, most_places
 from Solana.Layout use
-    PlaceField, data_field, entry_field, key_field, lamports_field, original_size_field, owner_field, place_word,
-    places_count_word, size_field, static_word, statics_count_word
-from Solana.Lists use buffers_in, word_in
+    PlaceField, data_field, entry_field, fillable_word, key_field, lamports_field, original_size_field, owner_field,
+    place_word, places_count_word, size_field, statics_count_word
+from Solana.Lists use buffers_in
 from Solana.Loader use le_value
 from Solana.Serialization use room_to_grow
 from Solana.Target use solana
@@ -74,7 +74,8 @@ place_of layout position =
       original_size = field original_size_field;
     }
 
--- A static of the input as a request or a reply shows it: where the layout says it starts, and its bytes.
+-- A static that a reply may fill, as a request or a reply shows it: where the layout's list says it starts, and its
+-- bytes.
 pub record Held : Type 0 where
   pub start : ℕ
   pub bytes : List ℕ
@@ -82,7 +83,8 @@ pub record Held : Type 0 where
 abbrev pub held_from : (layout : List ℕ) (index : ℕ) → List (List ℕ) → List Held
 held_from _ _ [] = []
 held_from layout index (bytes ∷ rest) =
-    record { start = word_at layout (static_word index); bytes = bytes } ∷ held_from layout (suc index) rest
+    record { start = word_at layout (fillable_word (statics_in layout) (places_in layout) index); bytes = bytes }
+      ∷ held_from layout (suc index) rest
 
 abbrev pub held_in : (layout : List ℕ) → List (List ℕ) → List Held
 held_in layout statics = held_from layout 0 statics
@@ -160,54 +162,48 @@ keys_apart held (first ∷ rest) =
 abbrev pub buffer_of : Pointer → (size : ℕ) → Buffer
 buffer_of start size = record { start = start; size = size }
 
-abbrev pub past : Pointer → (offset : ℕ) → Pointer
-past p offset = record p { address = p.address + offset }
-
 -- The callee program's place; a pointer and a size for each of the metas, the instruction data, the seeds and the
--- layout. The call first loads the layout's two counts, then the list of the input's statics that follows them.
-abbrev pub layout_counts : List Value → Buffer
-layout_counts [ _, _, _, _, _, _, _, ptr layout, _ ] = buffer_of layout 16
-layout_counts _ = no_buffer
+-- layout; then the start and length of the layout's list of the statics that a reply may fill. It loads that list.
+abbrev pub invoke_list : (header : Bytes) → List Value → Buffer
+invoke_list _ [ _, _, _, _, _, _, _, _, _, ptr start, int _ (pos count) ] = list_at solana start count
+invoke_list _ _ = no_buffer
 
-abbrev pub statics_list : (header : Bytes) → List Value → Buffer
-statics_list header [ _, _, _, _, _, _, _, ptr layout, _ ] =
-    elim (word_in header) [ some count ↦ list_at solana (past layout 16) count | none ↦ no_buffer ]
-statics_list _ _ = no_buffer
-
--- It sends the metas, the instruction data, the seeds, the layout and each static of the input, and fills each static
--- of the input. The program's place lies among the places.
-abbrev pub invoke_footprint : (header list : Bytes) → List Value → Option Footprint
-invoke_footprint header list
+-- It sends the metas, the instruction data, the seeds, the layout and each static of the list, and fills each static
+-- of the list; its request shows the place, each size, and the list's length and sizes, as `updates_list` asks.
+abbrev pub invoke_footprint : (list : Bytes) → List Value → Option Footprint
+invoke_footprint list
     [ int u32 (pos program), ptr metas, int u64 (pos metas_size), ptr instruction, int u64 (pos instruction_size),
-      ptr seeds, int u64 (pos seeds_size), ptr layout, int u64 (pos layout_size) ] =
-    bind (word_in header) λ count.
-      bind (word_in (from_offset 8 header)) λ places.
-        bind (buffers_in count list) λ statics.
-          only_if (ltb program places) (record {
-            arguments =
-                [ program, metas_size, instruction_size, seeds_size, layout_size ]
-                ++ map (λ (it : Buffer). it.size) statics;
-            sent =
-                [ buffer_of metas metas_size, buffer_of instruction instruction_size, buffer_of seeds seeds_size,
-                  buffer_of layout layout_size ]
-                ++ statics;
-            filled = statics;
-          })
-invoke_footprint _ _ _ = none
+      ptr seeds, int u64 (pos seeds_size), ptr layout, int u64 (pos layout_size), ptr _, int u64 (pos count) ] =
+    bind (buffers_in count list) λ statics. some (record {
+      arguments =
+          [ program, metas_size, instruction_size, seeds_size, layout_size ]
+          ++ (length statics ∷ map (λ (b : Buffer). b.size) statics);
+      sent =
+          [ buffer_of metas metas_size, buffer_of instruction instruction_size, buffer_of seeds seeds_size,
+            buffer_of layout layout_size ]
+          ++ statics;
+      filled = statics;
+    })
+invoke_footprint _ _ = none
 
--- What the program has to get right of what it sends, or the call is undefined. Agave refuses bad flags, too many
--- metas or bytes and bad seeds, and reads every named key, but never sees the layout or the places and never checks
--- that the keys are distinct.
-abbrev pub accepts_invoke : (sent : List (List ℕ)) → Bool
-accepts_invoke (metas ∷ instruction ∷ seeds ∷ layout ∷ statics) =
+-- A request that Agave or the runtime routine passes on: flags of 0 or 1, at most 255 metas, each of a place in the
+-- layout, at most 10,240 bytes of data, and seeds within Agave's limits. Agave fails any other, so it gets no success.
+abbrev pub is_well_formed : (sent : List (List ℕ)) → Bool
+is_well_formed (metas ∷ instruction ∷ seeds ∷ layout ∷ _) =
     let named = metas_in metas in
     eqb (length metas % 4) 0
     && leb (length named) most_places
     && all (is_meta (places_in layout)) named
     && leb (length instruction) most_instruction_bytes
     && are_seeds seeds
-    && keys_apart (held_in layout statics) (places_of layout named)
-accepts_invoke _ = false
+is_well_formed _ = false
+
+-- The named entries show keys apart. If two show one key, Agave may take either's account (spec/solana/README.md,
+-- The calls), so the row allows any success then.
+abbrev pub keys_named_apart : (sent : List (List ℕ)) → Bool
+keys_named_apart (metas ∷ _ ∷ _ ∷ layout ∷ statics) =
+    keys_apart (held_in layout statics) (places_of layout (metas_in metas))
+keys_named_apart _ = false
 
 -- ---- What the reply may change
 
@@ -263,11 +259,15 @@ is_written_back (metas ∷ _ ∷ _ ∷ layout ∷ statics) received =
     statics_agree may_differ older received && all (size_fits older newer) writable
 is_written_back _ _ = false
 
--- A success answers 0 and writes back what `is_written_back` allows. A failed call never replies. The error that
--- fills nothing is the reply that every row has to allow, and no validator gives it.
+-- A success answers 0 to a well-formed request and writes back what `is_written_back` allows, or anything if two named
+-- entries show one key. A failed call never replies. Every row must allow the error that fills nothing; no validator
+-- gives it.
 abbrev pub invoke_allows : Exchange → Bool
 invoke_allows call = elim call.result [
-  | pos code ↦ eqb code 0 && is_written_back call.request.sent call.received
+  | pos code ↦
+      eqb code 0
+      && (is_well_formed call.request.sent
+        && (not (keys_named_apart call.request.sent) || is_written_back call.request.sent call.received))
   | negsuc code ↦ eqb code 0 && eqb (length call.received) 0
 ]
 
