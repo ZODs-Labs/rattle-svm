@@ -14,10 +14,12 @@ and NASA, keep their usual meaning and are not listed.
 | AnTT | The proof checker and logic in which Rattle's semantics, contracts and proofs are written. It ships in Rattle's repository |
 | Attack | A review in which fresh agents try to break what a milestone built. Each milestone ends with one |
 | Backend | The part of the compiler that turns MIR into machine code. We plan two: the reference backend and the fast backend |
+| Bank | Agave's state of a validator at one slot: it locks a transaction's accounts, sets its compute budget, runs it through the transaction processor and stores what it changed |
 | Bazel | The build system that Rattle uses to verify a crate. Rattle says to go by its exit status [9] |
 | Benchmark case | One run that a program's spec in the benchmark fixes: a request, and how its run must end, as trace lines a success prints or the error class of a refusal. Kept in `verify/bench/specs/` (ADR-0018). Not a conformance case |
 | Bootstrap backend | Rattle's small backend in AnTT, with a proof, that compiles the Rattle compiler for the first time. Described in `rattle/bootstrap/BACKEND.md` |
 | Broken twin | An edited copy of a program that must fail to prove, each for its own reason. It shows that a guarantee depends on the code it is about |
+| Builtin | A program that Agave runs as Rust code inside the validator, not as an ELF, such as the system program |
 | Cache | The results of earlier AnTT checks, kept for reuse. `antt check` trusts it; a check with `--no-cache` uses none [5] |
 | Call table | The system-call table of a platform: for each system call's name, a row that says what memory it touches and which replies it may give |
 | Call to another program | A request by one program that the runtime run another. Solana's documents call it a cross-program invocation [2]. In our model it is the invoke event |
@@ -30,6 +32,7 @@ and NASA, keep their usual meaning and are not listed.
 | Conformance vector | A recorded input and its expected result, kept in `firedancer-io/test-vectors`. Those in its `stable/` folder are the ones that Agave's `master` and Firedancer's `main` branches must both pass [3] |
 | Contract | What a function or program promises, stated in Rattle as `requires`, `ensures` and invariants, and proved |
 | Crate theorem | What Rattle proves of one crate: given the facts it imports, each of its functions meets its contract, and it gives what it exports. Rattle's compiler states it with the generated logic [13] |
+| Cross-check | A second tool run on the same inputs as ours, whose results must equal ours, such as Mollusk's bencher on the benchmark's compute units (RQ-VER-070) |
 | Deviation | A rule of the standard that a piece of work does not follow, with the reason, who accepted it and until when. Numbered in the form `DEV-NNN`, from 001 |
 | Differential test | A test that runs two independent implementations on the same inputs and compares what they did |
 | Elaborator | The part of AnTT that turns source into core terms for the kernel. AnTT trusts it to produce the intended statement [5] |
@@ -105,12 +108,14 @@ and NASA, keep their usual meaning and are not listed.
 | svm library | `library/svm/`, the Rattle crate that programs use. Never the Solana Virtual Machine |
 | SWE | A numbered requirement of NPR 7150.2D, such as SWE-052 |
 | System call | A request from a program to its platform, by name. Rattle's semantics records each as a request and a reply. Which calls Solana has is stated, with sources, in the model |
+| Sysvar | An account whose data the runtime keeps, such as the clock or rent, and which a program may read |
 | Target | What Rattle's semantics needs to know about a processor: pointer size, alignment, byte order, atomics, page size, and whether there are system calls, mapping, threads and thread locals [8] |
 | Tech Lead | The role that writes tickets, freezes seams, and lands branches |
 | Ticket | One piece of work, given to one lane, with what done means |
 | Tier | How strong the evidence for a claim is: T0 not run, T1 tested, T2 proved against our model, T3 proved to the bytes. The standard defines each |
 | Trace | The events of one run, in order. Our trace format, seam S5, has one JSON object per line |
 | Trailer | A `Key: value` line in the last paragraph of a commit message. Ours are `Req`, `Hazard`, `Verified`, `ADR` and `Deviation` |
+| Transaction processor | Agave's loop that runs transactions: it loads their accounts, checks the fee payer, runs each instruction's program, and reports logs, calls and the accounts changed. The crate `solana-svm` |
 | Trusted base | What must be believed without proof. Each part is listed with the reason it is believed |
 | Validator | A full participant in a Solana network that produces new blocks [2]. Agave and Firedancer each have one, and the development branches of both must pass the stable conformance vectors [3] |
 | Verdict | AnTT's answer on whether a crate's proofs hold |
