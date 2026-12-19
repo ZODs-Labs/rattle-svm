@@ -7,11 +7,11 @@ from SolanaTests.Pins use NestsTypes128Deep
 from std.Path use refl, ◌≡◌
 
 -- Solana's limits let types nest 128 deep, as Rattle's compiler does by default.
--- Verifies RQ-PLAT-001.
+-- Verifies RQ-PLAT-036.
 nests_types_128_deep : NestsTypes128Deep solana_limits
 nests_types_128_deep = refl
 
 -- The pin refuses limits that let types nest 256 deep.
--- Verifies RQ-PLAT-001.
+-- Verifies RQ-PLAT-036.
 nesting_256_deep_is_refused : NestsTypes128Deep (record solana_limits { max_type_depth = 256 }) → ⊥
 nesting_256_deep_is_refused h = let same : ◌≡◌ {A = ℕ} 256 128 = h in omega
