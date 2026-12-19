@@ -161,7 +161,8 @@ The Solana loader shall allow every serialized input that a validator gives a pr
 - Children: RQ-PLAT-018, RQ-PLAT-024, RQ-PLAT-025
 - Hazards: HZ-2
 - Tests and proofs: —
-- Commits: —
+- Commits:
+  - ebbf84424168 docs(seams): define the case format
 - Nonconformances: —
 
 ### RQ-PLAT-006
@@ -388,6 +389,7 @@ The Solana loader's statics shall give every serialized input in the conformance
 - Tests and proofs: —
 - Commits:
   - 065a2a15424e docs(assurance): require the conformance run that ADR-0010 decides
+  - ebbf84424168 docs(seams): define the case format
 - Nonconformances: —
 
 ### RQ-PLAT-024
@@ -412,6 +414,7 @@ For every conformance vector that we use, the Solana loader shall refuse each lo
 - Tests and proofs: —
 - Commits:
   - 065a2a15424e docs(assurance): require the conformance run that ADR-0010 decides
+  - ebbf84424168 docs(seams): define the case format
 - Nonconformances: —
 
 ### RQ-VER-001
@@ -1657,6 +1660,7 @@ The conformance command shall write a case for every vector that the reader read
 - Tests and proofs: —
 - Commits:
   - 065a2a15424e docs(assurance): require the conformance run that ADR-0010 decides
+  - ebbf84424168 docs(seams): define the case format
 - Nonconformances: —
 
 ### RQ-VER-061
