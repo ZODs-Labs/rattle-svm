@@ -51,6 +51,10 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | RQ-PLAT-029 | It shall be proved that Rattle's initial memory starts for every input that the Solana loader allows: the rest of `add_static`'s checks, the program's own statics ending by 2^34, the layout static's place, and the registers at entry. | RQ-PLAT-026 | HZ-3 | T2 | Proof |
 | RQ-PLAT-030 | The conformance harness in `theory/conformance` shall declare seam S7's types and comparators, build the loader's input from a case field by field and compile it as the vectors' harnesses do, and decide each comparator from the loader's interface alone with an XXH64 that gives xxHash's published values. It shall refuse a case that records any value the comparator reads otherwise than the model gives it. | RQ-PLAT-005 | HZ-2 | T1 | Test |
 | RQ-PLAT-031 | `library/svm`'s safe interface shall store into an account's data only when the program can change it: the account passed writable and owned by the program. | RQ-PLAT-001 | HZ-2 | T1 | Test, Inspection |
+| RQ-PLAT-032 | The backend and `library/svm` shall make every `finish` that a program makes send exactly the layout's list of the input's statics, and let no store into the input and no system call follow its reply; the backend shall compile `finish` to no instruction only where both hold. | RQ-PLAT-010 | HZ-2 | T1 | Test, Inspection |
+| RQ-PLAT-033 | The layout's format shall have one definition, through which the loader writes the layout and the system-call rows read it. | RQ-PLAT-004 | HZ-2 | T1 | Test, Inspection |
+| RQ-PLAT-034 | It shall be proved that the loader gives at most 4n + 4 statics for an input of n places, so that the layout's list stays within the 1,024 buffers that `invoke`'s signature allows. | RQ-PLAT-026 | HZ-3 | T2 | Proof |
+| RQ-PLAT-035 | It shall be proved that a crate's call to `invoke` through its signature can be made: that the list it passes is the layout's, holds at most 1,024 statics, and gives the call a whole share of each. | RQ-PLAT-017 | HZ-3 | T2 | Proof |
 
 ## Compiler
 
@@ -63,6 +67,7 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | RQ-COMP-005 | The ELF shall load under the strict sBPF v3 parser of the `solana-sbpf` version that Agave's pinned release uses: read-only data at 0, code at 2^32, nothing writable. | RQ-COMP-001 | HZ-1, HZ-4 | T1 | Test |
 | RQ-COMP-006 | Every function item shall have a place within 2^31 bytes of the read-only data, and an indirect call shall reach the code at that place plus the window's shift. | RQ-COMP-001 | HZ-1 | T1 | Test |
 | RQ-COMP-007 | Nothing that a reference or a function pointer can name shall be placed at address 0. | RQ-COMP-001 | HZ-1 | T1 | Test, Inspection |
+| RQ-COMP-008 | The runtime routine for `invoke` shall fail the instruction before Agave runs it when the layout or the list is not the loader's, a callee's or a meta's place is at or past the layout's count, the metas are not in 4-byte units, or the seeds are not in the flat form that seam S3 gives. | RQ-COMP-001 | HZ-2 | T1 | Test |
 
 ## Verification
 
