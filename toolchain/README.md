@@ -9,16 +9,19 @@ page is tier T1 (tested): it rests on a command below and on its recorded output
 | File | What it does |
 |---|---|
 | `rattle.rev` | The Rattle commit, and the SHA-256 that `tree-hash` gives for its files |
+| `patches/` | The numbered patches to Rattle that the patched copy applies, each with its reason at the top |
 | `antt.sha256` | The SHA-256 of `antt` and `antt-core` that the pinned commit builds into, for each platform |
 | `tree-hash DIR` | Prints the SHA-256 of the files and links under `DIR`, leaving out `DIR/.git` |
 | `check-rattle` | Prints the path of the checkout in `RATTLE_DIR`, or refuses it unless it is exactly what `rattle.rev` pins |
 | `Dockerfile` | The image: the base image by digest, Rust by its dated toolchain name |
 | `measure COMMAND...` | Inside the image: runs `COMMAND`, then prints its exit status, wall time and the container's peak memory |
 | `check-overflow-checks LOG` | Refuses a log of `cargo build -v` in which a crate was compiled without overflow checks |
-| `host.sh` | Sourced by the three scripts below: the container's share of the machine, and where outputs may go |
+| `host.sh` | Sourced by every script here that runs on the host: the container's share of the machine, and where outputs may go |
 | `build-antt` | Builds `antt` and `antt-core` in the image, into `TOOLCHAIN_OUT` |
 | `run-antt FOLDER PROGRAM [ARGUMENT...]` | Runs the built `antt` or `antt-core` in `FOLDER`, in the image |
 | `check-cases FOLDER` | Checks the AnTT project in `FOLDER`, its `src` and `tests/src`, and each case below it, by `run-antt`: see Cases |
+| `copy-rattle COPY` | Makes the patched copy of Rattle and its manifest in the new folder `COPY`: see The patched copy |
+| `copy.sh` | Sourced by `copy-rattle`: the libraries of `spec/solana` that the copy holds, the order of the patches, and a copy's manifest as its inputs give it |
 | `tests/` | A test for each script above, and the false proofs that the checker must refuse |
 
 ## The pin
@@ -121,6 +124,7 @@ as `--allow-native-ext nat`.
 |---|---|---|
 | `toolchain/tests/tree-hash.sh` | | 1 s |
 | `toolchain/tests/check-overflow-checks.sh` | | 1 s |
+| `toolchain/tests/copy-rattle.sh` | Runs a copy of this folder whose `check-rattle` and docker are stubs, on a stand-in Rattle that it makes with git, under `TMPDIR` | 4 s |
 | `toolchain/tests/measure.sh` | docker | 3 s |
 | `toolchain/tests/check-rattle.sh` | `RATTLE_DIR`; clones it under `TMPDIR` | 57 s |
 | `toolchain/tests/build-antt.sh` | `RATTLE_DIR`; clones it under `TMPDIR`, and runs a copy of this folder whose `antt.sha256` pins what a docker that records its calls and plays back a build log makes | 141 s |
@@ -131,6 +135,42 @@ as `--allow-native-ext nat`.
 
 A test prints `ok` or `FAIL` and a sentence for each check, and exits with status 1 if any check failed. The times
 are of one run each, with build 5 of the table under Measured.
+
+## The patched copy
+
+A crate on Solana is stated with Rattle's logic as numbered patches change it, applied to one copy of the pinned tree
+(ADR-0012). `copy-rattle COPY` makes that copy in `COPY`, a new folder outside every repository, with `RATTLE_DIR` set
+as for `build-antt`. In order, it:
+
+1. verifies the checkout with `check-rattle`;
+2. unpacks `git archive` of the pinned commit into `COPY/tree`, and refuses it unless its tree hash is the one that
+   `rattle.rev` pins, so that no replace ref, attribute or setting of git can change what was archived;
+3. runs `git apply --check` and then `git apply` for each `patches/*.patch`, in the order of their names in the C
+   locale, and refuses a patch that does not apply exactly, with git's words;
+4. for each library of `spec/solana` that `copy.sh` names, so far `signatures`, refuses unless a patch has given
+   `rattle/logic/solana/NAME/antt-project.json` and none has written its `src/`, and copies `spec/solana/NAME/src`,
+   which must exist, there, `src/` alone;
+5. runs Rattle's `rattle/bootstrap/mounts/generate.sh` in the copy, which writes `rattle/build/` into the tree it runs
+   in, in the base image that `Dockerfile` names, with no network and `host.sh`'s limits, under `measure`;
+6. writes `COPY/manifest`, and prints it.
+
+A copy that stops at any step is removed, since it has no manifest. The manifest has one line for each input, then
+one for the tree:
+
+```
+commit 3237c1496bb7566637d2bacf51c67d8c984d4e56
+patch SHA-256 0001-generated-logic-reads-solana-signatures.patch
+signatures TREE-HASH
+after-generate TREE-HASH
+```
+
+A `patch` line gives the SHA-256 of a patch's bytes and its name, one for each patch, in order. A library's line gives
+its name and the tree hash of its source in `spec/solana`. The last gives the tree hash of `COPY/tree` after
+`generate.sh`. Each is computed by `sha256sum` or `tree-hash`, from the files as they are on disk.
+
+What is distributed is this repository, and so each patch, whose header states the change it makes: that meets
+section 4(b) of the Apache License 2.0, Rattle's, for the patch. The copy, and anything built from it, is not
+distributed. A copy that ever is must carry, in each file that a patch changes, a notice that says it was changed.
 
 ## Cases
 
@@ -232,6 +272,7 @@ case's `reason` file; status 3, a limit, is no refusal. These are the kept set o
 | RQ-VER-043 | Builds 4 and 5 gave the same bytes, on one machine | the tables below |
 | RQ-VER-017 | `run-antt` runs `antt-core`, which rechecks a cache with the slow kernel | the table below; see what is not covered |
 | RQ-VER-055 | `run-antt` refuses programs whose SHA-256 differ from `antt.sha256`, and `build-antt` fails on them | `tests/run-antt.sh`, `tests/build-antt.sh` |
+| RQ-VER-064 | `copy-rattle` makes the copy only after `check-rattle`, from an archive of the pinned commit that hashes to the pinned tree, refuses a patch that does not apply exactly, runs `generate.sh` in the copy and writes its manifest | `tests/copy-rattle.sh` |
 
 ## Measured
 
@@ -314,3 +355,9 @@ them answered by native code, and no axiom.
   `num-bigint`, `mimalloc` and the Rust toolchain), is trusted here as well.
 - A checkout can change between `check-rattle` and the end of a build or a run; the container mounts it read only,
   but the host can still write to it.
+- The manifest names the inputs as they are on disk, committed or not; a verdict of record also needs them committed.
+- `generate.sh` and what it writes are trusted, as ADR-0004 says: nothing checks them, and the tree hash only records
+  them.
+- The patches' BUILD edits are read, not built: no Bazel and no Rattle compiler runs here. No check of ours reads what
+  a patch changes, beyond `check-comments` reading its header, nor the project file that it gives a library of
+  `spec/solana`.

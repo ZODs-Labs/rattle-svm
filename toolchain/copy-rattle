@@ -1,0 +1,73 @@
+#!/bin/sh
+# copy-rattle COPY: verifies the checkout, then makes in the new folder COPY the patched copy of Rattle, its tree in
+# COPY/tree and its manifest in COPY/manifest, as ADR-0012 decides; toolchain/README.md, The patched copy, says how.
+# shellcheck source-path=SCRIPTDIR
+set -eu
+set -o pipefail
+
+toolchain=$(cd "$(dirname "$0")" && pwd -P)
+# shellcheck source=host.sh
+. "$toolchain/host.sh"
+# shellcheck source=copy.sh
+. "$toolchain/copy.sh"
+# A caller's git variables or replace refs would point git archive at other objects, and a configuration could change
+# what git writes.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR
+GIT_NO_REPLACE_OBJECTS=1
+GIT_CONFIG_GLOBAL=/dev/null
+GIT_CONFIG_NOSYSTEM=1
+export GIT_NO_REPLACE_OBJECTS GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM
+
+[ "$#" -eq 1 ] || refuse "usage: copy-rattle COPY, a new folder outside every repository"
+rattle=$("$toolchain/check-rattle") || exit 1
+copy=$(outside_repositories COPY "$1" "$rattle")
+[ ! -e "$copy" ] || refuse "COPY=$1 exists. Name a new folder, so that nothing of another copy is left in it."
+commit=$(sed -n 's/^commit //p' "$toolchain/rattle.rev")
+pinned_tree=$(sed -n 's/^tree-sha256 //p' "$toolchain/rattle.rev")
+tree=$copy/tree
+
+# A copy that stops half made has no manifest, so it is of no use: it is removed unless every step succeeds.
+mkdir "$copy" "$tree"
+trap 'rm -rf "$copy"' EXIT
+
+git -C "$rattle" archive --format=tar "$commit" | tar -x -f - -C "$tree"
+archived=$("$toolchain/tree-hash" "$tree")
+[ "$archived" = "$pinned_tree" ] ||
+  refuse "git archive of $commit gives files that hash to $archived, but toolchain/rattle.rev pins $pinned_tree."
+
+while IFS= read -r patch; do
+  [ -n "$patch" ] || continue
+  # The ceiling keeps git apply from taking a repository above the copy for the one to patch.
+  said=$(cd "$tree" && GIT_CEILING_DIRECTORIES=$copy git apply --check "$patch" 2>&1) ||
+    refuse "${patch##*/} does not apply exactly to Rattle at $commit, so no copy is made. git said:
+$said"
+  (cd "$tree" && GIT_CEILING_DIRECTORIES=$copy git apply "$patch")
+done <<EOF
+$(patches_in_order)
+EOF
+
+for name in $copied_libraries; do
+  place=$tree/rattle/logic/solana/$name
+  [ -f "$place/antt-project.json" ] ||
+    refuse "no patch makes a place for spec/solana/$name: the patched tree has no rattle/logic/solana/$name/antt-project.json."
+  [ ! -e "$place/src" ] ||
+    refuse "a patch writes rattle/logic/solana/$name/src, which only spec/solana/$name/src may fill."
+  library=$(library_source "$name") || exit 1
+  cp -R "$library" "$place/src"
+done
+
+# generate.sh writes rattle/build into the tree it runs in, so it runs in the copy, in the image that run-antt uses.
+platform=$(docker_platform)
+base=$(sed -n 's/^FROM //p' "$toolchain/Dockerfile")
+status=0
+docker run --rm --platform "$platform" --network none \
+  --cpus="$container_cpus" --memory="$container_memory" --memory-swap="$container_memory" \
+  --user "$(id -u):$(id -g)" --env HOME=/tmp \
+  --mount "type=bind,src=$tree,dst=/rattle" \
+  --mount "type=bind,src=$toolchain/measure,dst=/opt/toolchain/measure,readonly" \
+  --workdir /rattle/rattle "$base" /opt/toolchain/measure bash bootstrap/mounts/generate.sh || status=$?
+[ "$status" -eq 0 ] || refuse "Rattle's generate.sh failed in the copy with status $status, so no copy is made."
+
+manifest_of "$tree" >"$copy/manifest"
+trap - EXIT
+cat "$copy/manifest"
