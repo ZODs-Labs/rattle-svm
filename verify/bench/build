@@ -1,0 +1,228 @@
+#!/bin/sh
+# Builds one entrant's programs with the toolchain it pins, in a pinned container, into built/<entrant>/
+# of the folder RATTLE_SVM_BENCH names. Usage: verify/bench/build <entrant>. docs/bench.md, The
+# entrants and How to run it, says what each pins and how a stopped run resumes.
+set -eu
+
+here=$(cd -P -- "$(dirname -- "$0")" && pwd -P)
+
+# Rust's own image: Debian trixie with Rust 1.100.1, git, curl, bzip2 and unzip, for arm64 and amd64.
+image=rust:1.100.1-trixie@sha256:a3425cc9e3be1e8aca3742fa9d3e149779c8c53f444da067f6747d5d0d6af882
+cpus=6
+memory=12g
+
+# lean-svm's scripts/build-and-test.sh builds its Rust baselines with platform-tools v1.58.
+lean_svm_tools=platform-tools-v1.58-linux-aarch64.tar.bz2
+lean_svm_tools_url=https://github.com/anza-xyz/platform-tools/releases/download/v1.58/platform-tools-linux-aarch64.tar.bz2
+lean_svm_tools_sha256=9732174e2217ccfa489dfd644cf9bd86c46226be83354c03b832f1b421596870
+# lean-svm's lean-toolchain names Lean v4.36.0.
+lean=v4.36.0
+lean_archive=lean-4.36.0-linux_aarch64.zip
+lean_url=https://github.com/leanprover/lean4/releases/download/$lean/$lean_archive
+lean_sha256=3f738f79418929e215b69661c7cc34dba193ee1db648cb9b5020efbd9118bab6
+# lean-svm's lake-manifest.json pins the commits of its Lean dependencies, which Lake fetches.
+lake_manifest_sha256=79278697cf257460ca65ad0652cc94f41c7433a12b023d3830019be904fb770a
+# Rosetta's install-solana.sh installs Agave's CLI 3.1.5, published for x86_64 Linux only, whose
+# cargo-build-sbf installs platform-tools v1.52 (its toolchain.rs, DEFAULT_PLATFORM_TOOLS_VERSION).
+agave=v3.1.5
+agave_archive=solana-release-$agave-x86_64-unknown-linux-gnu.tar.bz2
+agave_url=https://github.com/anza-xyz/agave/releases/download/$agave/solana-release-x86_64-unknown-linux-gnu.tar.bz2
+agave_sha256=37ada0a3f26894ba66ae679136790935b0a77ae0cc5d36be84ad1009ce4a6ff0
+rosetta_tools=platform-tools-v1.52-linux-x86_64.tar.bz2
+rosetta_tools_url=https://github.com/anza-xyz/platform-tools/releases/download/v1.52/platform-tools-linux-x86_64.tar.bz2
+rosetta_tools_sha256=8b3861e93daf085ec12b65c4fac374d9bec4587a3de16871da6b08ab0c1d907e
+
+fail() {
+  printf 'build: %s\n' "$*" >&2
+  exit 1
+}
+
+main() {
+  [ "$#" -eq 1 ] ||
+    fail "usage: verify/bench/build <entrant>, one of rosetta-rust, rosetta-pinocchio, lean-svm-rust, lean-svm-lean"
+  command -v docker >/dev/null 2>&1 || fail "needs docker"
+  choose_hasher
+  "$here/fetch" >&2
+  bench=${RATTLE_SVM_BENCH%/}
+  entrant=$1
+  case $entrant in
+    rosetta-rust | rosetta-pinocchio) source=rosetta platform=amd64 ;;
+    lean-svm-rust | lean-svm-lean) source=lean-svm platform=arm64 ;;
+    *) fail "no entrant named $entrant: name rosetta-rust, rosetta-pinocchio, lean-svm-rust or lean-svm-lean" ;;
+  esac
+  mkdir -p -- "$bench/tools" "$bench/built"
+  partial=$bench/built/.$entrant.partial
+  rm -rf -- "$partial"
+  mkdir -p -- "$partial"
+  container=rattle-svm-bench-$entrant-$$
+  "build_$(printf '%s' "$entrant" | tr - _)"
+  write_manifest
+  rm -rf -- "$bench/built/$entrant"
+  mv -- "$partial" "$bench/built/$entrant"
+  partial=
+  cat -- "$bench/built/$entrant/manifest"
+}
+
+# The manifest ties each .so to the code it came from, for bench and cross-check to check.
+write_manifest() {
+  commit=$(git -C "$bench/entrants/$source" rev-parse HEAD)
+  tree=$(awk -v name="$source" '$1 == name { print $4 }' "$here/pins")
+  {
+    printf 'entrant %s\nsource %s\ncommit %s\ntree %s\ntoolchain %s\n' \
+      "$entrant" "$source" "$commit" "$tree" "$(cat "$partial/toolchain")"
+    for program in "$partial"/*.so; do
+      # shellcheck disable=SC2086
+      sum=$($hasher <"$program")
+      printf 'so %s %s\n' "${program##*/}" "${sum%% *}"
+    done
+  } >"$partial/manifest"
+  rm -f -- "$partial/toolchain"
+}
+
+choose_hasher() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    hasher=sha256sum
+  elif command -v shasum >/dev/null 2>&1; then
+    hasher='shasum -a 256'
+  else
+    fail "needs sha256sum or shasum"
+  fi
+}
+
+# archive FILE URL SHA256: downloads FILE into tools/ unless it is there, and refuses it unless its
+# SHA-256 is the pinned one.
+archive() {
+  path=$bench/tools/$1
+  if [ ! -e "$path" ]; then
+    printf 'build: downloading %s\n' "$2" >&2
+    curl -sSfL -o "$path.part" "$2" || fail "could not download $2"
+    mv -- "$path.part" "$path"
+  fi
+  # shellcheck disable=SC2086
+  actual=$($hasher <"$path")
+  [ "${actual%% *}" = "$3" ] || fail "$path has SHA-256 ${actual%% *}, the pin is $3: remove it and run build again"
+}
+
+# in_container NETWORK SCRIPT: runs SCRIPT with sh in the pinned image for the entrant's platform, with
+# the entrant's checkout read only at /src, the archives read only at /tools, the platform's volume at
+# /work and the output at /out.
+in_container() {
+  docker run --rm --init --name "$container" --platform "linux/$platform" --network "$1" \
+    --cpus="$cpus" --memory="$memory" --memory-swap="$memory" \
+    --mount "type=volume,src=rattle-svm-bench-$platform,dst=/work" \
+    --mount "type=bind,src=$bench/entrants/$source,dst=/src,readonly" \
+    --mount "type=bind,src=$bench/tools,dst=/tools,readonly" \
+    --mount "type=bind,src=$partial,dst=/out" \
+    --env HOME=/work/home --env CARGO_HOME=/work/cargo-home --env CARGO_BUILD_JOBS="$cpus" \
+    --workdir /work "$image" sh -euc "$2"
+}
+
+# unpack ARCHIVE FOLDER: a line of container script that unpacks a .tar.bz2 from /tools once. A command
+# substitution drops its line feed, so each use stands on a line of its own.
+unpack() {
+  printf '[ -e "%s/.unpacked" ] || { rm -rf "%s" && mkdir -p "%s" && tar -xjf "/tools/%s" -C "%s" && touch "%s/.unpacked"; }\n' \
+    "$2" "$2" "$2" "$1" "$2" "$2"
+}
+
+# lean-svm's Rust baselines, built with rustc as its scripts/build-and-test.sh builds them.
+build_lean_svm_rust() {
+  archive "$lean_svm_tools" "$lean_svm_tools_url" "$lean_svm_tools_sha256"
+  tools=/work/platform-tools-v1.58
+  in_container none "$(unpack "$lean_svm_tools" "$tools")
+for name in noop counter; do
+  $tools/rust/bin/rustc --crate-type cdylib --target sbpf-solana-solana \\
+    -C opt-level=3 -C lto=fat -C panic=abort -C strip=symbols -C linker=$tools/llvm/bin/ld.lld \\
+    -C link-arg=--Bdynamic -C link-arg=-shared -C link-arg=--entry=entrypoint \\
+    -C link-arg=--no-rosegment -C link-arg=-z -C link-arg=notext \\
+    /src/benchmarks/rust-\$name/src/lib.rs -o /out/\$name.so
+done
+$tools/rust/bin/rustc --version >/out/rustc-version
+"
+  write_toolchain "platform-tools v1.58 ($(cat "$partial/rustc-version")) with the rustc flags of lean-svm's scripts/build-and-test.sh"
+  rm -f -- "$partial/rustc-version"
+}
+
+build_rosetta_rust() {
+  build_rosetta 'helloworld:solana_program_rosetta_helloworld:log
+pubkey:solana_program_rosetta_pubkey:compare-keys
+transfer-lamports:solana_program_rosetta_transfer_lamports:transfer-lamports'
+}
+
+build_rosetta_pinocchio() {
+  build_rosetta 'transfer-lamports/pinocchio:pinocchio_rosetta_transfer_lamports:transfer-lamports'
+}
+
+# build_rosetta LINES: each line is a package folder of rosetta, the name of the .so it builds and the
+# program of the suite it enters. The crates of rosetta's Cargo.lock are fetched first, over the network,
+# with platform-tools' own cargo; cargo-build-sbf then finds v1.52 installed and fetches nothing.
+build_rosetta() {
+  archive "$agave_archive" "$agave_url" "$agave_sha256"
+  archive "$rosetta_tools" "$rosetta_tools_url" "$rosetta_tools_sha256"
+  agave_bin=/work/agave-$agave/solana-release/bin
+  tools=/work/home/.cache/solana/v1.52/platform-tools
+  in_container bridge "$(unpack "$agave_archive" "/work/agave-$agave")
+$(unpack "$rosetta_tools" "$tools")
+$tools/rust/bin/cargo fetch --locked --quiet --manifest-path /src/Cargo.toml
+"
+  in_container none "
+export PATH=$agave_bin:\$PATH CARGO_NET_OFFLINE=true CARGO_TARGET_DIR=/work/rosetta-target
+printf '%s\n' '$1' | while IFS=: read -r folder library program; do
+  cargo-build-sbf --manifest-path /src/\$folder/Cargo.toml --sbf-out-dir /work/rosetta-so -- --locked
+  cp /work/rosetta-so/\$library.so /out/\$program.so
+done
+cargo-build-sbf --version | head -n 2 | paste -s -d ' ' - >/out/cargo-build-sbf-version
+"
+  write_toolchain "Agave's CLI $agave, as rosetta's install-solana.sh pins it ($(cat "$partial/cargo-build-sbf-version")), linux/amd64"
+  rm -f -- "$partial/cargo-build-sbf-version"
+}
+
+# lean-svm's own compiler, run as its scripts/build-and-test.sh runs it, after Lake has fetched the
+# dependencies that lake-manifest.json pins, over the network.
+build_lean_svm_lean() {
+  archive "$lean_archive" "$lean_url" "$lean_sha256"
+  wanted=$(cat "$bench/entrants/$source/lean-toolchain")
+  [ "$wanted" = "leanprover/lean4:$lean" ] || fail "lean-svm asks for $wanted, and build pins Lean $lean"
+  # shellcheck disable=SC2086
+  lake_manifest=$($hasher <"$bench/entrants/$source/lake-manifest.json")
+  [ "${lake_manifest%% *}" = "$lake_manifest_sha256" ] ||
+    fail "lean-svm's lake-manifest.json has SHA-256 ${lake_manifest%% *}, and build pins $lake_manifest_sha256"
+  commit=$(git -C "$bench/entrants/$source" rev-parse HEAD)
+  in_container bridge "
+lean=/work/lean-$lean
+if [ ! -e \$lean/.unpacked ]; then
+  rm -rf \$lean /work/lean-unpack && mkdir -p /work/lean-unpack
+  unzip -q /tools/$lean_archive -d /work/lean-unpack
+  mv /work/lean-unpack/* \$lean && rmdir /work/lean-unpack && touch \$lean/.unpacked
+fi
+project=/work/lean-svm-$commit
+if [ ! -e \$project/.copied ]; then
+  rm -rf \$project && cp -R /src \$project && touch \$project/.copied
+fi
+cd \$project && PATH=\$lean/bin:\$PATH lake resolve-deps
+"
+  in_container none "
+cd /work/lean-svm-$commit
+export PATH=/work/lean-$lean/bin:\$PATH
+lake build Examples.Noop Examples.Counter lean-svm
+lake exe lean-svm build Examples.Noop Examples.Noop.entrypoint -o /out/noop.so
+lake exe lean-svm build Examples.Counter Examples.Counter.entrypoint -o /out/counter.so
+"
+  write_toolchain "Lean $lean, as lean-svm's lean-toolchain pins it, with lake-manifest.json of SHA-256 $lake_manifest_sha256, and lean-svm's own compiler"
+}
+
+write_toolchain() {
+  printf '%s, in %s\n' "$1" "$image" >"$partial/toolchain"
+}
+
+cleanup() {
+  if [ -n "${container-}" ] && docker ps -q --filter "name=^$container\$" | grep -q .; then
+    docker kill "$container" >/dev/null
+  fi
+  [ -z "${partial-}" ] || rm -rf -- "$partial"
+}
+
+partial=
+container=
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+main "$@"
