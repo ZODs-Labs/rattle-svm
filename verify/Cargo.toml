@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["runner", "litesvm-runner", "vectors", "bench"]
+members = ["runner", "litesvm-runner", "vectors", "bench", "bench/mollusk"]
 
 [workspace.package]
 version = "0.0.0"
@@ -12,6 +12,8 @@ publish = false
 agave-feature-set = "~4.3.2"  # LiteSVM 0.18.4 requires this release line; ADR-0020 moves it
 litesvm = "=0.18.4"
 litesvm-runner = { path = "litesvm-runner" }
+mollusk-svm = "=0.16.4"  # The last release on Agave 4.3, the runner's; ADR-0020 moves it
+mollusk-svm-bencher = "=0.16.4"  # The last release on Agave 4.3, the runner's; ADR-0020 moves it
 runner = { path = "runner" }
 serde = "1.0.228"
 serde_json = "=1.0.157"

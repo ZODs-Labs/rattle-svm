@@ -1,0 +1,22 @@
+[package]
+name = "cross-check"
+description = "Runs one measured entry of each tier of a benchmark record in Mollusk's bencher, and compares its compute units with the runner's."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+agave-feature-set.workspace = true
+litesvm.workspace = true
+mollusk-svm.workspace = true
+mollusk-svm-bencher.workspace = true
+serde_json.workspace = true
+solana-account.workspace = true
+solana-address.workspace = true
+solana-compute-budget.workspace = true
+solana-instruction.workspace = true
+solana-sha256-hasher.workspace = true
+
+[lints]
+workspace = true
