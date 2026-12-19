@@ -98,6 +98,7 @@ Nothing that a reference or a function pointer can name shall be placed at addre
 - Tests and proofs: —
 - Commits:
   - c22df7fda5f7 spec(solana): state Solana's target as Rattle's IsVerified takes it
+  - 6e2f413ec075 docs(adr): patch one copy of Rattle to give a crate Solana's platform
 - Nonconformances: —
 
 ### RQ-PLAT-002
@@ -295,11 +296,12 @@ Each row of the Solana system-call table shall refuse every reply in a kept set 
 Each system call that a crate may declare shall be proved to fit its row of the Solana system-call table.
 
 - Parent: RQ-PLAT-007
-- Children: —
+- Children: RQ-PLAT-027
 - Hazards: HZ-2
 - Tests and proofs: —
 - Commits:
   - 72dae4aa8af7 docs(assurance): state the return-data event and guard the call rows
+  - 6e2f413ec075 docs(adr): patch one copy of Rattle to give a crate Solana's platform
 - Nonconformances: —
 
 ### RQ-PLAT-018
@@ -429,6 +431,18 @@ For every conformance vector that we use, the Solana loader shall refuse each lo
 - Tests and proofs: —
 - Commits:
   - d06366ecab5d docs(assurance): require the input's placement to be one Rattle admits
+- Nonconformances: —
+
+### RQ-PLAT-027
+
+The patched generated logic shall give a crate the signature of each row of Solana's system-call table, and of no other system call.
+
+- Parent: RQ-PLAT-017
+- Children: —
+- Hazards: HZ-2
+- Tests and proofs: —
+- Commits:
+  - bcb69b3850ac docs(assurance): require the patched copy of Rattle from ADR-0012
 - Nonconformances: —
 
 ### RQ-VER-001
@@ -890,7 +904,7 @@ Every proof verdict shall come from an AnTT built from pinned sources whose comm
 The toolchain build shall refuse a Rattle checkout at any commit other than the one in `toolchain/rattle.rev`, or with local changes.
 
 - Parent: RQ-VER-011
-- Children: —
+- Children: RQ-VER-064, RQ-VER-065
 - Hazards: HZ-7
 - Tests and proofs: —
 - Commits:
@@ -1689,6 +1703,30 @@ The case writer shall write only into new folders outside every repository, and 
   - 065a2a15424e docs(assurance): require the conformance run that ADR-0010 decides
 - Nonconformances: —
 
+### RQ-VER-064
+
+The toolchain shall make the patched copy of Rattle from the commit that `toolchain/rattle.rev` pins, after `check-rattle` has verified the checkout, refuse a patch that does not apply exactly, run Rattle's `generate.sh` on the copy, and write a manifest of its inputs and its tree hash.
+
+- Parent: RQ-VER-012
+- Children: —
+- Hazards: HZ-7
+- Tests and proofs: —
+- Commits:
+  - bcb69b3850ac docs(assurance): require the patched copy of Rattle from ADR-0012
+- Nonconformances: —
+
+### RQ-VER-065
+
+`toolchain/run-antt` shall refuse a copy of Rattle unless its manifest names the commit that `toolchain/rattle.rev` pins, the SHA-256 of each patch in `toolchain/patches/`, the tree hash of each folder of `spec/solana` copied into it, as they are when it runs, and the copy's own tree hash.
+
+- Parent: RQ-VER-012
+- Children: —
+- Hazards: HZ-7
+- Tests and proofs: —
+- Commits:
+  - bcb69b3850ac docs(assurance): require the patched copy of Rattle from ADR-0012
+- Nonconformances: —
+
 ## Hazards
 
 ### HZ-1
@@ -1701,7 +1739,7 @@ Compiled code does something its source does not, and funds move
 
 A guarantee is true of our model and false of Solana
 
-- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-PLAT-026, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-058, RQ-VER-060
+- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-PLAT-026, RQ-PLAT-027, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-058, RQ-VER-060
 
 ### HZ-3
 
@@ -1731,4 +1769,4 @@ A reader understands a guarantee to say more than it does
 
 A dependency or a build step is changed by someone else
 
-- Requirements: RQ-VER-009, RQ-VER-011, RQ-VER-012, RQ-VER-013, RQ-VER-016, RQ-VER-024, RQ-VER-043, RQ-VER-044, RQ-VER-045, RQ-VER-046, RQ-VER-047, RQ-VER-051, RQ-VER-052, RQ-VER-055, RQ-VER-056, RQ-VER-057, RQ-VER-058, RQ-VER-061
+- Requirements: RQ-VER-009, RQ-VER-011, RQ-VER-012, RQ-VER-013, RQ-VER-016, RQ-VER-024, RQ-VER-043, RQ-VER-044, RQ-VER-045, RQ-VER-046, RQ-VER-047, RQ-VER-051, RQ-VER-052, RQ-VER-055, RQ-VER-056, RQ-VER-057, RQ-VER-058, RQ-VER-061, RQ-VER-064, RQ-VER-065
