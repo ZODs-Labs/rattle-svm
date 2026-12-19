@@ -1,0 +1,2 @@
+{"kind":"input","program":"k7FaK87WHGVXzkaoHb7CdVPgkKDQhZ29VLDeBVbDfYn","data":"","compute_unit_limit":"200000","accounts":[{"pubkey":"QWmroo4YnnMqYW3cnxWkFdaTxGD3P7vMSzwMHGbUzwF","is_signer":false,"is_writable":false}]}
+{"kind":"account","pubkey":"QWmroo4YnnMqYW3cnxWkFdaTxGD3P7vMSzwMHGbUzwF","lamports":"1000000000","owner":"CktRuQ2mttgRGkXJtyksdKHjUdc2C4TgDzyB98oEzy8","executable":false,"rent_epoch":"18446744073709551615","data":"00"}

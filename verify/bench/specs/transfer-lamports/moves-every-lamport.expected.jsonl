@@ -1,0 +1,3 @@
+{"kind":"result","status":"success"}
+{"kind":"finish","pubkey":"GgBaCs3NCBuZN12kCJgAW63ydqohFkHEdfdEXBPzLHq","lamports":"0","owner":"11111111111111111111111111111111","executable":false,"rent_epoch":"0","data":""}
+{"kind":"finish","pubkey":"LbUiWL3xVV8hTFYBVdbTNrpDo41NKS6o3LHHuDzjfcY","lamports":"3000000000","owner":"11111111111111111111111111111111","executable":false,"rent_epoch":"18446744073709551615","data":""}
