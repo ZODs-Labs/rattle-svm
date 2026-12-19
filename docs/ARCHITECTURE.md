@@ -34,6 +34,7 @@ spec/            TRUSTED   AnTT. What we believe, and nothing else
 theory/          CHECKED   AnTT. Lemmas about spec/, witnesses, the theorem that a rule holds across transactions
   conformance/             the harness that judges the model on each case of seam S7 (ADR-0010)
   fits/                    each of Solana's signatures proved to fit its row of the call table
+  host/                    Solana as the host of a crate's theorem, so that a crate's proof gives IsVerified
 compiler/
   words/                   MIR to words: Rattle's bootstrap backend, changed as little as possible
   isa/                     encode and print, read from the table in spec/machine

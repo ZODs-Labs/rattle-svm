@@ -1,0 +1,17 @@
+-- Solana as a host that the link knows (rattle/logic/statements/src/Linking/Programs.antt, lines 122 to 129): its
+-- target is valid, it has no foreign code, its loader is Solana's, and it gives the facts of `Facts`.
+
+mod Known {𝓁} where
+from RattleStatements.Linking.Programs {𝓁} use KnownHost, nothing_foreign
+from Solana.TargetFacts {𝓁} use solana_is_valid
+from SolanaHost.Facts {𝓁} use solana_facts
+from SolanaHost.Host {𝓁} use solana_host
+from SolanaHost.Loader {𝓁} use InputsLoad, known_solana_loader
+
+abbrev pub known_solana : InputsLoad → KnownHost solana_host
+known_solana inputs = record {
+  valid = solana_is_valid;
+  foreign = nothing_foreign;
+  loading = known_solana_loader inputs;
+  facts = solana_facts;
+}

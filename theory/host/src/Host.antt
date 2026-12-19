@@ -1,0 +1,12 @@
+-- Solana as the logic sees it (ADR-0001): a crate's theorem names only the host's target, limits and system-call
+-- table, as Linux's does (rattle/logic/linux/host/src/Host.antt).
+
+mod Host {𝓁} where
+from RattleDescriptions.Use {𝓁} use Host
+from Solana.Limits use solana_limits
+from Solana.Table use solana_calls
+from Solana.Target use solana
+
+-- Solana's target, with Solana's limits and Solana's system-call table.
+abbrev pub solana_host : Host
+solana_host = record { target = solana; limits = solana_limits; system_calls = solana_calls }

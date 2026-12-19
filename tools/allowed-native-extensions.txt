@@ -84,3 +84,6 @@ theory/fits/tests/broken/a-signature-that-allows-more/refused/antt-project.json 
 theory/fits/tests/broken/a-signature-that-allows-more/twin/antt-project.json nat
 theory/fits/tests/broken/a-signature-that-allows-more/twin/antt-project.json char
 theory/fits/tests/broken/a-signature-that-allows-more/twin/antt-project.json string
+theory/host/antt-project.json nat
+theory/host/antt-project.json char
+theory/host/antt-project.json string

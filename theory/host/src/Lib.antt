@@ -1,0 +1,8 @@
+-- Solana as the host of a crate's theorem, so that Rattle's statements route gives `IsVerified` on Solana's target,
+-- limits, system-call table and loader, as rattle/logic/linux/host does for Linux. theory/host/README.md says what
+-- each module gives, and what is still owed.
+
+pub mod Host
+pub mod Facts
+pub mod Loader
+pub mod Known

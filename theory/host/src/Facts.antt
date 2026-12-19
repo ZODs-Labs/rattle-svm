@@ -1,0 +1,52 @@
+-- The facts that Solana gives a crate, each by its number as rattle/logic/descriptions/src/Linking/HostFacts.antt
+-- numbers it: facts 0 to 3 and 6, and for each row of the call table the fit that theory/fits proves. Facts 4 and 5
+-- are mapping and threads, which Solana has not.
+
+mod Facts {𝓁} where
+from Fits.Invoke use invoke_fits
+from Fits.Rows use exit_fits, finish_fits, get_return_fits, log_fits, report_fits, set_return_fits
+from Prim.Native.String use String
+from RattleDescriptions.Linking.HostFacts {𝓁} use
+    Has64BitPointers, HasSystemCall, HasTarget, Supports, SupportsAtomicPointers, SupportsSystemCalls,
+    fact_for_call
+from RattleSolanaSignatures.Signatures use
+    exit_signature, finish_signature, get_return_signature, invoke_signature, log_signature, report_signature,
+    set_return_signature
+from RattleSpecs.SystemCalls use CallSignature
+from RattleSpecs.ThisTarget use targeting
+from RattleStatements.Linking.Programs {𝓁} use HostFact
+from Solana.Limits use solana_limits
+from Solana.Table use solana_calls
+from Solana.Target use solana
+from Solana.TargetFacts {𝓁} use supports_atomic_pointers, supports_core
+from SolanaHost.Host {𝓁} use solana_host
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use refl
+
+-- A call's fact: the signature that a crate assumes of it fits its row of Solana's table.
+abbrev pub call_fact : (name : String) (signature : CallSignature)
+    → HasSystemCall name signature solana_host
+    → HostFact solana_host
+call_fact name signature fits = record { id = fact_for_call name; Holds = HasSystemCall name signature; proof = fits }
+
+abbrev pub call_facts : List (HostFact solana_host)
+call_facts = [
+  call_fact "report" report_signature report_fits,
+  call_fact "log" log_signature log_fits,
+  call_fact "finish" finish_signature finish_fits,
+  call_fact "set_return_data" set_return_signature set_return_fits,
+  call_fact "get_return_data" get_return_signature get_return_fits,
+  call_fact "invoke" invoke_signature invoke_fits,
+  call_fact "exit" exit_signature exit_fits,
+]
+
+abbrev pub solana_facts : List (HostFact solana_host)
+solana_facts =
+    [
+      record { id = 0; Holds = Supports; proof = supports_core solana_limits solana_calls },
+      record { id = 1; Holds = SupportsAtomicPointers; proof = supports_atomic_pointers solana_limits solana_calls },
+      record { id = 2; Holds = Has64BitPointers; proof = record { size = refl } },
+      record { id = 3; Holds = HasTarget (targeting solana); proof = record { it = refl } },
+      record { id = 6; Holds = SupportsSystemCalls; proof = record { it = refl } },
+    ]
+    ++ call_facts

@@ -1,0 +1,112 @@
+-- Solana's loader as the link sees it (rattle/logic/statements/src/Linking/Launching.antt, lines 82 to 114): the
+-- launcher, whose model of an input `main`'s claim reads, what the link checks of a program, and what it may assume of
+-- the input's statics. Linux's is rattle/logic/linux/host/src/Loading.antt.
+
+mod Loader {𝓁} where
+from Prim.Native.Nat use ℕ, ◌+◌, ◌^◌
+from RattleContracts.Link {𝓁} use Loads
+from RattleContracts.Proofs.Program {𝓁} use both_true
+from RattleDenotation.Program use Program
+from RattleGuarantees.Verified use StartsWith, with_statics
+from RattleLanguage.Options use all, bind, repeat
+from RattleLanguage.Syntax use Static
+from RattleLanguage.Target use max_type_size, word_bytes
+from RattleMachine.Statics use Placement, position_of
+from RattleSpecs.Proofs.SepAssertion {𝓁} use forget
+from RattleSpecs.Proofs.SepScript {𝓁} use entailed
+from RattleStatements.Linking.Launching {𝓁} use KnownLoader, load_before, loads_alone
+from RattleStatements.Linking.Loading {𝓁} use HaveOwnIds, have_room
+from RattleStatements.Program {𝓁} use Launcher
+from Solana.Input use Input
+from Solana.Loader use layout_id, solana_loader
+from Solana.Model use model_of
+from native.Bool use eqb, leb, ltb
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+-- The loader that `IsVerified` takes on Solana, with the model of each input that `main`'s claim reads.
+abbrev pub solana_launcher : Launcher
+solana_launcher = record { Input = Input; loader = solana_loader; model = model_of }
+
+-- The program's own account alone, with no places and no data: an input that the loader may give.
+abbrev pub smallest : Input
+smallest = record {
+  program_id = repeat 32 1;
+  accounts =
+      [ record { address = repeat 32 1; lamports = 1; is_executable = true; owner = repeat 32 2; data_bytes = [] } ];
+  instruction_accounts = [];
+  instruction_data = [];
+  has_account_pointers = false;
+}
+
+-- The last id that the loader may give a static: the layout's, then one for each of at most 1,024 statics of the input.
+abbrev pub last_input_id : ℕ
+last_input_id = layout_id + 1024
+
+-- A static's id is none of the loader's, from the layout's to `last_input_id`.
+abbrev pub is_apart : Static → Bool
+is_apart s = ltb s.id layout_id || ltb last_input_id s.id
+
+-- What the link checks of a program by computation, as Linux's `inputs_fit` does
+-- (rattle/logic/linux/host/src/Loading.antt, lines 213 to 221): no static of the program has an id that the loader
+-- gives; types may nest, a type may be as large as 2^35 bytes and a word is 8 bytes; and the smallest input fits.
+abbrev pub solana_fits : Program → Bool
+solana_fits P =
+    let D = P.declarations in
+    all is_apart P.statics
+    && ((ltb 0 D.limits.max_type_depth && (leb (2 ^ 35) (max_type_size D.target) && eqb (word_bytes D.target) 8))
+      && have_room D (P.statics ++ solana_loader.statics smallest))
+
+-- No static whose id is apart from the loader's is the layout.
+pub apart_has_no_position : (statics : List Static)
+    → all is_apart statics ≡ true
+    → position_of layout_id statics ≡ none
+apart_has_no_position [] _ = refl
+apart_has_no_position (one ∷ rest) apart =
+    let parts = both_true (is_apart one) (all is_apart rest) apart in
+    let differs : eqb one.id layout_id ≡ false = grind only parts.0 in
+    ap (λ (b : Bool). cond b (some 0) (bind (position_of layout_id rest) λ (k : ℕ). some (k + 1))) differs
+    ∙ ap (λ (found : Option ℕ). bind found λ (k : ℕ). some (k + 1)) (apart_has_no_position rest parts.1)
+
+-- The layout's id is free in a program that fits, so the loader can give it.
+pub layout_is_free : (P : Program) → solana_fits P ≡ true → position_of layout_id P.statics ≡ none
+layout_is_free P fit = apart_has_no_position P.statics (both_true (all is_apart P.statics) _ fit).0
+
+-- What the host needs of the loader's statics and does not yet prove: on a program that fits, whose own statics load
+-- wherever they are placed, some input starts the program, and every input that starts it loads wherever its statics
+-- are placed. It is a premise of the host, and so of every guarantee that goes through it.
+pub record InputsLoad : Type 0 where
+  pub starts : (P : Program)
+      → HaveOwnIds P.statics
+      → solana_fits P ≡ true
+      → ((more : List Static) (placement : Placement P.declarations.target) → load_before P more placement ≡ true)
+      → (main : ℕ) → (input : Input) × StartsWith solana_loader P main input
+  pub given : (P : Program)
+      → HaveOwnIds P.statics
+      → solana_fits P ≡ true
+      → ((more : List Static) (placement : Placement P.declarations.target) → load_before P more placement ≡ true)
+      → (main : ℕ) (input : Input)
+      → StartsWith solana_loader P main input
+      → Loads (with_statics (solana_loader.statics input) P)
+
+-- Solana's loader as the link knows it. It shares no static with every thread and gives a crate no fact of its own,
+-- so a crate cannot yet read its input: the layout's share needs a definition that Rattle's `in_every_program` lists.
+abbrev pub known_solana_loader : InputsLoad → KnownLoader
+known_solana_loader inputs = record {
+  launcher = solana_launcher;
+  sharing = record { definitions = []; entries = [] };
+  uses = [];
+  gives_no_body = λ ⦃R⦄ ⦃S⦄ _ _ _. tt;
+  fits = solana_fits;
+  loads = λ P ids fit each. record {
+      are_free = (layout_is_free P fit, tt);
+      alone = (loads_alone P ids (each [])).somewhere;
+      starts = inputs.starts P ids fit each;
+      given = inputs.given P ids fit each;
+  };
+  starts = λ _ _ _ _ _ _. entailed forget;
+  uses_hold = λ _ _ _ _ _. tt;
+  uses_are_listed = λ _. tt;
+}
