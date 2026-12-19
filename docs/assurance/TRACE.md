@@ -184,7 +184,7 @@ Every value of the Solana target, and every rule of its loader and system-call t
 The Solana loader shall give a program its serialized accounts and instruction data as statics in the byte layout in which a validator passes them to the program, read-only wherever a validator maps them read-only and the instruction passes them read-only.
 
 - Parent: RQ-PLAT-001
-- Children: RQ-PLAT-006, RQ-PLAT-023, RQ-PLAT-026, RQ-PLAT-033
+- Children: RQ-PLAT-006, RQ-PLAT-023, RQ-PLAT-026, RQ-PLAT-033, RQ-PLAT-037
 - Hazards: HZ-2
 - Tests and proofs:
   - spec/solana/tests/src/Layouts.antt::aligned_addresses
@@ -223,6 +223,10 @@ The Solana loader shall give a program its serialized accounts and instruction d
   - f267a49de9d3 spec(solana): start a static of no bytes at 0 in the layout's lists
   - adff7dd243ee spec(solana): list the statics a reply may fill, and open them to Rattle
   - 73ff0dd967a9 docs(solana): describe the fillable list, invoke's list and signature
+  - 44c80bff9110 docs(adr): accept that the layout gives a program its key and data
+  - 046c6d2c4a4b docs(seams): give S3's layout the program's key and instruction data
+  - f25c27cb2f22 spec(solana): give the layout the program's key and instruction data
+  - 4dec3399b703 test(solana): pin the layout's key and instruction data on four inputs
 - Nonconformances: —
 
 ### RQ-PLAT-005
@@ -379,6 +383,8 @@ A hand-written MIR counter shall be proved on the Solana platform so that every 
 - Commits:
   - 35d83bcc5d03 docs(assurance): state the counter's guarantee for the runs that succeed
   - c9cef3f614a7 docs(seams): define the program package as seam S6
+  - 44c80bff9110 docs(adr): accept that the layout gives a program its key and data
+  - f67bdf0c80a6 docs(seams): make S6's doc lines prose and its example's main id 31
 - Nonconformances: —
 
 ### RQ-PLAT-015
@@ -772,6 +778,9 @@ The layout's format shall have one definition, through which the loader writes t
 - Tests and proofs: —
 - Commits:
   - 376198d3dd42 docs(assurance): require what the call table leaves to others
+  - 44c80bff9110 docs(adr): accept that the layout gives a program its key and data
+  - 046c6d2c4a4b docs(seams): give S3's layout the program's key and instruction data
+  - f25c27cb2f22 spec(solana): give the layout the program's key and instruction data
 - Nonconformances: —
 
 ### RQ-PLAT-034
@@ -810,6 +819,21 @@ Solana's limits shall let types nest 128 deep, the default of Rattle's compiler,
   - spec/solana/tests/src/Limits.antt::nests_types_128_deep
 - Commits:
   - 943c4074153a docs(assurance): require Solana's limits and the backend's sBPF limits
+- Nonconformances: —
+
+### RQ-PLAT-037
+
+The Solana loader's layout shall hold the program's own key and the start and size of the instruction data, at the word indexes that its one definition gives.
+
+- Parent: RQ-PLAT-004
+- Children: —
+- Hazards: HZ-2
+- Tests and proofs:
+  - spec/solana/tests/src/Layouts.antt::holds_the_key
+  - spec/solana/tests/src/Layouts.antt::points_to_the_instruction_data
+  - spec/solana/tests/src/Layouts.antt::reaches_the_instruction_data
+- Commits:
+  - 2b68a0158eaa docs(assurance): require the layout to give the program its key and data
 - Nonconformances: —
 
 ### RQ-VER-001
@@ -2303,7 +2327,7 @@ Compiled code does something its source does not, and funds move
 
 A guarantee is true of our model and false of Solana
 
-- Requirements: RQ-COMP-008, RQ-COMP-009, RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-PLAT-026, RQ-PLAT-027, RQ-PLAT-028, RQ-PLAT-030, RQ-PLAT-031, RQ-PLAT-032, RQ-PLAT-033, RQ-PLAT-036, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-058, RQ-VER-060, RQ-VER-063
+- Requirements: RQ-COMP-008, RQ-COMP-009, RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-PLAT-026, RQ-PLAT-027, RQ-PLAT-028, RQ-PLAT-030, RQ-PLAT-031, RQ-PLAT-032, RQ-PLAT-033, RQ-PLAT-036, RQ-PLAT-037, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-058, RQ-VER-060, RQ-VER-063
 
 ### HZ-3
 
