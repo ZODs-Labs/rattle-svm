@@ -9,23 +9,23 @@ rust-version = "1.100"
 publish = false
 
 [workspace.dependencies]
-agave-feature-set = "~4.3.2"
+agave-feature-set = "~4.3.2"  # LiteSVM 0.18.4 requires this release line; ADR-0020 moves it
 litesvm = "=0.18.4"
 runner = { path = "runner" }
 serde = "1.0.228"
 serde_json = "=1.0.157"
 sha2 = "=0.10.9"
-solana-account = "4.3.0"
-solana-address = { version = "2.8.0", features = ["copy", "decode"] }
-solana-compute-budget = "~4.3.2"
-solana-instruction = "~3.5.0"
-solana-loader-v3-interface = "8.0.1"
-solana-message = "4.2.4"
-solana-program-runtime = "~4.3.2"
+solana-account = "4.3.0"  # LiteSVM 0.18.4 requires this release line; ADR-0020 moves it
+solana-address = { version = "2.8.0", features = ["copy", "decode"] }  # LiteSVM 0.18.4 requires this release line; ADR-0020 moves it
+solana-compute-budget = "~4.3.2"  # LiteSVM 0.18.4 requires this release line; ADR-0020 moves it
+solana-instruction = "~3.5.0"  # LiteSVM 0.18.4 requires this release line; ADR-0020 moves it
+solana-loader-v3-interface = "8.0.1"  # LiteSVM 0.18.4 requires this release line; ADR-0020 moves it
+solana-message = "4.2.4"  # LiteSVM 0.18.4 requires this release line; ADR-0020 moves it
+solana-program-runtime = "~4.3.2"  # LiteSVM 0.18.4 requires this release line; ADR-0020 moves it
 solana-sdk-ids = "3.1.0"
 solana-sha256-hasher = { version = "3.1.0", features = ["sha2"] }
-solana-transaction = "4.1.5"
-solana-transaction-error = { version = "~3.4.0", features = ["serde"] }
+solana-transaction = "4.1.5"  # LiteSVM 0.18.4 requires this release line; ADR-0020 moves it
+solana-transaction-error = { version = "~3.4.0", features = ["serde"] }  # LiteSVM 0.18.4 requires this release line; ADR-0020 moves it
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
