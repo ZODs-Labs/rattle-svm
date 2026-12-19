@@ -191,13 +191,14 @@ The Solana loader shall give a program its serialized accounts and instruction d
 The Solana loader shall allow every serialized input that a validator gives a program in the conformance vectors that we use.
 
 - Parent: RQ-VER-023
-- Children: RQ-PLAT-018, RQ-PLAT-024, RQ-PLAT-025, RQ-PLAT-028
+- Children: RQ-PLAT-018, RQ-PLAT-024, RQ-PLAT-025, RQ-PLAT-028, RQ-PLAT-030
 - Hazards: HZ-2
 - Tests and proofs: —
 - Commits:
   - ebbf84424168 docs(seams): define the case format
   - 941fd7e9aa69 spec(solana): state the inputs that a validator may give a program
   - c269f238942a test(solana): pin which inputs the loader allows
+  - 1b0a7c3eb82c docs(toolchain): record the four conformance runs, the last two passing
 - Nonconformances: —
 
 ### RQ-PLAT-006
@@ -446,6 +447,7 @@ The Solana loader's statics shall give every serialized input in the conformance
   - 065a2a15424e docs(assurance): require the conformance run that ADR-0010 decides
   - ebbf84424168 docs(seams): define the case format
   - 12e16f8534e7 docs(adr): give the input as one static for each region Agave maps
+  - 1b0a7c3eb82c docs(toolchain): record the four conformance runs, the last two passing
 - Nonconformances: —
 
 ### RQ-PLAT-024
@@ -486,6 +488,7 @@ For every conformance vector that we use, the Solana loader shall refuse each lo
 - Commits:
   - 065a2a15424e docs(assurance): require the conformance run that ADR-0010 decides
   - ebbf84424168 docs(seams): define the case format
+  - 1b0a7c3eb82c docs(toolchain): record the four conformance runs, the last two passing
 - Nonconformances: —
 
 ### RQ-PLAT-026
@@ -556,6 +559,66 @@ It shall be proved that Rattle's initial memory starts for every input that the 
 - Tests and proofs: —
 - Commits:
   - 1f743e3d1ac4 docs(assurance): require the loader's bounds, flags and placement
+- Nonconformances: —
+
+### RQ-PLAT-030
+
+The conformance harness in `theory/conformance` shall declare seam S7's types and comparators, build the loader's input from a case field by field and compile it as the vectors' harnesses do, and decide each comparator from the loader's interface alone with an XXH64 that gives xxHash's published values. It shall refuse a case that records any value the comparator reads otherwise than the model gives it.
+
+- Parent: RQ-PLAT-005
+- Children: —
+- Hazards: HZ-2
+- Tests and proofs:
+  - theory/conformance/tests/src/Case_0123456789abcdef0123456789abcdef01234567_7.antt::addresses
+  - theory/conformance/tests/src/Case_0123456789abcdef0123456789abcdef01234567_7.antt::allowed
+  - theory/conformance/tests/src/Case_0123456789abcdef0123456789abcdef01234567_7.antt::hashed
+  - theory/conformance/tests/src/Case_0123456789abcdef0123456789abcdef01234567_7.antt::holds_data
+  - theory/conformance/tests/src/Case_0123456789abcdef0123456789abcdef01234567_7.antt::regions
+  - theory/conformance/tests/src/Case_0123456789abcdef0123456789abcdef01234567_7.antt::twin_address_off_by_one_refused
+  - theory/conformance/tests/src/Case_0123456789abcdef0123456789abcdef01234567_7.antt::twin_data_off_by_one_refused
+  - theory/conformance/tests/src/Case_0123456789abcdef0123456789abcdef01234567_7.antt::twin_hash_off_by_one_refused
+  - theory/conformance/tests/src/Case_0123456789abcdef0123456789abcdef01234567_7.antt::twin_region_off_by_one_refused
+  - theory/conformance/tests/src/Case_fedcba9876543210fedcba9876543210fedcba98_8.antt::allowed
+  - theory/conformance/tests/src/Hashes.antt::hashes_four_bytes
+  - theory/conformance/tests/src/Hashes.antt::hashes_fourteen_bytes
+  - theory/conformance/tests/src/Hashes.antt::hashes_no_bytes
+  - theory/conformance/tests/src/Hashes.antt::hashes_one_byte
+  - theory/conformance/tests/src/Hashes.antt::hashes_one_stripe
+  - theory/conformance/tests/src/Hashes.antt::hashes_six_stripes_and_every_kind_of_tail
+  - theory/conformance/tests/src/Hashes.antt::hashes_two_stripes
+  - theory/conformance/tests/src/Judging.antt::compiles_places_as_the_vectors_harnesses_do
+  - theory/conformance/tests/src/Judging.antt::copies_each_field_of_the_case
+  - theory/conformance/tests/src/Judging.antt::gives_no_addresses_for_a_case_that_fails
+  - theory/conformance/tests/src/Judging.antt::gives_no_data_for_a_case_that_fails
+  - theory/conformance/tests/src/Judging.antt::gives_no_hash_for_a_case_that_fails
+  - theory/conformance/tests/src/Judging.antt::gives_no_regions_for_a_case_that_fails
+  - theory/conformance/tests/src/Judging.antt::gives_places_before_they_are_compiled
+  - theory/conformance/tests/src/Judging.antt::refuses_a_byte_left_out
+  - theory/conformance/tests/src/Judging.antt::refuses_a_hash_that_is_not_the_buffers
+  - theory/conformance/tests/src/Judging.antt::refuses_a_later_owner
+  - theory/conformance/tests/src/Judging.antt::refuses_a_later_region
+  - theory/conformance/tests/src/Judging.antt::refuses_a_place_left_out
+  - theory/conformance/tests/src/Judging.antt::refuses_a_place_more
+  - theory/conformance/tests/src/Judging.antt::refuses_a_region_left_out
+  - theory/conformance/tests/src/Judging.antt::refuses_a_region_more
+  - theory/conformance/tests/src/Judging.antt::refuses_a_writable_region_recorded_read_only
+  - theory/conformance/tests/src/Judging.antt::refuses_another_accounts_bytes
+  - theory/conformance/tests/src/Judging.antt::refuses_another_original_length
+  - theory/conformance/tests/src/Judging.antt::refuses_data_for_a_place_more
+  - theory/conformance/tests/src/Judging.antt::refuses_data_left_out
+  - theory/conformance/tests/src/Judging.antt::refuses_later_data
+  - theory/conformance/tests/src/Judging.antt::refuses_later_lamports
+  - theory/conformance/tests/src/Pointered.antt::gives_the_pointered_addresses
+  - theory/conformance/tests/src/Pointered.antt::gives_the_pointered_data
+  - theory/conformance/tests/src/Pointered.antt::gives_the_pointered_hash
+  - theory/conformance/tests/src/Pointered.antt::gives_the_pointered_input
+  - theory/conformance/tests/src/Pointered.antt::gives_the_pointered_regions
+- Commits:
+  - 83553bc6c3b4 theory(conformance): declare the types of seam S7's cases
+  - be5055239191 theory(conformance): hash with XXH64 as xxHash's specification gives it
+  - 874be968fbf6 theory(conformance): decide a case's claims by the loader's interface
+  - 760942575c6d test(conformance): refuse each recorded value unlike the model's
+  - 624d532e29ee docs(assurance): record the model judged on every serialization vector
 - Nonconformances: —
 
 ### RQ-VER-001
@@ -1001,7 +1064,7 @@ The repository shall check by machine every rule of `docs/STANDARD.md` that a ma
 Every proof verdict shall come from an AnTT built from pinned sources whose commit is verified before the build.
 
 - Parent: —
-- Children: RQ-VER-012, RQ-VER-013, RQ-VER-014, RQ-VER-015, RQ-VER-016, RQ-VER-017, RQ-VER-043, RQ-VER-055
+- Children: RQ-VER-012, RQ-VER-013, RQ-VER-014, RQ-VER-015, RQ-VER-016, RQ-VER-017, RQ-VER-043, RQ-VER-055, RQ-VER-066, RQ-VER-067
 - Hazards: HZ-5, HZ-7
 - Tests and proofs: —
 - Commits:
@@ -1827,7 +1890,7 @@ The conformance command shall write a case for every vector that the reader read
   - verify/vectors/src/judge/tests.rs::sums_up_what_a_passing_run_checked
   - verify/vectors/tests/command.rs::lists_no_declarations_for_a_vector_that_it_refuses
   - verify/vectors/tests/judge_cases.rs::fails_the_run_with_each_reason_and_status_1
-  - verify/vectors/tests/judge_cases.rs::prints_the_plan_of_the_recheck_for_a_report_that_holds
+  - verify/vectors/tests/judge_cases.rs::prints_no_module_in_part_for_a_report_with_no_refusal
   - verify/vectors/tests/judge_cases.rs::prints_what_a_passing_run_checked
   - verify/vectors/tests/judge_cases.rs::refuses_a_call_of_another_shape
   - verify/vectors/tests/write_cases.rs::writes_the_project_and_prints_each_refusal_then_the_counts
@@ -1841,6 +1904,7 @@ The conformance command shall write a case for every vector that the reader read
   - 3edd818bcd81 feat(vectors): judge a conformance run's report and its recheck
   - 15e53e4b8db5 feat(vectors): add judge-cases, which prints a conformance run's verdict
   - 3886ccc8bc6e feat(toolchain): check the model on every serialization vector
+  - 1b0a7c3eb82c docs(toolchain): record the four conformance runs, the last two passing
 - Nonconformances: —
 
 ### RQ-VER-061
@@ -1876,19 +1940,20 @@ The case writer shall write only into new folders outside every repository, and 
 
 ### RQ-VER-062
 
-The conformance command shall recheck every claim that AnTT admitted with the slow kernel, allowing exactly the native extensions that the cases' project names and the two axioms that AnTT's separation-logic port lists, and shall fail unless each claim's own line says that it rests on no axiom.
+The conformance command shall recheck, with the slow kernel in one call, every module file of the run's cache but those of modules with a refused claim, allowing exactly the native extensions that the cases' project names and no axiom. It shall fail unless that call passes, its line for the cache counts every such file and leaves none unchecked, it counts the items checked, and the cache holds the file of every case module with no refused claim.
 
 - Parent: RQ-VER-017
 - Children: —
 - Hazards: HZ-5
 - Tests and proofs:
-  - toolchain/tests/check-vectors.sh::2,001 claims take two calls of the slow kernel, both of whose outputs are judged
   - toolchain/tests/check-vectors.sh::a recheck that judge-cases fails fails the run
   - toolchain/tests/check-vectors.sh::each program runs once, with the arguments it must have
-  - verify/vectors/src/judge/tests.rs::fails_a_call_that_does_not_end_with_passed
-  - verify/vectors/src/judge/tests.rs::fails_a_claim_that_rests_on_an_axiom
-  - verify/vectors/src/judge/tests.rs::fails_a_claim_with_no_line_or_two_and_a_line_outside_the_plan
-  - verify/vectors/src/judge/tests.rs::passes_a_recheck_that_gives_each_claim_one_line_on_no_axiom
+  - toolchain/tests/check-vectors.sh::the slow kernel rechecks hard links to the cache's files, and copies none
+  - verify/vectors/src/judge/tests.rs::fails_a_cache_that_lacks_a_covered_module_or_holds_one_in_part
+  - verify/vectors/src/judge/tests.rs::fails_a_recheck_that_checked_fewer_module_files_or_left_one_unchecked
+  - verify/vectors/src/judge/tests.rs::fails_a_recheck_that_counts_no_items
+  - verify/vectors/src/judge/tests.rs::fails_a_recheck_that_did_not_pass
+  - verify/vectors/src/judge/tests.rs::passes_a_recheck_that_checked_every_module_file_of_the_cache
   - verify/vectors/tests/judge_cases.rs::fails_the_run_with_each_reason_and_status_1
   - verify/vectors/tests/judge_cases.rs::prints_what_a_passing_run_checked
 - Commits:
@@ -1896,6 +1961,9 @@ The conformance command shall recheck every claim that AnTT admitted with the sl
   - 15e53e4b8db5 feat(vectors): add judge-cases, which prints a conformance run's verdict
   - 3886ccc8bc6e feat(toolchain): check the model on every serialization vector
   - a5c1fe4564fd docs(assurance): require the recheck and the writer's case format
+  - c3d4cdcc550a feat(toolchain): recheck the whole cache in one call allowing no axiom
+  - 1b0a7c3eb82c docs(toolchain): record the four conformance runs, the last two passing
+  - 624d532e29ee docs(assurance): record the model judged on every serialization vector
 - Nonconformances: —
 
 ### RQ-VER-063
@@ -1993,6 +2061,40 @@ The toolchain shall make the patched copy of Rattle from the commit that `toolch
   - dc154560d903 docs(assurance): trust the patched copy by its pin, and the signatures
 - Nonconformances: —
 
+### RQ-VER-066
+
+`toolchain/run-antt` shall run a folder of this repository at its place below `/work`, mounting read only only the top-level entries that git tracks at HEAD, so that a project may mount another folder of the repository by a relative path while `.git` and untracked files stay out of the container.
+
+- Parent: RQ-VER-011
+- Children: —
+- Hazards: HZ-5, HZ-7
+- Tests and proofs:
+  - toolchain/tests/run-antt.sh::a folder below a top-level entry that git does not track is refused
+  - toolchain/tests/run-antt.sh::a folder of this repository runs at its place below /work, where its top-level entry is mounted
+  - toolchain/tests/run-antt.sh::so a project of this repository may mount a folder above its own by a relative path
+  - toolchain/tests/run-antt.sh::the container sees no untracked top-level file and no .git, only what git tracks
+- Commits:
+  - a68062d8062c feat(toolchain): run a repository folder at its place in the repository
+  - 624d532e29ee docs(assurance): record the model judged on every serialization vector
+- Nonconformances: —
+
+### RQ-VER-067
+
+`toolchain/run-antt` shall create its container by name before it starts it, and on SIGTERM, SIGINT or SIGHUP remove that container and its temporary folder.
+
+- Parent: RQ-VER-011
+- Children: —
+- Hazards: HZ-7
+- Tests and proofs:
+  - toolchain/tests/check-vectors.sh::each call runs under timeout --foreground, so a deadline on the run reaches it
+  - toolchain/tests/run-antt.sh::a signal while the container is created removes it before anything starts it
+  - toolchain/tests/run-antt.sh::on SIGINT it does the same and exits 130
+  - toolchain/tests/run-antt.sh::on SIGTERM, as a deadline sends, it removes its container by name, removes its copies and exits 143
+- Commits:
+  - 9aa29dde02ea fix(toolchain): remove run-antt's container when a signal stops it
+  - 624d532e29ee docs(assurance): record the model judged on every serialization vector
+- Nonconformances: —
+
 ## Hazards
 
 ### HZ-1
@@ -2005,7 +2107,7 @@ Compiled code does something its source does not, and funds move
 
 A guarantee is true of our model and false of Solana
 
-- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-PLAT-026, RQ-PLAT-027, RQ-PLAT-028, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-058, RQ-VER-060, RQ-VER-063
+- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-PLAT-026, RQ-PLAT-027, RQ-PLAT-028, RQ-PLAT-030, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-058, RQ-VER-060, RQ-VER-063
 
 ### HZ-3
 
@@ -2023,7 +2125,7 @@ The deployed bytes are not the bytes that were proved
 
 The proof checker accepts a false proof
 
-- Requirements: RQ-VER-011, RQ-VER-014, RQ-VER-015, RQ-VER-016, RQ-VER-017, RQ-VER-048, RQ-VER-055, RQ-VER-059, RQ-VER-060, RQ-VER-062
+- Requirements: RQ-VER-011, RQ-VER-014, RQ-VER-015, RQ-VER-016, RQ-VER-017, RQ-VER-048, RQ-VER-055, RQ-VER-059, RQ-VER-060, RQ-VER-062, RQ-VER-066
 
 ### HZ-6
 
@@ -2035,4 +2137,4 @@ A reader understands a guarantee to say more than it does
 
 A dependency or a build step is changed by someone else
 
-- Requirements: RQ-VER-009, RQ-VER-011, RQ-VER-012, RQ-VER-013, RQ-VER-016, RQ-VER-024, RQ-VER-043, RQ-VER-044, RQ-VER-045, RQ-VER-046, RQ-VER-047, RQ-VER-051, RQ-VER-052, RQ-VER-055, RQ-VER-056, RQ-VER-057, RQ-VER-058, RQ-VER-061, RQ-VER-064, RQ-VER-065
+- Requirements: RQ-VER-009, RQ-VER-011, RQ-VER-012, RQ-VER-013, RQ-VER-016, RQ-VER-024, RQ-VER-043, RQ-VER-044, RQ-VER-045, RQ-VER-046, RQ-VER-047, RQ-VER-051, RQ-VER-052, RQ-VER-055, RQ-VER-056, RQ-VER-057, RQ-VER-058, RQ-VER-061, RQ-VER-064, RQ-VER-065, RQ-VER-066, RQ-VER-067
