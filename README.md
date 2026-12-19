@@ -110,9 +110,10 @@ of Solana, not yet against the deployed bytes.
 |---|---|---|
 | Solana's target: 64-bit, little-endian, no threads, 128-bit integers aligned to 8 | Written in AnTT, each value with its source in Agave, sBPF or Solana's Rust | Tested |
 | The loader: which inputs a validator may give a program, and how Agave lays them out | Checked against all 1,000 serialization cases of [Firedancer's conformance suite](https://github.com/firedancer-io/test-vectors), at a pinned commit. Every input is allowed, and every buffer hash, memory region, field address and account's data matches | Tested |
-| Where each part of the input lies in memory | Rattle accepts the placement that Agave uses, for every input the loader allows | Proved |
+| Where each part of the input lies in memory | Rattle accepts the placement that Agave uses for every input the loader allows, and every such input loads wherever its parts are placed | Proved |
 | The system calls: log, invoke, return data, finish, exit and report | Each is a row of Rattle's table of system calls, with its source. Each signature a program declares fits its row | Proved that the signatures fit. The rows are not yet tested against validators |
-| Solana's system calls inside Rattle | Two small numbered patches, applied to a pinned copy of Rattle and checked by hash | Tested |
+| Solana's system calls inside Rattle | Three small numbered patches, applied to a pinned copy of Rattle and checked by hash | Tested |
+| Solana as a whole platform | Two tiny programs, one that exits and one that reads its input, carry Rattle's own guarantee on Solana's target, limits, system calls and loader | Proved, against our model. The step from the model's loader to Agave's real run is not yet proved |
 | The compiler, the account library and example programs | Not started. A first proved program, a counter, is in progress | Not yet |
 
 Every statement here has its evidence listed in [docs/assurance/CLAIMS.md](docs/assurance/CLAIMS.md).
