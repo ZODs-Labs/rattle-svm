@@ -5,9 +5,11 @@ from SolanaTests.Inputs use bare, given
 from std.Path use ◌≡◌
 
 -- The program's account alone, with no places and no data, reads back from its model.
+-- Verifies RQ-PLAT-039.
 reads_back_a_bare_input : input_in (model_of bare) ≡ bare
 reads_back_a_bare_input = reads_back bare
 
 -- So does an input with three accounts and places that pass one of them twice.
+-- Verifies RQ-PLAT-039.
 reads_back_a_given_input : input_in (model_of given) ≡ given
 reads_back_a_given_input = reads_back given

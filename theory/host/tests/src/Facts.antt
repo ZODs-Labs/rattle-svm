@@ -30,6 +30,7 @@ gives_these_facts : map (λ (it : HostFact solana_host). it.id) solana_facts
 gives_these_facts = refl
 
 -- The launcher gives a claim the model of its input that spec/solana defines, and no other.
+-- Verifies RQ-PLAT-038.
 launches_with_the_model : solana_launcher.model ≡ model_of
 launches_with_the_model = refl
 
@@ -38,6 +39,7 @@ may_give_the_smallest : may_give smallest ≡ true
 may_give_the_smallest = refl
 
 -- A claim reads that input back from its model.
+-- Verifies RQ-PLAT-039.
 reads_the_smallest_back : input_in (model_of smallest) ≡ smallest
 reads_the_smallest_back = reads_back smallest
 
@@ -60,12 +62,14 @@ program_on target statics =
       [ record { types = []; impls = []; functions = []; statics = statics; thread_locals = [] } ]
 
 -- A program on a 32-bit target does not fit, since the loader's words are 8 bytes; the same on Solana's does.
+-- Verifies RQ-PLAT-038.
 fits_only_8_byte_words : (solana_fits (program_on (record solana { pointer_size = bits32 }) []) ≡ false)
     × (solana_fits (program_on solana []) ≡ true)
 fits_only_8_byte_words = (refl, refl)
 
 -- A static at the layout's id, 3,000, or at the last that the loader may give a static of the input, 4,024, does not
 -- fit; one just below, just above, or at a compiled crate's first id does.
+-- Verifies RQ-PLAT-038.
 fits_only_ids_apart : (solana_fits (program_on solana [ a_static 3000 1 ]) ≡ false)
     × (solana_fits (program_on solana [ a_static 4024 1 ]) ≡ false)
     × (solana_fits (program_on solana [ a_static 2999 1 ]) ≡ true)
@@ -75,6 +79,7 @@ fits_only_ids_apart = (refl, refl, refl, refl, refl)
 
 -- Two statics of the largest size a type may have fill the address space, so the smallest input has no room beside
 -- them and they do not fit. Two that each fill a quarter of it leave room, so they fit.
+-- Verifies RQ-PLAT-038.
 fits_only_with_room : (solana_fits (program_on solana [ a_static 65536 (2 ^ 63 - 1), a_static 65537 (2 ^ 63 - 1) ])
       ≡ false)
     × (solana_fits (program_on solana [ a_static 65536 (2 ^ 62), a_static 65537 (2 ^ 62) ]) ≡ true)

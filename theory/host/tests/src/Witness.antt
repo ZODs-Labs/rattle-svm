@@ -129,6 +129,7 @@ exits_correctly inputs =
 
 -- The program is verified on Solana's target, limits, table and loader, given what the loader still owes: it is
 -- typed, it loads, and on every input the loader may give, every run meets `main`'s contract.
+-- Verifies RQ-PLAT-038.
 pub exits_is_verified : (inputs : InputsLoad)
     → IsVerified solana solana_limits solana_calls solana_loader crates main_id
         (λ input. claim_of (claiming unconfined) (model_of input))
@@ -187,6 +188,7 @@ reads_correctly inputs =
 
 -- The program is verified on Solana's target, limits, table and loader, given what the loader still owes, under a
 -- claim of the model that `spec/solana` defines: a launcher that gave another model would not meet it.
+-- Verifies RQ-PLAT-038.
 pub reads_is_verified : (inputs : InputsLoad)
     → IsVerified solana solana_limits solana_calls solana_loader reading_crates main_id
         (λ input. claim_of reading_main (model_of input))
