@@ -45,12 +45,12 @@ align_of_shape bytes_shape = 1
 align_of_shape words_shape = 8
 align_of_shape pointers_shape = 8
 
-abbrev align_of : Part → ℕ
+abbrev pub align_of : Part → ℕ
 align_of one = align_of_shape one.shape
 
 -- Declarations on the Solana target in which types may nest at least once: any declarations of a program on Solana,
 -- with depth + 1 written as `suc depth`.
-abbrev on_solana : Declarations → (depth : ℕ) → Declarations
+abbrev pub on_solana : Declarations → (depth : ℕ) → Declarations
 on_solana declarations depth =
     record declarations { target = solana; limits = record { max_type_depth = suc depth } }
 
@@ -69,7 +69,7 @@ place_static declarations placement item memory = do
         layout.align memory
   done allocated.1
 
-abbrev place_statics : Declarations → Placement solana → List Static → Memory → Result Memory
+abbrev pub place_statics : Declarations → Placement solana → List Static → Memory → Result Memory
 place_statics _ _ [] memory = done memory
 place_statics declarations placement (item ∷ rest) memory =
     place_static declarations placement item memory
@@ -81,18 +81,18 @@ both_true : (a b : Bool) → a && b ≡ true → (a ≡ true) × (b ≡ true)
 both_true true b e = (refl, e)
 both_true false b e = absurd (false≢true e)
 
-either_true : (a b : Bool) → a || b ≡ true → (a ≡ true) ⊎ (b ≡ true)
+pub either_true : (a b : Bool) → a || b ≡ true → (a ≡ true) ⊎ (b ≡ true)
 either_true true b e = inl refl
 either_true false b e = inr e
 
 -- A value of a `cond` meets a bound that both its branches meet.
-cond_le : {A : Type 0} (f : A → ℕ) (b : Bool) (x y : A) (n : ℕ) → f x ≤ n → f y ≤ n → f (cond b x y) ≤ n
+pub cond_le : {A : Type 0} (f : A → ℕ) (b : Bool) (x y : A) (n : ℕ) → f x ≤ n → f y ≤ n → f (cond b x y) ≤ n
 cond_le f true x y n hx _ = hx
 cond_le f false x y n _ hy = hy
 
 -- ---- Allocating blocks after blocks that end before them
 
-abbrev ends_by : ℕ → Block → Bool
+abbrev pub ends_by : ℕ → Block → Bool
 ends_by floor old = leb (end_of old.addresses) floor
 
 -- A block that ends by `floor` is clear of a range that starts there or later.
@@ -142,13 +142,13 @@ allocated_when new align memory a b c =
 
 -- Each part at or after `floor`, not at 0, aligned, its size a multiple of its alignment, and ending by the next one's
 -- start; the last ends by `ceiling`.
-abbrev AscendsTo : (floor ceiling : ℕ) → List Part → Type 0
+abbrev pub AscendsTo : (floor ceiling : ℕ) → List Part → Type 0
 AscendsTo floor ceiling [] = floor ≤ ceiling
 AscendsTo floor ceiling (one ∷ rest) =
     (floor ≤ one.address) × (0 < one.address) × (one.address % align_of one ≡ 0)
     × (length one.cells % align_of one ≡ 0) × AscendsTo (one.address + length one.cells) ceiling rest
 
-floor_le_ceiling : (floor ceiling : ℕ) (xs : List Part) → AscendsTo floor ceiling xs → floor ≤ ceiling
+pub floor_le_ceiling : (floor ceiling : ℕ) (xs : List Part) → AscendsTo floor ceiling xs → floor ≤ ceiling
 floor_le_ceiling floor ceiling [] h = h
 floor_le_ceiling floor ceiling (one ∷ rest) h =
     let later = floor_le_ceiling (one.address + length one.cells) ceiling rest h.4 in omega
@@ -258,11 +258,11 @@ piece_ascends old_layout a (record { contents = c; kind = data_piece; .. }) posi
     kept_last a (a + length c) (part_at a c data_role bytes_shape) (omega) positive (omega) (omega) (omega)
 
 -- How many addresses pieces take, their gaps included.
-abbrev span : List Piece → ℕ
+abbrev pub span : List Piece → ℕ
 span [] = 0
 span (piece ∷ rest) = piece.gap + length piece.contents + span rest
 
-pieces_ascend : (layout : InputLayout) (n at : ℕ) (pieces : List Piece) → 0 < at
+pub pieces_ascend : (layout : InputLayout) (n at : ℕ) (pieces : List Piece) → 0 < at
     → AscendsTo at (at + span pieces) (parts_from layout n at pieces)
 pieces_ascend layout n at [] positive = omega
 pieces_ascend layout n at (piece ∷ rest) positive =
@@ -278,14 +278,14 @@ pieces_ascend layout n at (piece ∷ rest) positive =
 
 -- ---- How far an input may reach
 
-abbrev Small : Account → Type 0
+abbrev pub Small : Account → Type 0
 Small account =
     (length account.address ≤ 32) × (length account.owner ≤ 32) × (length account.data_bytes ≤ 10485760)
 
 small_account : (account : Account) → is_account account ≡ true → Small account
 small_account account e = grind
 
-small_of : (accounts : List Account) → all is_account accounts ≡ true → (i : ℕ)
+pub small_of : (accounts : List Account) → all is_account accounts ≡ true → (i : ℕ)
     → Small (get_or accounts i no_account)
 small_of [] _ _ = (omega, omega, omega)
 small_of (account ∷ rest) e zero = small_account account (both_true (is_account account) (all is_account rest) e).0
@@ -298,7 +298,7 @@ same_length (_ ∷ _) [] e = absurd (false≢true e)
 same_length (x ∷ left) (y ∷ right) e = ap suc (same_length left right (both_true (eqb x y) (same_bytes left right) e).1)
 
 -- The program's key is some account's address, and so has at most 32 bytes.
-program_key_length : (key : List ℕ) (accounts : List Account) → all is_account accounts ≡ true
+pub program_key_length : (key : List ℕ) (accounts : List Account) → all is_account accounts ≡ true
     → any (λ (account : Account). same_bytes account.address key) accounts ≡ true → length key ≤ 32
 program_key_length key [] _ e = absurd (false≢true e)
 program_key_length key (account ∷ rest) every some_one =
@@ -309,11 +309,11 @@ program_key_length key (account ∷ rest) every some_one =
       | inr later ↦ program_key_length key rest both.1 later
     ]
 
-repeat_length : {A : Type 0} (n : ℕ) (a : A) → length (repeat n a) ≡ n
+pub repeat_length : {A : Type 0} (n : ℕ) (a : A) → length (repeat n a) ≡ n
 repeat_length zero a = refl
 repeat_length (suc n) a = ap suc (repeat_length n a)
 
-le_length : (count value : ℕ) → length (le_bytes count value) ≡ count
+pub le_length : (count value : ℕ) → length (le_bytes count value) ≡ count
 le_length zero _ = refl
 le_length (suc count) value = ap suc (le_length count (value / 256))
 
@@ -397,7 +397,7 @@ close_span extra words (last ∷ []) = omega (length-append last.contents extra)
 close_span extra words (piece ∷ next ∷ rest) = let later = close_span extra words (next ∷ rest) in omega
 
 -- Every input that the loader may give spans at most 2^32 addresses, so it fits the VM's input region.
-span_bound : (input : Input) → may_give input ≡ true → span (pieces_of input) ≤ 2 ^ 32
+pub span_bound : (input : Input) → may_give input ≡ true → span (pieces_of input) ≤ 2 ^ 32
 span_bound input given =
     let every_account = all is_account input.accounts in
     let few_places = leb (length input.instruction_accounts) most_places in
@@ -444,7 +444,7 @@ element_align target pointers_shape = target.pointer_align
 -- On a target with 8-byte words, in declarations whose types may nest, Rattle lays out an array of n `u8`s at n bytes
 -- and an array of n `u64`s or raw pointers at 8n bytes, each aligned as its element (rattle/logic/linux/host/src/
 -- Statics.antt, lines 213 to 227; rattle/logic/semantics/language/src/Layout/Shapes.antt, lines 116 to 126).
-part_laid_out : (D : Declarations) (one : Part) → 0 < D.limits.max_type_depth → word_bytes D.target ≡ 8
+pub part_laid_out : (D : Declarations) (one : Part) → 0 < D.limits.max_type_depth → word_bytes D.target ≡ 8
     → length one.cells ≤ max_type_size D.target
     → length one.cells % align_of one ≡ 0
     → (layout : Layout)
@@ -534,7 +534,7 @@ places_each declarations depth placement input held id floor ceiling (one ∷ re
 -- For every input that the loader may give, declarations on Solana in which types nest, placement as Agave's and memory
 -- whose blocks end by 2^34, as the program's own statics may, add_static's step places each static of the input.
 -- Verifies RQ-PLAT-026.
-admits : (declarations : Declarations) (depth : ℕ) (input : Input) → may_give input ≡ true
+pub admits : (declarations : Declarations) (depth : ℕ) (input : Input) → may_give input ≡ true
     → (placement : Placement solana) → PlacesAsSolana input placement
     → (memory : Memory) → all (ends_by input_start) memory ≡ true
     → (after : Memory)
