@@ -75,13 +75,16 @@ mkdir "$work/repo"
 cp -R "$(cd "$tests/.." && pwd -P)" "$work/repo/toolchain"
 printf 'linux/none  %064d  antt\nlinux/none  %064d  antt-core\n' 0 0 >"$work/repo/toolchain/antt.sha256"
 
-# A docker that answers `version` as docker does here, and for `run` keeps its arguments, one a line, in the file that
-# DOCKER_ARGUMENTS names, so that a check can read the container's mounts.
+# A docker that answers `version` as docker does here, for `create` keeps its arguments, one a line, in the file that
+# DOCKER_ARGUMENTS names, so that a check can read the container's mounts, and for `start` prints measure's line.
 mkdir "$work/recording-docker"
 platform=$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')
 # shellcheck disable=SC2016
-printf '#!/bin/sh\ncase $1 in\n  version) echo %s ;;\n  run) shift; printf "%%s\\n" "$@" >"$DOCKER_ARGUMENTS"; %s ;;\nesac\n' \
-  "$platform" "echo 'measure: exit 0, wall 0.0 s'" >"$work/recording-docker/docker"
+{
+  printf '#!/bin/sh\ncase $1 in\n  version) echo %s ;;\n' "$platform"
+  printf '  create) shift; printf "%%s\\n" "$@" >"$DOCKER_ARGUMENTS" ;;\n'
+  printf '  start) echo "measure: exit 0, wall 0.0 s" ;;\nesac\n'
+} >"$work/recording-docker/docker"
 chmod +x "$work/recording-docker/docker"
 ours=$(cd "$tests/../.." && pwd -P)
 
@@ -96,7 +99,7 @@ recorded_arguments() {
 
 # mounts_this_repository_read_only_when_asked: with the option, the container mounts this repository read only at
 # /repo, and its other arguments are those of the call without the option, but for the folder that each call makes
-# for its copies; without it, nothing is at /repo.
+# for its copies, which names the container too; without it, nothing is at /repo.
 mounts_this_repository_read_only_when_asked() {
   recorded_arguments plain-call && recorded_arguments repository-call --mount-repository || return 1
   ! grep -q 'dst=/repo' "$work/plain-call" || return 1
@@ -104,10 +107,45 @@ mounts_this_repository_read_only_when_asked() {
   [ "$(grep -B1 -F -x -e "$mount" "$work/repository-call" | head -1)" = --mount ] || return 1
   awk -v mount="$mount" '$0 == "--mount" { held = 1; next }
     held { held = 0; if ($0 != mount) print "--mount" } $0 != mount { print }' "$work/repository-call" |
-    sed -E 's|/run-antt\.[A-Za-z0-9]+/|/COPIES/|' >"$work/without-repository"
-  sed -E 's|/run-antt\.[A-Za-z0-9]+/|/COPIES/|' "$work/plain-call" >"$work/plain-call-copies"
+    sed -E 's|run-antt\.[A-Za-z0-9]+|COPIES|' >"$work/without-repository"
+  sed -E 's|run-antt\.[A-Za-z0-9]+|COPIES|' "$work/plain-call" >"$work/plain-call-copies"
   diff "$work/plain-call-copies" "$work/without-repository" | sed 's/^/     /'
   cmp -s "$work/plain-call-copies" "$work/without-repository"
+}
+
+# A docker that keeps the arguments of each call but `version` in $work/signalled-calls, and sends SIGNAL to run-antt,
+# its caller, in the call that WHEN names: `create`, or `start`, which then runs on until it is stopped.
+mkdir "$work/signalling-docker"
+# shellcheck disable=SC2016
+{
+  printf '#!/bin/sh\n[ "$1" = version ] && echo %s && exit 0\necho "$*" >>%s\n' "$platform" "$work/signalled-calls"
+  printf '[ "$1" = "$WHEN" ] || exit 0\nkill -s "$SIGNAL" "$PPID"\n[ "$1" = start ] && exec sleep 30\nexit 0\n'
+} >"$work/signalling-docker/docker"
+chmod +x "$work/signalling-docker/docker"
+
+# stops_its_container_on SIGNAL WHEN STATUS: run-antt, sent SIGNAL in docker's call WHEN, removes the container by the
+# name it was created under, running or not, removes its copies and exits with STATUS. A shell cannot trap a signal
+# ignored when it started, as SIGINT is in a background job such as heavy runs, so perl gives it SIGINT's default.
+stops_its_container_on() {
+  : >"$work/signalled-calls"
+  rm -rf "$work/signalled-tmp" && mkdir "$work/signalled-tmp"
+  status=0
+  # shellcheck disable=SC2016
+  PATH="$work/signalling-docker:$PATH" SIGNAL=$1 WHEN=$2 TMPDIR=$work/signalled-tmp timeout 60 \
+    perl -e '$SIG{INT} = "DEFAULT"; exec @ARGV or die "exec: $!\n"' "$run_antt" "$work/accepted" antt check src \
+    >/dev/null 2>&1 || status=$?
+  sed 's/^/     /' "$work/signalled-calls" | cut -c1-100
+  name=$(sed -n 's/^create --rm --name \([^ ]*\) .*/\1/p' "$work/signalled-calls")
+  left=$(find "$work/signalled-tmp" -mindepth 1 | tr '\n' ' ')
+  printf '     status %s, left in TMPDIR: %s\n' "$status" "$left"
+  [ "$status" -eq "$3" ] && [ -n "$name" ] && grep -q -x -F "rm --force $name" "$work/signalled-calls" &&
+    [ -z "$left" ]
+}
+
+# never_starts_a_container_created_before_a_signal: a signal while the container is created removes it, and nothing
+# starts it.
+never_starts_a_container_created_before_a_signal() {
+  stops_its_container_on TERM create 143 && ! grep -q '^start ' "$work/signalled-calls"
 }
 
 # runs_at_its_place_in_this_repository: a folder of this repository runs at its place below /work, where its top-level
@@ -204,6 +242,14 @@ check "the container sees no untracked top-level file and no .git, only what git
 # Verifies RQ-VER-066.
 check "a folder below a top-level entry that git does not track is refused" \
   refuses "which this repository's git does not track" "$tracked/toolchain/run-antt" "$tracked/untracked" antt check src
+# Verifies RQ-VER-067.
+check "on SIGTERM, as a deadline sends, it removes its container by name, removes its copies and exits 143" \
+  stops_its_container_on TERM start 143
+# Verifies RQ-VER-067.
+check "on SIGINT it does the same and exits 130" stops_its_container_on INT start 130
+# Verifies RQ-VER-067.
+check "a signal while the container is created removes it before anything starts it" \
+  never_starts_a_container_created_before_a_signal
 check "a check leaves its cache in ANTT_CACHE_DIR" keeps_its_cache_where_asked
 check "without ANTT_CACHE_DIR, nothing is left in TOOLCHAIN_OUT or TMPDIR" leaves_nothing_behind
 # Verifies RQ-VER-061.

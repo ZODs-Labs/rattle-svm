@@ -36,6 +36,18 @@ printf '#!/bin/sh\nif [ "$1" = --declarations ]; then cat "$SCENARIO/declaration
   >"$stubs/read-vectors"
 # shellcheck disable=SC2016
 printf '#!/bin/sh\ncp -R "$SCENARIO/cases" "$2"\nprintf "vectors: 2\\ncases: 2\\nrefused: 0\\n"\n' >"$stubs/write-cases"
+cat >"$stubs/timeout" <<'STUB'
+#!/bin/sh
+# A timeout that records its options and deadline, then runs the command in its place.
+options=
+while [ "${1#-}" != "$1" ]; do
+  options="$options $1"
+  shift
+done
+printf 'timeout%s %s\n' "$options" "$1" >>"$SCENARIO/calls"
+shift
+exec "$@"
+STUB
 cat >"$stubs/judge-cases" <<'STUB'
 #!/bin/sh
 # The verdict as the scenario gives it: the plan for `report`, the summary for `recheck`, or a failure.
@@ -158,6 +170,14 @@ rechecks_2001_claims_in_two_calls() {
     called many '^judge-cases recheck .*claims-to-recheck\.aa\.out [^ ]*claims-to-recheck\.ab\.out$' 1
 }
 
+# runs_each_call_in_this_process_group: AnTT's report and the slow kernel each run under timeout --foreground, which
+# keeps them in check-vectors' process group, so that a deadline's signal on the whole run reaches them.
+runs_each_call_in_this_process_group() {
+  passes good || return 1
+  grep '^timeout' "$work/good/calls" | sed 's/^/     /'
+  called good '^timeout --foreground 600$' 2 && called good '^timeout' 2
+}
+
 # runs_on_the_checkout_though_a_copy_is_named: with RATTLE_COPY exported, the run passes, and no call of run-antt sees
 # it, so every call runs on the checkout.
 runs_on_the_checkout_though_a_copy_is_named() {
@@ -188,6 +208,9 @@ check "every step that agrees passes, prints the commit and the verdict, and lea
 check "each program runs once, with the arguments it must have" runs_each_program_with_its_arguments
 # Verifies RQ-VER-062.
 check "2,001 claims take two calls of the slow kernel, both of whose outputs are judged" rechecks_2001_claims_in_two_calls
+# Verifies RQ-VER-067.
+check "each call runs under timeout --foreground, so a deadline on the run reaches it" \
+  runs_each_call_in_this_process_group
 check "a RATTLE_COPY that the caller exports is not followed: the cases run on the checkout" \
   runs_on_the_checkout_though_a_copy_is_named
 # Verifies RQ-VER-060.

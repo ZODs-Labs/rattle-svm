@@ -84,9 +84,9 @@ printf 'antt\n' >"$work/out/bin/antt" && printf 'antt-core\n' >"$work/out/bin/an
 cp "$repo/toolchain/rattle.rev" "$work/out/rattle.rev"
 (cd "$work/out/bin" && sha256sum antt antt-core) | sed 's/^/linux\/testing  /' >"$repo/toolchain/antt.sha256"
 
-# This docker names linux/testing as its platform. Its run keeps its arguments, one a line, in DOCKER_ARGUMENTS, and,
-# given a tree mounted writable at /rattle as copy-rattle gives one, plays generate.sh there and exits with
-# GENERATE_STATUS.
+# This docker names linux/testing as its platform. Its run and its create, as run-antt calls them, keep their arguments,
+# one a line, in DOCKER_ARGUMENTS; its run, given a tree mounted writable at /rattle as copy-rattle gives one, plays
+# generate.sh there and exits with GENERATE_STATUS.
 mkdir "$work/bin"
 cat >"$work/bin/docker" <<'EOF'
 #!/bin/sh
@@ -107,6 +107,11 @@ case $1 in
     done
     echo 'measure: exit 0, wall 0.0 s' >&2
     ;;
+  create)
+    shift
+    printf '%s\n' "$@" >"${DOCKER_ARGUMENTS:-/dev/null}"
+    ;;
+  start) echo 'measure: exit 0, wall 0.0 s' >&2 ;;
 esac
 EOF
 chmod +x "$work/bin/docker"

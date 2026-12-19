@@ -51,6 +51,20 @@ pins=$(pinned_programs "$platform") || exit 1
 # vouches for them, since whoever writes that folder can write its hashes too.
 own=$(mktemp -d "${TMPDIR:-/tmp}/run-antt.XXXXXX")
 trap 'rm -rf "$own"' EXIT
+# A signal, such as a deadline's timeout sends, stops the docker client but not its container, which would run on and
+# keep the copies mounted. So the container is created under a name before it starts, is removed by that name, running
+# or not, and the client is reaped before the copies go.
+container=$(basename "$own")
+child=
+# shellcheck disable=SC2329
+stop() {
+  docker rm --force "$container" >/dev/null 2>&1 || true
+  [ -z "$child" ] || { kill "$child" 2>/dev/null || true; wait "$child" 2>/dev/null || true; }
+  exit "$1"
+}
+trap 'stop 129' HUP
+trap 'stop 130' INT
+trap 'stop 143' TERM
 mkdir "$own/bin" "$own/cache"
 cp "$out/bin/antt" "$out/bin/antt-core" "$own/bin/"
 [ "$(cd "$own/bin" && sha256sum antt antt-core)" = "$pins" ] ||
@@ -103,11 +117,17 @@ EOF
   *) set -- --workdir /work --mount "type=bind,src=$folder,dst=/work,readonly" "$@" ;;
 esac
 
-status=0
-docker run --rm --platform "$platform" --network none \
+# The container is created, then started with the client in the background, so that its name is known before anything
+# runs and this shell can take a signal while it waits.
+docker create --rm --name "$container" --platform "$platform" --network none \
   --cpus="$container_cpus" --memory="$container_memory" --memory-swap="$container_memory" \
   --user "$(id -u):$(id -g)" --env HOME=/tmp --env ANTT_CACHE_DIR=/cache \
   --mount "type=bind,src=$rattle,dst=/rattle,readonly" ${repository:+--mount} ${repository:+"$repository"} \
   --mount "type=bind,src=$own/bin,dst=/opt/antt,readonly" --mount "type=bind,src=$cache,dst=/cache" \
-  --mount "type=bind,src=$toolchain/measure,dst=/opt/toolchain/measure,readonly" "$@" || status=$?
+  --mount "type=bind,src=$toolchain/measure,dst=/opt/toolchain/measure,readonly" "$@" >/dev/null ||
+  refuse "docker could not create the container."
+status=0
+docker start --attach "$container" &
+child=$!
+wait "$child" || status=$?
 exit "$status"

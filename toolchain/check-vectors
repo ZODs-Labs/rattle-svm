@@ -54,6 +54,11 @@ letter) or skip-worktree (S), so a change to them would not show: $hidden"
 # 2. One new folder outside every repository, for the cases and their cache, and the reader's counts beside them.
 work=$(mktemp -d "${TMPDIR:-/tmp}/check-vectors.XXXXXX")
 trap 'rm -rf "$work"' EXIT
+# A deadline's signal reaches run-antt too, since each timeout below stays in this process group, and run-antt stops its
+# container; this shell then exits, and the folder goes.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 outside_repositories TMPDIR "$work" "$repository" >/dev/null
 mkdir "$work/cache" "$work/recheck"
 CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$work/target}
@@ -73,7 +78,7 @@ export RATTLE_CHECKED
 
 # 3. AnTT checks the cases into the empty cache. Status 1 is a refusal of some claim, which judge-cases judges.
 status=0
-ANTT_CACHE_DIR=$work/cache timeout "$deadline_seconds" \
+ANTT_CACHE_DIR=$work/cache timeout --foreground "$deadline_seconds" \
   "$run_antt" --mount-repository "$work/cases" antt report src >"$work/report.json" 2>"$work/report.log" || status=$?
 case $status in
   0 | 1) ;;
@@ -106,8 +111,9 @@ rechecked() {
   while IFS= read -r claim; do
     set -- "$@" --show "$claim"
   done <"$batch"
-  ANTT_CACHE_DIR=$work/recheck timeout "$deadline_seconds" "$run_antt" "$work/cases" antt-core --kernel proved \
-    --allow-native-ext "$natives" --allow-axioms "$axioms" --hashes "$@" /cache >"$output" 2>>"$work/recheck.log" ||
+  ANTT_CACHE_DIR=$work/recheck timeout --foreground "$deadline_seconds" "$run_antt" "$work/cases" antt-core \
+    --kernel proved --allow-native-ext "$natives" --allow-axioms "$axioms" --hashes "$@" /cache >"$output" \
+    2>>"$work/recheck.log" ||
     printf '%s: the slow kernel ended with status %s\n' "$output" "$?" >>"$work/recheck.log"
 }
 set --
