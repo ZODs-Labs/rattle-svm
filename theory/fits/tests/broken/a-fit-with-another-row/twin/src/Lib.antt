@@ -1,0 +1,19 @@
+-- A fit for `log` that names `report`'s row, which is Rattle's `silent_report` as `log`'s is, made as the real fit is
+-- otherwise. It must be accepted.
+
+from Fits.Rows use FitsRow, logs_none, sends_its_text
+from RattleSolanaSignatures.Signatures use log_signature
+from Solana.Table use report_row
+from std.Path use refl
+
+log_fits_with_reports_row : FitsRow "log" log_signature
+log_fits_with_reports_row = record {
+  row = report_row;
+  listed = refl;
+  kind = refl;
+  loads = λ _ _. (refl, refl);
+  has_footprint = λ arguments fits _ _ _ _. sends_its_text arguments fits;
+  accepts = λ _ _. refl;
+  stops = refl;
+  answers = λ _ call allowed. logs_none call call.result allowed;
+}

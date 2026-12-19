@@ -1,0 +1,14 @@
+{
+  "name": "FitsTwin",
+  "mounts": {
+    "Fits": "../../../..",
+    "RattleDenotation": "/rattle/rattle/logic/semantics/denotation",
+    "RattleLanguage": "/rattle/rattle/logic/semantics/language",
+    "RattleSolanaSignatures": "/rattle/rattle/logic/solana/signatures",
+    "RattleSpecs": "/rattle/rattle/logic/specs",
+    "Solana": "../../../../../../spec/solana",
+    "native": "/rattle/antt/lib/native",
+    "std": "/rattle/antt/lib"
+  },
+  "native-extensions": ["nat", "char", "string"]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "Fits",
+  "mounts": {
+    "RattleDenotation": "/rattle/rattle/logic/semantics/denotation",
+    "RattleIntegers": "/rattle/rattle/logic/semantics/integers",
+    "RattleLanguage": "/rattle/rattle/logic/semantics/language",
+    "RattleSolanaSignatures": "/rattle/rattle/logic/solana/signatures",
+    "RattleSpecs": "/rattle/rattle/logic/specs",
+    "RattleStatements": "/rattle/rattle/logic/statements",
+    "Solana": "../../spec/solana",
+    "native": "/rattle/antt/lib/native",
+    "std": "/rattle/antt/lib"
+  },
+  "native-extensions": ["nat", "char", "string"]
+}

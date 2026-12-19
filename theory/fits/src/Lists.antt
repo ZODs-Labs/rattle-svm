@@ -1,0 +1,36 @@
+-- What Solana's rows read from a list of buffers in the form that Rattle's `IsList` describes
+-- (rattle/logic/specs/src/SystemCalls.antt, lines 334 to 341), and what a call that sends one may answer.
+
+from Prim.Native.Nat use ℕ, ◌*◌, ◌-◌
+from RattleDenotation.Platform use Buffer
+from RattleLanguage.Bytes use Bytes, from_offset
+from RattleLanguage.Options use bind
+from RattleLanguage.Target use word_bytes
+from RattleSpecs.SystemCalls use HasUsed, IsList
+from Solana.Lists use as_pointer, buffers_in, pointer_in
+from Solana.Target use solana
+from native.List use length
+from native.Nat use min-le_left
+from std.List use List, [], drop, ◌∷◌
+from std.Option use some
+from std.Path use refl, ◌≡◌
+
+-- `buffers_in` reads back the buffers of any list in Rattle's form on Solana's target.
+pub reads_the_list : (buffers : List Buffer) (bytes : Bytes)
+    → IsList solana buffers bytes
+    → buffers_in (length buffers) bytes ≡ some buffers
+reads_the_list [] _ _ = refl
+reads_the_list (it ∷ rest) bytes (start, size, _, later) =
+    let has_start : pointer_in bytes ≡ some it.start = λ i. bind (start i) as_pointer in
+    λ i. bind (has_start i) λ own.
+      bind (size i) λ count.
+        bind (reads_the_list rest (from_offset (2 * word_bytes solana) bytes) later i) λ others.
+          some (record { start = own; size = count } ∷ others)
+
+-- A count of 0 has used no bytes of any buffers.
+pub uses_nothing : (count : ℕ) (sizes : List ℕ) (contents : List (List ℕ))
+    → count ≡ 0
+    → HasUsed count sizes contents
+uses_nothing _ [] _ no_count = no_count
+uses_nothing count (size ∷ sizes) contents no_count =
+    (omega (min-le_left count size), uses_nothing (count - size) sizes (drop 1 contents) (omega only no_count))

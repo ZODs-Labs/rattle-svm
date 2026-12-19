@@ -1,0 +1,3 @@
+-- Facts about the fits of Solana's signatures to their rows, checked on the patched copy of Rattle.
+
+mod Signatures

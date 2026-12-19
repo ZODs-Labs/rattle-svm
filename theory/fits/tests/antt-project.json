@@ -1,0 +1,11 @@
+{
+  "name": "FitsTests",
+  "mounts": {
+    "Fits": "..",
+    "RattleSolanaSignatures": "/rattle/rattle/logic/solana/signatures",
+    "RattleSpecs": "/rattle/rattle/logic/specs",
+    "native": "/rattle/antt/lib/native",
+    "std": "/rattle/antt/lib"
+  },
+  "native-extensions": ["nat", "char", "string"]
+}

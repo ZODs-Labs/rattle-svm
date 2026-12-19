@@ -1,0 +1,7 @@
+-- Proofs that each signature a crate on Solana may assume fits its row of Solana's system-call table, `invoke`'s in
+-- the shape that patch 0002 adds (ADR-0014). They check on the patched copy of Rattle alone, which holds the library
+-- of Solana's signatures (ADR-0012).
+
+pub mod Lists
+pub mod Rows
+pub mod Invoke

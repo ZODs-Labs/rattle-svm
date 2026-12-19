@@ -1,0 +1,184 @@
+-- Each signature that a crate on Solana may assume fits its row of Solana's table, as Rattle's `HasCallAs` states it
+-- (rattle/logic/specs/src/SystemCalls.antt, lines 625 to 642), and as Linux's host proves of its own signatures
+-- (rattle/logic/linux/host/src/Proofs.antt, lines 738 to 743).
+
+from Fits.Lists use reads_the_list, uses_nothing
+from Prim.Native.Nat use ℕ
+from Prim.Native.String use String
+from RattleDenotation.Platform use Buffer, Exchange
+from RattleIntegers.Integer use negsuc, pos, ℤ
+from RattleLanguage.Options use bind
+from RattleLanguage.Target use is_report
+from RattleSolanaSignatures.Signatures use
+    exit_signature, finish_signature, get_return_signature, is_short_return as is_signed_short, log_signature,
+    report_signature, set_return_signature
+from RattleSpecs.SystemCalls use
+    Argument, CallSignature, HasCallAs, IsAnswer, Parameter, filling, filling_struct, fills_bytes, fills_struct,
+    footprint_of, footprint_with, operands_of, parameter_of, returns_number, sending, sends_bytes, sizes_in,
+    starting_as, starts_as, takes_u8, with_u8
+from RattleStatements.Linking.Bare {0} use is_zero, its_text
+from Solana.ReturnData use return_footprint
+from Solana.Table use
+    exit_footprint, exit_row, finish_row, get_return_row, log_row, report_row, set_return_row, solana_calls
+from Solana.Target use solana
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], map, ◌∷◌
+from std.Option use Option, some
+from std.Path use ap, refl, subst, sym, ◌≡◌
+
+-- The signature fits the row that Solana's table gives the name.
+abbrev pub FitsRow : (name : String) → CallSignature → Type 0
+FitsRow name signature = HasCallAs (is_report name) solana solana_calls name signature
+
+-- ---- One buffer sent: `report`, `log` and `set_return_data`
+
+-- Bare's `its_text` gives the footprint of Rattle's arguments for one buffer sent. Bare's own lemma of this is private
+-- to its module (rattle/logic/statements/src/Linking/Bare.antt, line 53).
+pub sends_its_text : (arguments : List Argument)
+    → map parameter_of arguments ≡ [ sends_bytes ]
+    → its_text (operands_of solana arguments) ≡ some (footprint_of arguments)
+sends_its_text [ sending _ _ ] _ = refl
+sends_its_text _ fits = absurd (cc only fits)
+
+-- The same after a test of what is sent, which takes no operand.
+pub sends_tested_text : (test : List (List ℕ) → Bool) (arguments : List Argument)
+    → map parameter_of arguments ≡ [ starts_as test, sends_bytes ]
+    → its_text (operands_of solana arguments) ≡ some (footprint_of arguments)
+sends_tested_text _ [ starting_as _, sending _ _ ] _ = refl
+sends_tested_text _ _ fits = absurd (cc only fits)
+
+-- An answer of 0 counts no bytes of the text.
+pub reports_none : (call : Exchange) (result : ℤ)
+    → is_zero result ≡ true → IsAnswer report_signature call result
+reports_none _ (pos _) it = (grind only it, tt)
+reports_none _ (negsuc _) never = let clash : false ≡ true = never in absurd (cc only clash)
+
+-- An answer of 0 is below 1, and counts no bytes of the message.
+pub logs_none : (call : Exchange) (result : ℤ)
+    → is_zero result ≡ true → IsAnswer log_signature call result
+logs_none _ (pos _) it = (grind only it, (grind only it, tt))
+logs_none _ (negsuc _) never = let clash : false ≡ true = never in absurd (cc only clash)
+
+-- The same, after any test of what is sent.
+pub returns_none : (test : List (List ℕ) → Bool) (call : Exchange) (result : ℤ)
+    → is_zero result ≡ true
+    → IsAnswer (returns_number [ starts_as test, sends_bytes ] (λ _. true) (some 1)) call result
+returns_none _ _ (pos _) it = (grind only it, (grind only it, tt))
+returns_none _ _ (negsuc _) never = let clash : false ≡ true = never in absurd (cc only clash)
+
+pub report_fits : FitsRow "report" report_signature
+report_fits = record {
+  row = report_row;
+  listed = refl;
+  kind = refl;
+  loads = λ _ _. (refl, refl);
+  has_footprint = λ arguments fits _ _ _ _. sends_its_text arguments fits;
+  accepts = λ _ _. refl;
+  stops = refl;
+  answers = λ _ call allowed. reports_none call call.result allowed;
+}
+
+pub log_fits : FitsRow "log" log_signature
+log_fits = record {
+  row = log_row;
+  listed = refl;
+  kind = refl;
+  loads = λ _ _. (refl, refl);
+  has_footprint = λ arguments fits _ _ _ _. sends_its_text arguments fits;
+  accepts = λ _ _. refl;
+  stops = refl;
+  answers = λ _ call allowed. logs_none call call.result allowed;
+}
+
+-- The signature's test of what is sent is the row's, written again in the library of signatures.
+pub set_return_fits : FitsRow "set_return_data" set_return_signature
+set_return_fits = record {
+  row = set_return_row;
+  listed = refl;
+  kind = refl;
+  loads = λ _ _. (refl, refl);
+  has_footprint = λ arguments fits _ _ _ _. sends_tested_text is_signed_short arguments fits;
+  accepts = λ _ forms. forms.0;
+  stops = refl;
+  answers = λ _ call allowed. returns_none is_signed_short call call.result allowed;
+}
+
+-- ---- `get_return_data`: two buffers filled, the second the program's id
+
+-- The size of the struct that a list of two parameters fills second.
+abbrev struct_size : List Parameter → ℕ
+struct_size (_ ∷ fills_struct size ∷ _) = size
+struct_size _ = 0
+
+fills_the_room : (arguments : List Argument)
+    → map parameter_of arguments ≡ [ fills_bytes, fills_struct 32 ]
+    → return_footprint (operands_of solana arguments) ≡ some (footprint_of arguments)
+fills_the_room [ filling room_start room, filling_struct id_start size ] fits =
+    let is_an_id : size ≡ 32 = ap struct_size fits in
+    subst
+      (λ (id_size : ℕ).
+        return_footprint (operands_of solana [ filling room_start room, filling_struct id_start id_size ])
+        ≡ some (footprint_of [ filling room_start room, filling_struct id_start id_size ]))
+      (sym is_an_id)
+      refl
+fills_the_room _ fits = absurd (cc only fits)
+
+pub get_return_fits : FitsRow "get_return_data" get_return_signature
+get_return_fits = record {
+  row = get_return_row;
+  listed = refl;
+  kind = refl;
+  loads = λ _ _. (refl, refl);
+  has_footprint = λ arguments fits _ _ _ _. fills_the_room arguments fits;
+  accepts = λ _ _. refl;
+  stops = refl;
+  answers = λ _ _ _. tt;
+}
+
+-- ---- `finish`: a list of buffers sent
+
+finishes_with_none : (call : Exchange) (result : ℤ)
+    → is_zero result ≡ true → IsAnswer finish_signature call result
+finishes_with_none call (pos count) it =
+    uses_nothing count (sizes_in call.request.arguments) (cond false call.received call.request.sent) (grind only it)
+finishes_with_none _ (negsuc _) never = let clash : false ≡ true = never in absurd (cc only clash)
+
+-- The row reads the list that Rattle's form gives it, whatever the descriptor, and sends its buffers. A signature that
+-- takes a list has no footprint of its own arguments, so `has_footprint` asks nothing (`passes`, line 274).
+pub finish_fits : FitsRow "finish" finish_signature
+finish_fits = record {
+  row = finish_row;
+  listed = refl;
+  kind = refl;
+  loads = λ descriptor _ buffers _ _ _.
+      (refl,
+        λ _. (refl,
+          λ bytes is_list _ _.
+            ap
+              (λ (found : Option (List Buffer)). bind found λ own. some (footprint_with false descriptor [] own))
+              (reads_the_list buffers bytes is_list)));
+  has_footprint = λ _ _ _ passed. absurd (cc only passed);
+  accepts = λ _ _. refl;
+  stops = refl;
+  answers = λ _ call allowed. finishes_with_none call call.result allowed;
+}
+
+-- ---- `exit`
+
+has_a_status : (arguments : List Argument)
+    → map parameter_of arguments ≡ [ takes_u8 ]
+    → exit_footprint (operands_of solana arguments) ≡ some (footprint_of arguments)
+has_a_status [ with_u8 _ ] _ = refl
+has_a_status _ fits = absurd (cc only fits)
+
+pub exit_fits : FitsRow "exit" exit_signature
+exit_fits = record {
+  row = exit_row;
+  listed = refl;
+  kind = refl;
+  loads = λ _ _. (refl, refl);
+  has_footprint = λ arguments fits _ _ _ _. has_a_status arguments fits;
+  accepts = λ _ _. refl;
+  stops = refl;
+  answers = λ _ _ _. tt;
+}

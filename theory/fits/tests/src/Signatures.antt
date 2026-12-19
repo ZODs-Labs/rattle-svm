@@ -1,0 +1,19 @@
+-- Every signature that the library of Solana's signatures gives a crate fits its row of Solana's table.
+
+from Fits.Invoke use invoke_fits
+from Fits.Rows use FitsRow, exit_fits, finish_fits, get_return_fits, log_fits, report_fits, set_return_fits
+from Prim.Native.String use String
+from RattleSolanaSignatures.Signatures use signatures
+from RattleSpecs.SystemCalls use CallSignature
+from std.List use List, [], ◌∷◌
+
+-- Each named signature of a list fits its row.
+abbrev FitsAll : List (String × CallSignature) → Type 0
+FitsAll [] = Unit {0}
+FitsAll (first ∷ rest) = FitsRow first.0 first.1 × FitsAll rest
+
+-- Each signature that a crate on Solana may assume, of the library's whole list, fits its row.
+-- Verifies RQ-PLAT-017.
+every_signature_fits : FitsAll signatures
+every_signature_fits =
+    (report_fits, (log_fits, (finish_fits, (set_return_fits, (get_return_fits, (invoke_fits, (exit_fits, tt)))))))

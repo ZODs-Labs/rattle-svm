@@ -1,0 +1,38 @@
+-- `invoke`'s footprint as a shape that sends its list and fills nothing would ask, made as the real fit's is. The row
+-- fills each static of the list, so it must be refused.
+
+from Fits.Lists use reads_the_list
+from RattleDenotation.Platform use Buffer
+from RattleLanguage.Bytes use Bytes
+from RattleLanguage.Options use bind
+from RattleLanguage.Value use Pointer
+from RattleSpecs.SystemCalls use
+    Argument, IsList, Parameter, footprint_of, list_tail, operands_of, parameter_of, sending, sends_bytes, takes_u32,
+    with_list, with_u32
+from Solana.Invoke use invoke_footprint
+from Solana.Target use solana
+from native.List use length
+from std.List use List, [], map, ◌++◌, ◌∷◌
+from std.Option use Option, some
+from std.Path use ap, ◌≡◌
+
+abbrev invoke_parameters : List Parameter
+invoke_parameters = [ takes_u32, sends_bytes, sends_bytes, sends_bytes, sends_bytes ]
+
+sends_but_fills_nothing : (arguments : List Argument) (start : Pointer) (buffers : List Buffer)
+    → map parameter_of arguments ≡ invoke_parameters
+    → (bytes : Bytes)
+    → IsList solana buffers bytes
+    → invoke_footprint bytes (operands_of solana arguments ++ list_tail solana start (length buffers))
+      ≡ some (record (with_list (footprint_of arguments) buffers) {
+          filled = (footprint_of arguments).filled;
+        })
+sends_but_fills_nothing
+    [ with_u32 program, sending metas m, sending instruction i, sending seeds s, sending layout l ]
+    _ buffers _ bytes is_list =
+    let named = [ with_u32 program, sending metas m, sending instruction i, sending seeds s, sending layout l ] in
+    ap
+      (λ (found : Option (List Buffer)). bind found λ statics.
+        some (record (with_list (footprint_of named) statics) { filled = (footprint_of named).filled }))
+      (reads_the_list buffers bytes is_list)
+sends_but_fills_nothing _ _ _ fits _ _ = absurd (cc only fits)

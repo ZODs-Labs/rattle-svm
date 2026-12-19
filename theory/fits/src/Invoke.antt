@@ -1,0 +1,85 @@
+-- `invoke`'s row fits its signature in the shape `updates_list` that patch 0002 adds (ADR-0014): the row loads the list
+-- that the last two operands give, sends the four buffers and each static of the list, fills each static of the list,
+-- and allows only answers below 1 that count no byte.
+
+from Fits.Lists use reads_the_list
+from Fits.Rows use FitsRow
+from RattleDenotation.Platform use Buffer, Exchange
+from RattleIntegers.Integer use negsuc, pos, ℤ
+from RattleLanguage.Bytes use Bytes
+from RattleLanguage.Options use bind
+from RattleLanguage.Value use Pointer
+from RattleSolanaSignatures.Signatures use invoke_signature
+from RattleSpecs.SystemCalls use
+    Argument, IsAnswer, IsList, Parameter, footprint_of, list_at, list_tail, operands_of, parameter_of, sending,
+    sends_bytes, takes_u32, with_list, with_u32
+from Solana.Invoke use invoke_allows, invoke_footprint, invoke_list
+from Solana.Table use invoke_row
+from Solana.Target use solana
+from native.Bool use eqb
+from native.List use length
+from std.Bool use Bool, true, ◌&&◌
+from std.List use List, [], map, ◌++◌, ◌∷◌
+from std.Option use Option, some
+from std.Path use ap, refl, ◌≡◌
+
+abbrev invoke_parameters : List Parameter
+invoke_parameters = [ takes_u32, sends_bytes, sends_bytes, sends_bytes, sends_bytes ]
+
+-- The row loads the list that the last two operands give.
+pub lists_the_statics : (arguments : List Argument) (start : Pointer) (buffers : List Buffer)
+    → map parameter_of arguments ≡ invoke_parameters
+    → (header : Bytes)
+    → invoke_list header (operands_of solana arguments ++ list_tail solana start (length buffers))
+      ≡ list_at solana start (length buffers)
+lists_the_statics [ with_u32 _, sending _ _, sending _ _, sending _ _, sending _ _ ] _ _ _ _ = refl
+lists_the_statics _ _ _ fits _ = absurd (cc only fits)
+
+-- It sends the parameters' buffers and the list's, and fills the list's.
+pub fills_the_statics : (arguments : List Argument) (start : Pointer) (buffers : List Buffer)
+    → map parameter_of arguments ≡ invoke_parameters
+    → (bytes : Bytes)
+    → IsList solana buffers bytes
+    → invoke_footprint bytes (operands_of solana arguments ++ list_tail solana start (length buffers))
+      ≡ some (with_list (footprint_of arguments) buffers)
+fills_the_statics [ with_u32 program, sending metas m, sending instruction i, sending seeds s, sending layout l ]
+    _ buffers _ bytes is_list =
+    ap
+      (λ (found : Option (List Buffer)). bind found λ statics.
+        some (with_list
+          (footprint_of [ with_u32 program, sending metas m, sending instruction i, sending seeds s, sending layout l ])
+          statics))
+      (reads_the_list buffers bytes is_list)
+fills_the_statics _ _ _ fits _ _ = absurd (cc only fits)
+
+both_true : (a b : Bool) → (a && b) ≡ true → (a ≡ true) × (b ≡ true)
+both_true _ _ h = grind only h
+
+-- An answer of 0, the only success, is below 1 and counts no more bytes than any buffer sent; the one error is 1, below
+-- 4095.
+pub invoke_answers : (call : Exchange) (result : ℤ)
+    → invoke_allows (record call { result = result }) ≡ true
+    → IsAnswer invoke_signature call result
+invoke_answers _ (pos code) it =
+    let first : eqb code 0 ≡ true = (both_true _ _ it).0 in
+    let zero : code ≡ 0 = grind only first in
+    (omega only zero, (omega only zero, (omega only zero, (omega only zero, (omega only zero, tt)))))
+invoke_answers _ (negsuc code) it =
+    let first : eqb code 0 ≡ true = (both_true _ _ it).0 in
+    grind only first
+
+-- The row accepts every request, and `updates_list` passes no footprint of its parameters alone (`passes`).
+pub invoke_fits : FitsRow "invoke" invoke_signature
+invoke_fits = record {
+  row = invoke_row;
+  listed = refl;
+  kind = refl;
+  loads = λ arguments start buffers fits _ _.
+      (refl,
+        λ header. (lists_the_statics arguments start buffers fits header,
+          λ bytes is_list _ _. fills_the_statics arguments start buffers fits bytes is_list));
+  has_footprint = λ _ _ _ passed. absurd (cc only passed);
+  accepts = λ _ _. refl;
+  stops = refl;
+  answers = λ _ call allowed. invoke_answers call call.result allowed;
+}

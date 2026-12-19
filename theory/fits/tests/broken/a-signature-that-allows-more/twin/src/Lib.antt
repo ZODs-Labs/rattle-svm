@@ -1,0 +1,31 @@
+-- A signature of `set_return_data` whose test of what is sent writes the row's 1,024 bytes as 1,000 and 24, which
+-- changes nothing. Its fit, made as the real one is, must be accepted.
+
+from Fits.Rows use FitsRow, returns_none, sends_tested_text
+from Prim.Native.Nat use ℕ, ◌+◌
+from RattleSpecs.SystemCalls use CallSignature, returns_number, sends_bytes, starts_as
+from Solana.Table use set_return_row
+from native.Bool use leb
+from native.List use get_or, length
+from std.Bool use Bool, true
+from std.List use List, [], ◌∷◌
+from std.Option use some
+from std.Path use refl
+
+abbrev is_as_short : (sent : List (List ℕ)) → Bool
+is_as_short sent = leb (length (get_or sent 0 [])) (1000 + 24)
+
+abbrev allows_as_much : CallSignature
+allows_as_much = returns_number [ starts_as is_as_short, sends_bytes ] (λ _. true) (some 1)
+
+set_return_fits_again : FitsRow "set_return_data" allows_as_much
+set_return_fits_again = record {
+  row = set_return_row;
+  listed = refl;
+  kind = refl;
+  loads = λ _ _. (refl, refl);
+  has_footprint = λ arguments fits _ _ _ _. sends_tested_text is_as_short arguments fits;
+  accepts = λ _ forms. forms.0;
+  stops = refl;
+  answers = λ _ call allowed. returns_none is_as_short call call.result allowed;
+}
