@@ -93,7 +93,7 @@ Nothing that a reference or a function pointer can name shall be placed at addre
 `spec/solana/` shall give Rattle's `IsVerified` a target, limits, a system-call table and a loader for Solana, and AnTT shall check them with no axiom and no hole.
 
 - Parent: —
-- Children: RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-007, RQ-PLAT-012, RQ-PLAT-014, RQ-PLAT-019, RQ-PLAT-020, RQ-PLAT-021, RQ-PLAT-022
+- Children: RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-007, RQ-PLAT-012, RQ-PLAT-014, RQ-PLAT-019, RQ-PLAT-020, RQ-PLAT-021, RQ-PLAT-022, RQ-PLAT-031
 - Hazards: HZ-2
 - Tests and proofs:
   - spec/solana/tests/src/Statics.antt::loads_the_layout
@@ -152,7 +152,7 @@ Every value of the Solana target, and every rule of its loader and system-call t
 
 ### RQ-PLAT-004
 
-The Solana loader shall give a program its serialized accounts and instruction data as statics in the byte layout in which a validator passes them to the program, read-only wherever a validator maps them read-only.
+The Solana loader shall give a program its serialized accounts and instruction data as statics in the byte layout in which a validator passes them to the program, read-only wherever a validator maps them read-only and the instruction passes them read-only.
 
 - Parent: RQ-PLAT-001
 - Children: RQ-PLAT-006, RQ-PLAT-023, RQ-PLAT-026
@@ -184,6 +184,8 @@ The Solana loader shall give a program its serialized accounts and instruction d
   - 6fd4b88a8ff2 spec(solana): give the input as statics, and what a vector records
   - 8d0378fd8c21 test(solana): pin the hand-checked shapes' regions, addresses and bytes
   - 3ef64561b52a test(solana): show how the statics cut, type, point and lie
+  - 937666da1b34 docs(adr): propose that invoke fills only statics of writable accounts
+  - 219b3f4ccc34 docs(assurance): state what a proved program keeps and loses on invoke
 - Nonconformances: —
 
 ### RQ-PLAT-005
@@ -243,13 +245,15 @@ A log event shall carry exactly the bytes that the program logged.
 
 ### RQ-PLAT-009
 
-An invoke event shall carry the program called, the accounts passed with their signer and writable flags, the instruction data, and the state of each account as sent and as returned.
+An invoke event shall carry the program called, the accounts passed with their signer and writable flags, the instruction data, and the state of each account passed writable as sent and as returned. The data of an account passed read-only, which no call can change, is the input's.
 
 - Parent: RQ-PLAT-007
 - Children: —
 - Hazards: HZ-2, HZ-6
 - Tests and proofs: —
-- Commits: —
+- Commits:
+  - 937666da1b34 docs(adr): propose that invoke fills only statics of writable accounts
+  - 219b3f4ccc34 docs(assurance): state what a proved program keeps and loses on invoke
 - Nonconformances: —
 
 ### RQ-PLAT-010
@@ -342,6 +346,7 @@ Each system call that a crate may declare shall be proved to fit its row of the 
 - Commits:
   - 72dae4aa8af7 docs(assurance): state the return-data event and guard the call rows
   - 6e2f413ec075 docs(adr): patch one copy of Rattle to give a crate Solana's platform
+  - 937666da1b34 docs(adr): propose that invoke fills only statics of writable accounts
 - Nonconformances: —
 
 ### RQ-PLAT-018
@@ -531,6 +536,7 @@ The patched generated logic shall give a crate the signature of each row of Sola
   - f5bb1c31f3af build(patches): make Rattle's generated logic read Solana's signatures
   - 566eab3104d2 test(solana): show that the patched logic gives Solana's signatures
   - 6295a86f5815 docs(toolchain): record the pinned patched copy and the runs on it
+  - 937666da1b34 docs(adr): propose that invoke fills only statics of writable accounts
 - Nonconformances: —
 
 ### RQ-PLAT-028
@@ -619,6 +625,18 @@ The conformance harness in `theory/conformance` shall declare seam S7's types an
   - 874be968fbf6 theory(conformance): decide a case's claims by the loader's interface
   - 760942575c6d test(conformance): refuse each recorded value unlike the model's
   - 624d532e29ee docs(assurance): record the model judged on every serialization vector
+- Nonconformances: —
+
+### RQ-PLAT-031
+
+`library/svm`'s safe interface shall store into an account's data only when the program can change it: the account passed writable and owned by the program.
+
+- Parent: RQ-PLAT-001
+- Children: —
+- Hazards: HZ-2
+- Tests and proofs: —
+- Commits:
+  - 219b3f4ccc34 docs(assurance): state what a proved program keeps and loses on invoke
 - Nonconformances: —
 
 ### RQ-VER-001
@@ -2112,7 +2130,7 @@ Compiled code does something its source does not, and funds move
 
 A guarantee is true of our model and false of Solana
 
-- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-PLAT-026, RQ-PLAT-027, RQ-PLAT-028, RQ-PLAT-030, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-058, RQ-VER-060, RQ-VER-063
+- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-PLAT-026, RQ-PLAT-027, RQ-PLAT-028, RQ-PLAT-030, RQ-PLAT-031, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-058, RQ-VER-060, RQ-VER-063
 
 ### HZ-3
 
