@@ -308,3 +308,7 @@ character other than ASCII letters, digits and `_`. At the pin it reads all 1,00
 on it with AnTT, and fails unless the reader's counts are those of
 `verify/vectors/tests/golden/stable-vm-serialization.txt` and AnTT refuses exactly the claims that
 `verify/vectors/known-refusals` lists. `toolchain/README.md`, Conformance, says how. The cases copy the vectors' data, so they are written outside every repository and removed after the run.
+In each of its four runs AnTT admitted every claim of all 1,000 cases and refused none: the loader allows each input,
+gives its hash, regions and field addresses, and maps each account's own bytes, and refuses each loader twin, and each
+comparator refuses its twin (T1). In the last two the slow kernel rechecked the whole cache, those claims among it,
+found no item resting on an axiom, and the command passed (`toolchain/README.md`, Conformance, The runs).

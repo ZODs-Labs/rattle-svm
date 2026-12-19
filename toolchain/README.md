@@ -273,11 +273,23 @@ the claim, the SHA-256 in lowercase hex of the messages of AnTT's errors for tha
 nonconformance's ID in `docs/assurance/NONCONFORMANCES.md`, separated by single spaces. It is empty while none is
 known, and a fix of the model removes its line.
 
-The run needs the conformance harness in `theory/conformance` and the loader in `spec/solana`, so it cannot pass until
-both exist; its time and memory over the 1,000 vectors have not been measured (T0). `tests/check-vectors.sh` shows
-each step run in order with the arguments it must have, the recheck given links to the cache's files and no copy, and
-each way the command fails, with stubs in place of the vectors, the build, the container and the judge, whose own tests
-are in `verify/vectors`.
+**The runs** over the 1,000 pinned vectors, with the harness in `theory/conformance` and the loader in `spec/solana`,
+were made four times, each under a deadline of 600 s, on the Mac of Measured below, and the last two passed. In each,
+`judge-cases report` passed AnTT's report, which admitted the 120,596 declarations of the 1,000 case modules and the
+root, refused none and had no file that is no module, and planned 15,000 claims, with no module in part. In the first,
+every case module was checked by the kernel, and no declaration took more than 584,347 of its 50,000,000 steps.
+
+| Run | Report | Slow kernel | Ended |
+|---|---|---|---|
+| First, showing 2,000 claims to a call | 27.9 s; 2,934 MiB, `memory.peak` 3,726 MiB | Call 1 of 8, 2,000 claims: exit 0 in 147.4 s with 2,136 MiB; 98 MB of output | At the deadline, in a later call; its container and `run-antt`'s copies were left, and removed by hand |
+| Second, showing claims in calls filled to the limit on arguments | 29.3 s; 2,911 MiB, `memory.peak` 3,030 MiB | Call 1 of 2, 8,493 claims: exit 0 in 264.3 s with 2,656 MiB; 414 MB of output. Call 2, 6,507 claims, was running at the deadline | At the deadline, during call 2; no container or folder of the run was left |
+| Third, one call over the cache, allowing no axiom and showing no claim | 29.2 s; 2,915 MiB, `memory.peak` 3,410 MiB | 1,125 modules and 158,627 items checked, none left unchecked, `passed`, in 119.9 s with 1,975 MiB, `memory.peak` 2,097 MiB | Passed, in 189 s in all |
+| Fourth, the same, with `run-antt` mounting only what git tracks and creating its container before it starts | 28.0 s; 2,900 MiB, `memory.peak` 3,448 MiB | The same counts, `passed`, in 120.6 s with 1,976 MiB, `memory.peak` 2,089 MiB | Passed, in 187 s in all |
+
+In the third and fourth runs the slow kernel rechecked every item of the cache, and none rests on an axiom, so none of
+the 15,000 claims does. `tests/check-vectors.sh` shows each step run in order with the arguments it must have, the recheck given
+links to the cache's files and no copy, and each way the command fails, with stubs in place of the vectors, the build,
+the container and the judge, whose own tests are in `verify/vectors`.
 
 ## False proofs
 
@@ -414,8 +426,9 @@ experiment, which made two with an earlier header of the same patch and another 
 
 ## What is not covered
 
-- RQ-VER-017 asks that the slow kernel recheck every published verdict. This folder gives the means and has used it
-  on two theorems; nothing yet publishes verdicts or checks that each was rechecked.
+- RQ-VER-017 asks that the slow kernel recheck every published verdict. This folder gives the means, has used it on
+  two theorems, and `check-vectors` uses it on the whole cache of every conformance run; nothing yet publishes other
+  verdicts or checks that each was rechecked.
 - The channel manifest of the Rust toolchain is trusted as static.rust-lang.org serves it, over HTTPS.
 - All five builds ran on the same machine, for linux/arm64. A build on another machine, or on x86-64 Linux, where
   AnTT is mainly tested, has not been tried.
