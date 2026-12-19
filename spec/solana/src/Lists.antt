@@ -1,0 +1,53 @@
+-- A list of buffers in memory, as `finish` and `invoke` read the input's statics from the layout (ADR-0011): for each,
+-- a pointer and then its size, each a 64-bit word. Rattle's `IsList` (rattle/logic/specs/src/SystemCalls.antt, lines
+-- 334 to 341) states the same form, and `buffers_in` reads it with the same decoders, so a proof can meet it.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌
+from RattleDenotation.Platform use Buffer, Footprint
+from RattleIntegers.Integer use pos
+from RattleLanguage.Bytes use Bytes, from_offset, read_number
+from RattleLanguage.Layout.Scalars use pointer_layout
+from RattleLanguage.Options use bind
+from RattleLanguage.Syntax use u32, u64
+from RattleLanguage.Target use word_bytes
+from RattleLanguage.Value use Pointer, Value, int, ptr
+from RattleSpecs.SystemCalls use footprint_with, list_at
+from RattleStatements.Linking.Bare {0} use no_buffer
+from Solana.Target use solana
+from std.Bool use false
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+
+abbrev pub as_pointer : Value → Option Pointer
+as_pointer (ptr p) = some p
+as_pointer _ = none
+
+-- The pointer at the start of `bytes`, as Rattle decodes one on Solana's target.
+abbrev pub pointer_in : Bytes → Option Pointer
+pointer_in bytes = bind ((pointer_layout solana 0).decode bytes) as_pointer
+
+-- The 64-bit word at the start of `bytes`.
+abbrev pub word_in : Bytes → Option ℕ
+word_in bytes = read_number solana.endianness (word_bytes solana) bytes
+
+-- The first `count` buffers of a list.
+abbrev pub buffers_in : (count : ℕ) → Bytes → Option (List Buffer)
+buffers_in zero _ = some []
+buffers_in (suc count) list =
+    bind (pointer_in list) λ start.
+      bind (word_in (from_offset (word_bytes solana) list)) λ size.
+        bind (buffers_in count (from_offset (2 * word_bytes solana) list)) λ rest.
+          some (record { start = start; size = size } ∷ rest)
+
+-- ---- A call that sends a list, in the form of Rattle's `takes_buffers false at_cursor`, Linux's `writev`: a
+-- descriptor, the list's start and its length. Solana's row carries the descriptor in the request and reads nothing of
+-- it, since Rattle's form asks for one.
+
+abbrev pub sent_list : (header : Bytes) → List Value → Buffer
+sent_list _ [ _, ptr start, int _ (pos count) ] = list_at solana start count
+sent_list _ _ = no_buffer
+
+abbrev pub sent_list_footprint : (list : Bytes) → List Value → Option Footprint
+sent_list_footprint list [ int u32 (pos descriptor), ptr _, int u64 (pos count) ] =
+    bind (buffers_in count list) λ buffers. some (footprint_with false descriptor [] buffers)
+sent_list_footprint _ _ = none

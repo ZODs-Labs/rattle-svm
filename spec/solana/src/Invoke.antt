@@ -1,0 +1,282 @@
+-- What `invoke`, a call to another program, sends, fills and may answer (ADR-0005, as ADR-0011 amends it): the metas,
+-- instruction data, signer seeds and layout, and each static of the input, which it reads from the layout and fills.
+-- spec/solana/README.md, The calls, names each rule's source.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌
+from RattleDenotation.Platform use Buffer, Exchange, Footprint
+from RattleIntegers.Integer use negsuc, pos
+from RattleLanguage.Bytes use Bytes, from_offset
+from RattleLanguage.Options use all, any, bind, only_if, without
+from RattleLanguage.Syntax use u32, u64
+from RattleLanguage.Value use Pointer, Value, int, ptr
+from RattleSpecs.SystemCalls use list_at
+from RattleStatements.Linking.Bare {0} use no_buffer
+from Solana.Input use key_bytes, most_data_bytes, most_instruction_bytes, most_places
+from Solana.Lists use buffers_in, word_in
+from Solana.Loader use le_value
+from Solana.Serialization use room_to_grow
+from Solana.Target use solana
+from native.Bool use eqb, leb, ltb
+from native.List use drop, get_or, length, take
+from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
+from std.List use List, [], map, ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+
+-- ---- Agave's limits on signer seeds
+
+-- `MAX_SIGNERS`: the most sets of seeds that one call may sign with.
+abbrev pub most_signers : ℕ
+most_signers = 16
+
+-- `MAX_SEEDS`: the most seeds in one set.
+abbrev pub most_seeds : ℕ
+most_seeds = 16
+
+-- `MAX_SEED_LEN`: the most bytes in one seed.
+abbrev pub longest_seed : ℕ
+longest_seed = 32
+
+-- ---- The layout as the request shows it (ADR-0011, details section 5), little-endian 64-bit words: the number of
+-- the input's statics, the number of places, a pointer and a size for each static, then seven words for each place.
+
+abbrev pub word_at : (layout : List ℕ) (index : ℕ) → ℕ
+word_at layout index = le_value (take 8 (drop (8 * index) layout))
+
+abbrev pub statics_in : (layout : List ℕ) → ℕ
+statics_in layout = word_at layout 0
+
+abbrev pub places_in : (layout : List ℕ) → ℕ
+places_in layout = word_at layout 1
+
+-- The size of a layout of `statics` statics and `places` places.
+abbrev pub layout_bytes : (statics places : ℕ) → ℕ
+layout_bytes statics places = 16 + 16 * statics + 56 * places
+
+-- Where a place's fields lie, as the layout points to them: its entry, key, owner, lamports, data's size and data, and
+-- its data's size when the instruction began. A repeated place has its first place's.
+pub record Place : Type 0 where
+  pub entry : ℕ
+  pub key : ℕ
+  pub owner : ℕ
+  pub lamports : ℕ
+  pub size : ℕ
+  pub data_start : ℕ
+  pub original_size : ℕ
+
+abbrev pub place_of : (layout : List ℕ) (position : ℕ) → Place
+place_of layout position =
+    let field = λ (n : ℕ). word_at layout (2 + 2 * statics_in layout + 7 * position + n) in
+    record {
+      entry = field 0;
+      key = field 1;
+      owner = field 2;
+      lamports = field 3;
+      size = field 4;
+      data_start = field 5;
+      original_size = field 6;
+    }
+
+-- A static of the input as a request or a reply shows it: where the layout says it starts, and its bytes.
+pub record Held : Type 0 where
+  pub start : ℕ
+  pub bytes : List ℕ
+
+abbrev pub held_from : (layout : List ℕ) (index : ℕ) → List (List ℕ) → List Held
+held_from _ _ [] = []
+held_from layout index (bytes ∷ rest) =
+    record { start = word_at layout (2 + 2 * index); bytes = bytes } ∷ held_from layout (suc index) rest
+
+abbrev pub held_in : (layout : List ℕ) → List (List ℕ) → List Held
+held_in layout statics = held_from layout 0 statics
+
+-- The byte at `address`, from the first static that holds it, or 0 if none does.
+abbrev pub byte_at : List Held → (address : ℕ) → ℕ
+byte_at [] _ = 0
+byte_at (one ∷ rest) address =
+    cond (leb one.start address && ltb address (one.start + length one.bytes))
+      (get_or one.bytes (address - one.start) 0)
+      (byte_at rest address)
+
+abbrev pub bytes_at : List Held → (address size : ℕ) → List ℕ
+bytes_at _ _ zero = []
+bytes_at held address (suc size) = byte_at held address ∷ bytes_at held (suc address) size
+
+-- The little-endian number of `size` bytes from `address`.
+abbrev pub number_at : List Held → (address size : ℕ) → ℕ
+number_at _ _ zero = 0
+number_at held address (suc size) = byte_at held address + 256 * number_at held (suc address) size
+
+-- ---- The callee's accounts, four bytes each: a place as a `u16`, then the writable and signer flags, as Agave's
+-- `SolAccountMetaV2` has them
+
+pub record Meta : Type 0 where
+  pub position : ℕ
+  pub is_writable : ℕ
+  pub is_signer : ℕ
+
+abbrev pub metas_in : (bytes : List ℕ) → List Meta
+metas_in (low ∷ high ∷ writable ∷ signer ∷ rest) =
+    record { position = low + 256 * high; is_writable = writable; is_signer = signer } ∷ metas_in rest
+metas_in _ = []
+
+abbrev pub is_meta : (places : ℕ) → Meta → Bool
+is_meta places it = leb it.is_writable 1 && leb it.is_signer 1 && ltb it.position places
+
+abbrev pub places_of : (layout : List ℕ) → List Meta → List Place
+places_of layout = map λ (it : Meta). place_of layout it.position
+
+-- ---- Signer seeds, one flat buffer: a count of signers, then for each a count of seeds, then each seed's size and
+-- bytes
+
+abbrev pub after_seeds : (count : ℕ) (bytes : List ℕ) → Option (List ℕ)
+after_seeds zero bytes = some bytes
+after_seeds (suc _) [] = none
+after_seeds (suc count) (size ∷ rest) =
+    cond (leb size longest_seed && leb size (length rest)) (after_seeds count (drop size rest)) none
+
+abbrev pub after_signers : (count : ℕ) (bytes : List ℕ) → Option (List ℕ)
+after_signers zero bytes = some bytes
+after_signers (suc _) [] = none
+after_signers (suc count) (seeds ∷ rest) =
+    cond (leb seeds most_seeds) (bind (after_seeds seeds rest) λ left. after_signers count left) none
+
+abbrev pub are_seeds : (bytes : List ℕ) → Bool
+are_seeds [] = false
+are_seeds (signers ∷ rest) =
+    leb signers most_signers && elim (after_signers signers rest) [ some [] ↦ true | _ ↦ false ]
+
+-- Two different entries named in one call show different keys, so no two of them name one account. An entry's key
+-- may still not be its own: Agave finds an account by the key it reads, so a claim reads keys from the request.
+abbrev pub keys_apart : List Held → List Place → Bool
+keys_apart _ [] = true
+keys_apart held (first ∷ rest) =
+    all
+      (λ (other : Place).
+        eqb other.entry first.entry
+        || not (eqb (number_at held other.key key_bytes) (number_at held first.key key_bytes)))
+      rest
+    && keys_apart held rest
+
+-- ---- What the call reads and sends
+
+abbrev pub buffer_of : Pointer → (size : ℕ) → Buffer
+buffer_of start size = record { start = start; size = size }
+
+abbrev pub past : Pointer → (offset : ℕ) → Pointer
+past p offset = record p { address = p.address + offset }
+
+-- The callee program's place; a pointer and a size for each of the metas, the instruction data, the seeds and the
+-- layout. The call first loads the layout's two counts, then the list of the input's statics that follows them.
+abbrev pub layout_counts : List Value → Buffer
+layout_counts [ _, _, _, _, _, _, _, ptr layout, _ ] = buffer_of layout 16
+layout_counts _ = no_buffer
+
+abbrev pub statics_list : (header : Bytes) → List Value → Buffer
+statics_list header [ _, _, _, _, _, _, _, ptr layout, _ ] =
+    elim (word_in header) [ some count ↦ list_at solana (past layout 16) count | none ↦ no_buffer ]
+statics_list _ _ = no_buffer
+
+-- It sends the metas, the instruction data, the seeds, the layout and each static of the input, and fills each static
+-- of the input. The program's place lies among the places, and the layout's size is that of its counts.
+abbrev pub invoke_footprint : (header list : Bytes) → List Value → Option Footprint
+invoke_footprint header list
+    [ int u32 (pos program), ptr metas, int u64 (pos metas_size), ptr instruction, int u64 (pos instruction_size),
+      ptr seeds, int u64 (pos seeds_size), ptr layout, int u64 (pos layout_size) ] =
+    bind (word_in header) λ count.
+      bind (word_in (from_offset 8 header)) λ places.
+        bind (buffers_in count list) λ statics.
+          only_if (ltb program places && eqb layout_size (layout_bytes count places)) (record {
+            arguments =
+                [ program, metas_size, instruction_size, seeds_size, layout_size ]
+                ++ map (λ (it : Buffer). it.size) statics;
+            sent =
+                [ buffer_of metas metas_size, buffer_of instruction instruction_size, buffer_of seeds seeds_size,
+                  buffer_of layout layout_size ]
+                ++ statics;
+            filled = statics;
+          })
+invoke_footprint _ _ _ = none
+
+-- What the program has to get right of what it sends, or the call is undefined. Agave refuses bad flags, too many
+-- metas or bytes and bad seeds, and reads every named key, but never sees the layout or the places and never checks
+-- that the keys are distinct.
+abbrev pub accepts_invoke : (sent : List (List ℕ)) → Bool
+accepts_invoke (metas ∷ instruction ∷ seeds ∷ layout ∷ statics) =
+    let named = metas_in metas in
+    eqb (length metas % 4) 0
+    && leb (length named) most_places
+    && all (is_meta (places_in layout)) named
+    && leb (length instruction) most_instruction_bytes
+    && are_seeds seeds
+    && keys_apart (held_in layout statics) (places_of layout named)
+accepts_invoke _ = false
+
+-- ---- What the reply may change
+
+abbrev pub is_between : (low high address : ℕ) → Bool
+is_between low high address = leb low address && ltb address high
+
+-- The owner, lamports, data's size and data of an account that the callee may write, the data at its size when the
+-- instruction began: a store past it is undefined (ADR-0011).
+abbrev pub is_writable_part : Place → (address : ℕ) → Bool
+is_writable_part it address =
+    is_between it.owner (it.owner + key_bytes) address
+    || is_between it.lamports (it.lamports + 8) address
+    || is_between it.size (it.size + 8) address
+    || is_between it.data_start (it.data_start + it.original_size) address
+
+-- The data of a named account past its size as the request sent it. Agave may zero it or map the callee's buffer.
+abbrev pub is_spare_part : List Held → Place → (address : ℕ) → Bool
+is_spare_part older it address =
+    is_between (it.data_start + number_at older it.size 8) (it.data_start + it.original_size) address
+
+-- Two lists of one length that agree at each address from `address` on where `may_differ` is false.
+abbrev pub agree_except : (may_differ : ℕ → Bool) (address : ℕ) (older newer : List ℕ) → Bool
+agree_except _ _ [] [] = true
+agree_except may_differ address (a ∷ older) (b ∷ newer) =
+    (eqb a b || may_differ address) && agree_except may_differ (suc address) older newer
+agree_except _ _ _ _ = false
+
+-- Each static that the request sent agrees with what the reply filled it with.
+abbrev pub statics_agree : (may_differ : ℕ → Bool) → List Held → (received : List (List ℕ)) → Bool
+statics_agree _ [] [] = true
+statics_agree may_differ (one ∷ rest) (newer ∷ others) =
+    agree_except may_differ one.start one.bytes newer && statics_agree may_differ rest others
+statics_agree _ _ _ = false
+
+-- A size that the call changed stays within the account's room. Agave writes back no size that it leaves alone.
+abbrev pub size_fits : (older newer : List Held) → Place → Bool
+size_fits older newer it =
+    let before = number_at older it.size 8 in
+    let size = number_at newer it.size 8 in
+    eqb size before || (leb size (it.original_size + room_to_grow) && leb size most_data_bytes)
+
+-- The reply changes only the writable parts of accounts that some meta makes writable, and the spare data of named
+-- accounts, and each changed size stays within its account's room.
+abbrev pub is_written_back : (sent received : List (List ℕ)) → Bool
+is_written_back (metas ∷ _ ∷ _ ∷ layout ∷ statics) received =
+    let older = held_in layout statics in
+    let newer = held_in layout received in
+    let named = places_of layout (metas_in metas) in
+    let writable = places_of layout (without (λ (it : Meta). eqb it.is_writable 0) (metas_in metas)) in
+    let may_differ : ℕ → Bool = λ address.
+      any (λ (it : Place). is_writable_part it address) writable
+      || any (λ (it : Place). is_spare_part older it address) named in
+    statics_agree may_differ older received && all (size_fits older newer) writable
+is_written_back _ _ = false
+
+-- A success answers 0 and writes back what `is_written_back` allows. A failed call never replies. The error that
+-- fills nothing is the reply that every row has to allow, and no validator gives it.
+abbrev pub invoke_allows : Exchange → Bool
+invoke_allows call = elim call.result [
+  | pos code ↦ eqb code 0 && is_written_back call.request.sent call.received
+  | negsuc code ↦ eqb code 0 && eqb (length call.received) 0
+]
+
+-- The program an invoke calls: the key that the request's statics show at the program's place.
+abbrev pub callee_of : Exchange → List ℕ
+callee_of call = elim call.request.sent [
+  | _ ∷ _ ∷ _ ∷ layout ∷ statics ↦
+      bytes_at (held_in layout statics) (place_of layout (get_or call.request.arguments 0 0)).key key_bytes
+  | _ ↦ []
+]
