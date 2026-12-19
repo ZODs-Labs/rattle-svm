@@ -29,7 +29,8 @@ that limiter, with a deadline.
 | Reads every serialization vector, or refuses it with a reason, and prints the counts | `cargo run --locked -p vectors --bin read-vectors -- "$RATTLE_SVM_VECTORS/test-vectors/stable/vm_serialization/fixtures"` | `verify/` |
 | Prints, for each serialization vector that the reader reads, the name of its case module, how many declarations seam S7 fixes for it, and its claims | `cargo run --locked -p vectors --bin read-vectors -- --declarations "$RATTLE_SVM_VECTORS/test-vectors/stable/vm_serialization/fixtures"` | `verify/` |
 | Writes each serialization vector that the reader reads as a case of seam S7, into a new folder outside every repository, and prints each refusal and the counts | `cargo run --locked -p vectors --bin write-cases -- "$RATTLE_SVM_VECTORS/test-vectors/stable/vm_serialization/fixtures" <new folder>` | `verify/`. `toolchain/check-vectors` runs it and removes the folder |
-| Tests the reader and the writer, their runs over the pinned vectors included | `cargo test --locked -p vectors -- --include-ignored` | `verify/`, with `RATTLE_SVM_VECTORS` set |
+| Judges a conformance run: AnTT's report against the reader's declarations and the known refusals, giving the recheck's plan, and then the slow kernel's lines for that plan | `cargo run --locked -p vectors --bin judge-cases -- report <declarations> <report> <known refusals>`, then `… -- recheck <declarations> <report> <known refusals> <kernel output>...` | `verify/`. `toolchain/check-vectors` runs it |
+| Tests the reader, the writer and the judge, the runs over the pinned vectors included | `cargo test --locked -p vectors -- --include-ignored` | `verify/`, with `RATTLE_SVM_VECTORS` set |
 
 Both are short POSIX `sh` wrappers around the Rust workspace in `tools/`, built with `--locked`.
 

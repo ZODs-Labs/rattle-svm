@@ -14,6 +14,10 @@ path = "src/main.rs"
 name = "write-cases"
 path = "src/bin/write-cases.rs"
 
+[[bin]]
+name = "judge-cases"
+path = "src/bin/judge-cases.rs"
+
 [dependencies]
 serde_json.workspace = true
 sha2.workspace = true

@@ -7,7 +7,7 @@ code from the rest of the repository.
 |---|---|
 | `runner` | The Runner port and the trace format (`docs/seams/trace.md`): what a run is given, what it returns, and how both are written and read |
 | `litesvm-runner` | The first adapter of the port: runs programs in LiteSVM, as ADR-0006 decides, and the `simulate` command |
-| `vectors` | The port through which `verify/` reads the conformance vectors of the `vm_serialization` harness, decoded by hand as ADR-0007 decides; the `read-vectors` and `write-cases` commands. `vectors/fetch` fetches the vectors (`docs/vectors.md`) |
+| `vectors` | The port through which `verify/` reads the conformance vectors of the `vm_serialization` harness, decoded by hand as ADR-0007 decides; the `read-vectors`, `write-cases` and `judge-cases` commands. `vectors/fetch` fetches the vectors (`docs/vectors.md`) |
 
 ## The `simulate` command
 
@@ -86,3 +86,15 @@ vector that it refused was refused, then how many vectors it found, how many cas
 It exits with status 1, having made nothing, when it cannot list the folder of vectors or makes no folder, and removes
 the folder when a later write fails. `toolchain/check-vectors` runs it into a folder of its own and removes that.
 
+## The `judge-cases` command
+
+```
+cargo run --locked -p vectors --bin judge-cases -- report <declarations> <report> <known refusals>
+cargo run --locked -p vectors --bin judge-cases -- recheck <declarations> <report> <known refusals> <kernel output>...
+```
+
+It decides the verdict of `toolchain/check-vectors` from text: `read-vectors --declarations`, AnTT's report of the
+cases, `vectors/known-refusals` and what the slow kernel printed. `report` judges the report and prints the recheck's
+plan, a line `module-in-part <module>` for each module that the recheck leaves out and `claim <claim>` for each claim to
+show; `recheck` judges the slow kernel's lines for that plan and prints what the run checked. Either exits with status
+1, saying each reason, when the run fails. It reads JSON with `serde_json` and hashes with `sha2` (ADR-0013).
