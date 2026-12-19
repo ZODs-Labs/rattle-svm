@@ -8,6 +8,11 @@ code from the rest of the repository.
 | `runner` | The Runner port and the trace format (`docs/seams/trace.md`): what a run is given, what it returns, and how both are written and read |
 | `litesvm-runner` | The first adapter of the port: runs programs in LiteSVM, as ADR-0006 decides, and the `simulate` command |
 | `vectors` | The port through which `verify/` reads the conformance vectors of the `vm_serialization` harness, decoded by hand as ADR-0007 decides; the `read-vectors`, `write-cases` and `judge-cases` commands. `vectors/fetch` fetches the vectors (`docs/vectors.md`) |
+| `bench` | The benchmark of ADR-0018: the specs and their benchmark cases in `bench/specs/`, the gate, and the `bench` command, which runs entrants' programs on the runner and records what it measured (`docs/bench.md`). `bench/fetch` fetches the entrants and `bench/build` builds them |
+| `bench/mollusk` | The `cross-check` command: runs one measured entry of each group in Mollusk's bencher, on the same Agave crates as the runner, and compares compute units (`docs/bench.md`) |
+
+`fetch` fetches the repositories a pins file names, each at its commit, and refuses any whose files differ from its
+tree hash. `vectors/fetch` and `bench/fetch` call it with their own pins.
 
 ## The `simulate` command
 
