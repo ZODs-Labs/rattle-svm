@@ -9,6 +9,7 @@ mod elf;
 mod entrant;
 mod files;
 mod gate;
+mod manifest;
 mod program;
 mod record;
 mod run;
@@ -21,6 +22,7 @@ pub use elf::{ElfError, SbpfVersion};
 pub use entrant::{ENTRANTS, Encoding, Entrant, Entry};
 pub use files::{FileError, MOST_FILE_BYTES, read_file, read_text};
 pub use gate::{Miss, judge};
+pub use manifest::{Manifest, ManifestError, read_manifest};
 pub use program::{Group, PROGRAM_KEY, Program};
 pub use record::{
     AGAVE_RELEASE, EntryRecord, EntryResult, Pin, Record, Runtime, read_pins, record_json,
