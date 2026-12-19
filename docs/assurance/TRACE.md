@@ -93,10 +93,11 @@ Nothing that a reference or a function pointer can name shall be placed at addre
 `spec/solana/` shall give Rattle's `IsVerified` a target, limits, a system-call table and a loader for Solana, and AnTT shall check them with no axiom and no hole.
 
 - Parent: —
-- Children: RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-007, RQ-PLAT-012, RQ-PLAT-014
+- Children: RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-007, RQ-PLAT-012, RQ-PLAT-014, RQ-PLAT-019, RQ-PLAT-020, RQ-PLAT-021, RQ-PLAT-022
 - Hazards: HZ-2
 - Tests and proofs: —
-- Commits: —
+- Commits:
+  - c22df7fda5f7 spec(solana): state Solana's target as Rattle's IsVerified takes it
 - Nonconformances: —
 
 ### RQ-PLAT-002
@@ -106,19 +107,39 @@ The Solana target shall have 64-bit pointers, little-endian byte order and syste
 - Parent: RQ-PLAT-001
 - Children: —
 - Hazards: HZ-2
-- Tests and proofs: —
-- Commits: —
+- Tests and proofs:
+  - spec/solana/tests/src/Target.antt::allows_system_calls
+  - spec/solana/tests/src/Target.antt::big_endian_is_refused
+  - spec/solana/tests/src/Target.antt::has_64_bit_pointers
+  - spec/solana/tests/src/Target.antt::has_no_mapping
+  - spec/solana/tests/src/Target.antt::has_no_thread_locals
+  - spec/solana/tests/src/Target.antt::has_no_threads
+  - spec/solana/tests/src/Target.antt::is_little_endian
+  - spec/solana/tests/src/Target.antt::mapping_is_refused
+  - spec/solana/tests/src/Target.antt::no_system_calls_is_refused
+  - spec/solana/tests/src/Target.antt::pointers_of_32_bits_are_refused
+  - spec/solana/tests/src/Target.antt::thread_locals_are_refused
+  - spec/solana/tests/src/Target.antt::threads_are_refused
+- Commits:
+  - c22df7fda5f7 spec(solana): state Solana's target as Rattle's IsVerified takes it
+  - dba7edbb76b3 test(solana): pin each value of the Solana target by evaluation
+  - d598fbfda0bf test(solana): refuse a Solana target aligned to 16 or with threads
+  - d698f29679e1 docs(assurance): require each value of the Solana target
+  - aea34d1a7254 docs(assurance): trust the Solana target and what it rests on
 - Nonconformances: —
 
 ### RQ-PLAT-003
 
-Every value of the Solana target, and every rule of its loader and system-call table, shall name its source in Agave or in Solana's VM crate at a pinned commit.
+Every value of the Solana target, and every rule of its loader and system-call table, shall name its source at a pinned commit, in Agave, Solana's VM crate, Solana's Rust toolchain or Rattle, and the ADR that decided it where one did. A value that no source fixes shall be stated as open, with the condition it is chosen to meet.
 
 - Parent: RQ-PLAT-001
 - Children: —
 - Hazards: HZ-2
 - Tests and proofs: —
-- Commits: —
+- Commits:
+  - c22df7fda5f7 spec(solana): state Solana's target as Rattle's IsVerified takes it
+  - d698f29679e1 docs(assurance): require each value of the Solana target
+  - aea34d1a7254 docs(assurance): trust the Solana target and what it rests on
 - Nonconformances: —
 
 ### RQ-PLAT-004
@@ -292,6 +313,69 @@ The Solana loader shall serialize the invoked program's own account as read-only
 - Commits:
   - 6699c58b83d5 feat(vectors): lay out a case as Agave's source does, rule by rule
   - 12b82afe791a docs(assurance): record what the vector fetch and reader require
+- Nonconformances: —
+
+### RQ-PLAT-019
+
+The Solana target shall align a pointer to 8 bytes, and an integer to the smaller of its size and 8 bytes.
+
+- Parent: RQ-PLAT-001
+- Children: —
+- Hazards: HZ-1, HZ-2
+- Tests and proofs:
+  - spec/solana/tests/src/Target.antt::a_u128_aligned_to_16_is_refused
+  - spec/solana/tests/src/Target.antt::aligns_a_u128_to_8
+  - spec/solana/tests/src/Target.antt::aligns_integers_to_8
+  - spec/solana/tests/src/Target.antt::aligns_pointers_to_8
+  - spec/solana/tests/src/Target.antt::integers_aligned_to_16_are_refused
+  - spec/solana/tests/src/Target.antt::pointers_aligned_to_4_are_refused
+- Commits:
+  - d698f29679e1 docs(assurance): require each value of the Solana target
+- Nonconformances: —
+
+### RQ-PLAT-020
+
+The Solana target shall take 8 bytes as the widest atomic that is one instruction, and count no fetch as one instruction beyond the adding and subtracting that Rattle counts on every target.
+
+- Parent: RQ-PLAT-001
+- Children: —
+- Hazards: HZ-1
+- Tests and proofs:
+  - spec/solana/tests/src/Target.antt::a_fetch_is_refused
+  - spec/solana/tests/src/Target.antt::atomics_of_4_bytes_are_refused
+  - spec/solana/tests/src/Target.antt::fetches_nothing
+  - spec/solana/tests/src/Target.antt::has_8_byte_atomics
+- Commits:
+  - d698f29679e1 docs(assurance): require each value of the Solana target
+- Nonconformances: —
+
+### RQ-PLAT-021
+
+The Solana target shall give 4,096 bytes as its page size.
+
+- Parent: RQ-PLAT-001
+- Children: —
+- Hazards: HZ-2
+- Tests and proofs:
+  - spec/solana/tests/src/Target.antt::has_4096_byte_pages
+  - spec/solana/tests/src/Target.antt::pages_of_16384_bytes_are_refused
+- Commits:
+  - d698f29679e1 docs(assurance): require each value of the Solana target
+- Nonconformances: —
+
+### RQ-PLAT-022
+
+The Solana target shall meet every condition that Rattle's logic asks of a target, and facts 0 and 1, which every function asks of its host.
+
+- Parent: RQ-PLAT-001
+- Children: —
+- Hazards: HZ-1
+- Tests and proofs:
+  - spec/solana/tests/src/Target.antt::is_a_valid_target
+  - spec/solana/tests/src/Target.antt::supports_atomic_pointers
+  - spec/solana/tests/src/Target.antt::supports_every_function
+- Commits:
+  - d698f29679e1 docs(assurance): require each value of the Solana target
 - Nonconformances: —
 
 ### RQ-PLAT-023
@@ -813,7 +897,7 @@ The toolchain build shall fetch only what is pinned: the container image by dige
 The built AnTT shall refuse each proof in a kept set of known false proofs.
 
 - Parent: RQ-VER-011
-- Children: —
+- Children: RQ-VER-059
 - Hazards: HZ-5
 - Tests and proofs:
   - toolchain/tests/false-proofs/axiom-not-allowed/refused/src/Lib.antt::axiom
@@ -828,6 +912,7 @@ The built AnTT shall refuse each proof in a kept set of known false proofs.
   - 9b780854d77a test(toolchain): keep false proofs that the checker must refuse
   - 0146db7a2e67 docs(toolchain): record the cost and verdicts of two clean builds
   - 6b49e38571b1 docs(assurance): record the toolchain's controls and the faults found
+  - dfc344448f53 feat(toolchain): check a project's refused cases by their reasons
 - Nonconformances: —
 
 ### RQ-VER-015
@@ -1489,6 +1574,33 @@ The vector fetch shall run git without a graft file, replace refs, the system an
   - 02262c873d9b docs(assurance): record that the vector fetch reads no graft file
 - Nonconformances: NC-011
 
+### RQ-VER-059
+
+`toolchain/check-cases` shall fail unless an AnTT project and its tests are accepted and each case below it is refused, with status 1, for the words in its reason, beside a harmless twin that is accepted. It shall refuse a case whose reason is missing or empty, and print the number of cases it found.
+
+- Parent: RQ-VER-014
+- Children: —
+- Hazards: HZ-5, HZ-6
+- Tests and proofs:
+  - toolchain/tests/check-cases.sh::a case with no twin fails
+  - toolchain/tests/check-cases.sh::a folder that does not exist is refused
+  - toolchain/tests/check-cases.sh::a folder with nothing to check is refused
+  - toolchain/tests/check-cases.sh::a harmless twin that antt refuses fails
+  - toolchain/tests/check-cases.sh::a project that antt refuses fails
+  - toolchain/tests/check-cases.sh::a project, its tests and a case that all behave pass
+  - toolchain/tests/check-cases.sh::a refused project that antt accepts fails
+  - toolchain/tests/check-cases.sh::a refused project that meets a limit, status 3, fails, as a limit is no refusal
+  - toolchain/tests/check-cases.sh::a refused project that prints other words than its reason fails
+  - toolchain/tests/check-cases.sh::a refused/ and twin/ with no reason beside them are refused
+  - toolchain/tests/check-cases.sh::a twin/ with no reason beside it is refused
+  - toolchain/tests/check-cases.sh::an empty reason is refused
+  - toolchain/tests/check-cases.sh::it prints how many cases it found
+  - toolchain/tests/check-cases.sh::no FOLDER is a usage error
+  - toolchain/tests/check-cases.sh::tests that antt refuses fail
+- Commits:
+  - 125dc69e0b2f docs(assurance): require check-cases to refuse each case for its reason
+- Nonconformances: —
+
 ### RQ-VER-060
 
 The conformance command shall write a case for every vector that the reader reads, check every case with AnTT into an empty cache of its own, and recheck that cache with the slow kernel. It shall fail unless the reader's counts equal those recorded for the pinned vectors, the report's modules, admitted declarations and files that are no modules match the reader's counts, and the refused (vector, claim) pairs, each with the digest of its message, equal the list of known refusals in `verify/`.
@@ -1519,13 +1631,13 @@ The case writer shall write only into new folders outside every repository, and 
 
 Compiled code does something its source does not, and funds move
 
-- Requirements: RQ-COMP-001, RQ-COMP-002, RQ-COMP-003, RQ-COMP-004, RQ-COMP-005, RQ-COMP-006, RQ-COMP-007, RQ-PLAT-011, RQ-VER-001, RQ-VER-002, RQ-VER-003, RQ-VER-004, RQ-VER-007, RQ-VER-010, RQ-VER-018, RQ-VER-019, RQ-VER-020, RQ-VER-021, RQ-VER-022, RQ-VER-026, RQ-VER-027, RQ-VER-040, RQ-VER-041, RQ-VER-044, RQ-VER-050, RQ-VER-052, RQ-VER-053
+- Requirements: RQ-COMP-001, RQ-COMP-002, RQ-COMP-003, RQ-COMP-004, RQ-COMP-005, RQ-COMP-006, RQ-COMP-007, RQ-PLAT-011, RQ-PLAT-019, RQ-PLAT-020, RQ-PLAT-022, RQ-VER-001, RQ-VER-002, RQ-VER-003, RQ-VER-004, RQ-VER-007, RQ-VER-010, RQ-VER-018, RQ-VER-019, RQ-VER-020, RQ-VER-021, RQ-VER-022, RQ-VER-026, RQ-VER-027, RQ-VER-040, RQ-VER-041, RQ-VER-044, RQ-VER-050, RQ-VER-052, RQ-VER-053
 
 ### HZ-2
 
 A guarantee is true of our model and false of Solana
 
-- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-060
+- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-060
 
 ### HZ-3
 
@@ -1543,13 +1655,13 @@ The deployed bytes are not the bytes that were proved
 
 The proof checker accepts a false proof
 
-- Requirements: RQ-VER-011, RQ-VER-014, RQ-VER-015, RQ-VER-016, RQ-VER-017, RQ-VER-048, RQ-VER-055, RQ-VER-060
+- Requirements: RQ-VER-011, RQ-VER-014, RQ-VER-015, RQ-VER-016, RQ-VER-017, RQ-VER-048, RQ-VER-055, RQ-VER-059, RQ-VER-060
 
 ### HZ-6
 
 A reader understands a guarantee to say more than it does
 
-- Requirements: RQ-PLAT-007, RQ-PLAT-009, RQ-VER-001, RQ-VER-005, RQ-VER-006, RQ-VER-008, RQ-VER-010, RQ-VER-049, RQ-VER-053
+- Requirements: RQ-PLAT-007, RQ-PLAT-009, RQ-VER-001, RQ-VER-005, RQ-VER-006, RQ-VER-008, RQ-VER-010, RQ-VER-049, RQ-VER-053, RQ-VER-059
 
 ### HZ-7
 
