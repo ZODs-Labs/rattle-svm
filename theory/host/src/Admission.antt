@@ -8,7 +8,7 @@ from RattleLanguage.Bytes use Range, end_of, range
 from RattleLanguage.Layout use Layout
 from RattleLanguage.Layout.Scalars use int_layout, pointer_layout
 from RattleLanguage.Layout.Shapes use aggregate_layout, array_shape
-from RattleLanguage.Options use all, any, only_if, repeat
+from RattleLanguage.Options use all, any, repeat
 from RattleLanguage.Syntax use Static, StaticId, Ty, u64, u8
 from RattleLanguage.Target use Target, address_space, max_type_size, word_bytes
 from RattleLanguage.Types use Declarations, array_of, instantiate, scalar
@@ -89,10 +89,6 @@ either_true false b e = inr e
 cond_le : {A : Type 0} (f : A → ℕ) (b : Bool) (x y : A) (n : ℕ) → f x ≤ n → f y ≤ n → f (cond b x y) ≤ n
 cond_le f true x y n hx _ = hx
 cond_le f false x y n _ hy = hy
-
-only_if_true : {A : Type 0} (x : A) (b : Bool) → b ≡ true → only_if b x ≡ some x
-only_if_true x true _ = refl
-only_if_true x false e = absurd (false≢true e)
 
 -- ---- Allocating blocks after blocks that end before them
 
