@@ -1,6 +1,6 @@
 # ADR-0013: The conformance run is judged in Rust, reading JSON with `serde_json` and hashing with `sha2`
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 
