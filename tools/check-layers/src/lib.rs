@@ -18,26 +18,22 @@ mod cargo;
 mod imports;
 mod kinds;
 mod paths;
-mod table;
 mod toml;
 
 use std::collections::BTreeSet;
 
+use check::layers::{ARCHITECTURE, Layers, Row, read_layers};
 use check::paths::has_extension;
-use check::tracked::{Tracked, text_of};
+use check::tracked::Tracked;
 use check::{CannotRun, Finding, Location};
 
 use antt::{PROJECT_FILE, read_paths};
 use imports::{Import, judge_antt_path, judge_import, unjudged_imports};
 use kinds::unread_kind;
 use paths::{file_name, folder_of, is_within};
-use table::{Layers, Row};
 
 /// The name this check reports under.
 pub const CHECK: &str = "check-layers";
-
-/// The file that holds the dependency table.
-pub const ARCHITECTURE: &str = "docs/ARCHITECTURE.md";
 
 /// The name of a Cargo manifest.
 const CARGO_MANIFEST: &str = "Cargo.toml";
@@ -64,24 +60,6 @@ pub fn judge(files: &[Tracked]) -> Result<Vec<Finding>, CannotRun> {
     findings.extend(judge_antt(&layers, files)?);
     findings.extend(judge_unread_files(files));
     Ok(findings)
-}
-
-fn read_layers(files: &[Tracked]) -> Result<Layers, CannotRun> {
-    let text = text_of(files, ARCHITECTURE, || {
-        CannotRun::new(
-            format!("{ARCHITECTURE} is missing, so there is no dependency table to judge by"),
-            "Add it, with the table of Folder, Layer and May import under `## The dependency rule`",
-        )
-    })?;
-    Layers::parse(text).map_err(|error| {
-        CannotRun::new(
-            format!(
-                "{ARCHITECTURE}:{}: the dependency table cannot be read: {}",
-                error.line, error.problem
-            ),
-            "Write it as three columns, Folder, Layer and May import, one row per folder",
-        )
-    })
 }
 
 /// One finding for each folder that holds a tracked file and that no row covers.

@@ -1,7 +1,12 @@
 //! The dependency table of `docs/ARCHITECTURE.md`: each folder's layer and what it may import.
 
-use check::LineNumber;
-use check::rattle;
+use crate::LineNumber;
+use crate::rattle;
+use crate::report::CannotRun;
+use crate::tracked::{Tracked, text_of};
+
+/// The file that holds the dependency table.
+pub const ARCHITECTURE: &str = "docs/ARCHITECTURE.md";
 
 /// The heading the table stands under.
 const HEADING: &str = "## The dependency rule";
@@ -17,28 +22,51 @@ const RATTLE_PART: &str = "Rattle ";
 
 /// One row: a folder, ending in `/`, the folders of ours it may import, and the parts of Rattle.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Row {
-    pub(crate) folder: String,
+pub struct Row {
+    /// The folder, ending in `/`.
+    pub folder: String,
     may_import: Vec<String>,
     rattle_parts: Vec<rattle::Part>,
 }
 
 /// Every row of the table.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Layers {
+pub struct Layers {
     rows: Vec<Row>,
 }
 
 /// Why the table could not be read, at which line of `docs/ARCHITECTURE.md`.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct TableError {
-    pub(crate) line: LineNumber,
-    pub(crate) problem: String,
+struct TableError {
+    line: LineNumber,
+    problem: String,
+}
+
+/// The dependency table of the tracked [`ARCHITECTURE`].
+///
+/// # Errors
+/// When it is not tracked, or its table cannot be read.
+pub fn read_layers(files: &[Tracked]) -> Result<Layers, CannotRun> {
+    let text = text_of(files, ARCHITECTURE, || {
+        CannotRun::new(
+            format!("{ARCHITECTURE} is missing, so there is no dependency table to judge by"),
+            "Add it, with the table of Folder, Layer and May import under `## The dependency rule`",
+        )
+    })?;
+    Layers::parse(text).map_err(|error| {
+        CannotRun::new(
+            format!(
+                "{ARCHITECTURE}:{}: the dependency table cannot be read: {}",
+                error.line, error.problem
+            ),
+            "Write it as three columns, Folder, Layer and May import, one row per folder",
+        )
+    })
 }
 
 impl Layers {
     /// Reads the first table under the heading `## The dependency rule`.
-    pub(crate) fn parse(text: &str) -> Result<Self, TableError> {
+    fn parse(text: &str) -> Result<Self, TableError> {
         let lines: Vec<&str> = text.lines().collect();
         let heading = lines
             .iter()
@@ -67,7 +95,8 @@ impl Layers {
     }
 
     /// The row of the longest folder that holds `path`, a file or folder path from the root.
-    pub(crate) fn row_of(&self, path: &str) -> Option<&Row> {
+    #[must_use]
+    pub fn row_of(&self, path: &str) -> Option<&Row> {
         let path = if path.ends_with('/') {
             path.to_owned()
         } else {
@@ -81,13 +110,15 @@ impl Layers {
 
     /// Whether code of `importer`'s layer may import code of `target`'s layer: only its own, or one
     /// its row names. A row inside another's folder is a layer of its own, named or refused like any other.
-    pub(crate) fn allows(importer: &Row, target: &Row) -> bool {
+    #[must_use]
+    pub fn allows(importer: &Row, target: &Row) -> bool {
         importer.folder == target.folder || importer.may_import.contains(&target.folder)
     }
 
     /// Whether code of `importer`'s layer may read the files at `path` in the pinned Rattle
     /// checkout: only when its row names a part of Rattle that holds them.
-    pub(crate) fn allows_rattle(importer: &Row, path: &str) -> bool {
+    #[must_use]
+    pub fn allows_rattle(importer: &Row, path: &str) -> bool {
         importer.rattle_parts.iter().any(|part| part.holds(path))
     }
 

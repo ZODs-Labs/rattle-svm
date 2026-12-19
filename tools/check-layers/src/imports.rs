@@ -1,11 +1,11 @@
 //! The rule for one import: the folder it points into must have a row, and the importer's row must
 //! allow that row.
 
+use check::layers::{Layers, Row};
 use check::rattle::is_in_checkout;
 use check::{Finding, LineNumber, Location};
 
 use crate::paths::{Resolved, resolve};
-use crate::table::{Layers, Row};
 
 /// A path that a project file names as code that a folder uses.
 #[derive(Clone, Copy, Debug)]
