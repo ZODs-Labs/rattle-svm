@@ -95,7 +95,7 @@ a_program_that_is_no_account_is_refused = refl
 -- ---- Each bound, allowed at its value and refused past it
 
 -- As much instruction data as a call from another program may pass.
--- Verifies RQ-PLAT-005.
+-- Verifies RQ-PLAT-028.
 allows_10240_bytes_of_data : may_give (record given { instruction_data = repeat 10240 0 }) ≡ true
 allows_10240_bytes_of_data = refl
 
@@ -104,7 +104,7 @@ refuses_10241_bytes_of_data : may_give (record given { instruction_data = repeat
 refuses_10241_bytes_of_data = refl
 
 -- As many places as an instruction may have.
--- Verifies RQ-PLAT-005.
+-- Verifies RQ-PLAT-028.
 allows_255_places : may_give (record given { instruction_accounts = repeat 255 (place 1 true true) }) ≡ true
 allows_255_places = refl
 
@@ -113,13 +113,13 @@ refuses_256_places : may_give (record given { instruction_accounts = repeat 256 
 refuses_256_places = refl
 
 -- The largest balance.
--- Verifies RQ-PLAT-005.
+-- Verifies RQ-PLAT-028.
 allows_lamports_of_u64_max : may_give (with_second (account 2 1 18446744073709551615 [ 1, 2, 3 ])) ≡ true
 allows_lamports_of_u64_max = refl
 
 -- An account with as much data as any account may hold, for every such account, since a list of 10 MiB is too long
 -- to evaluate.
--- Verifies RQ-PLAT-005.
+-- Verifies RQ-PLAT-028.
 allows_10_mib_of_data : (a : Account) → is_key a.address ≡ true → is_key a.owner ≡ true → a.lamports < 2 ^ 64
     → length a.data_bytes ≡ 10485760 → are_bytes a.data_bytes ≡ true → is_account a ≡ true
 allows_10_mib_of_data a address owner lamports size bytes = grind

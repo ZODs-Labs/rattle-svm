@@ -37,7 +37,7 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | RQ-PLAT-015 | The counter's guarantee shall have a witness that the loader allows and on which the counter succeeds, and broken twins that each fail to prove. | RQ-PLAT-014 | HZ-3 | T2 | Proof, Test |
 | RQ-PLAT-016 | Each row of the Solana system-call table shall refuse every reply in a kept set of replies that no validator gives and that the row exists to refuse. | RQ-PLAT-013 | HZ-2 | T1 | Test |
 | RQ-PLAT-017 | Each system call that a crate may declare shall be proved to fit its row of the Solana system-call table. | RQ-PLAT-007 | HZ-2 | T2 | Proof |
-| RQ-PLAT-018 | The Solana loader shall serialize the invoked program's own account as read-only unless the upgradeable loader is present, and a repeated instruction account with the OR of its occurrences' signer and writable flags. | RQ-PLAT-005 | HZ-2 | T1 | Test |
+| RQ-PLAT-018 | The Solana loader shall serialize each place with the flags that the instruction gives it, allowing any flags that the places of one account share, the invoked program's own account writable among them; and `spec/solana` shall state that a top-level instruction compiled alone gives each place the OR of its account's places' flags, and makes the invoked program's own account read-only unless the upgradeable loader is the program or one of the instruction's accounts. | RQ-PLAT-005 | HZ-2 | T1 | Test |
 | RQ-PLAT-019 | The Solana target shall align a pointer to 8 bytes, and an integer to the smaller of its size and 8 bytes. | RQ-PLAT-001 | HZ-1, HZ-2 | T1 | Test, Inspection |
 | RQ-PLAT-020 | The Solana target shall take 8 bytes as the widest atomic that is one instruction, and count no fetch as one instruction beyond the adding and subtracting that Rattle counts on every target. | RQ-PLAT-001 | HZ-1 | T1 | Test, Inspection |
 | RQ-PLAT-021 | The Solana target shall give 4,096 bytes as its page size. | RQ-PLAT-001 | HZ-2 | T1 | Test, Inspection |
@@ -45,8 +45,10 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | RQ-PLAT-023 | The Solana loader's statics shall give every serialized input in the conformance vectors that we use the regions, the fields' addresses and the buffer hash that the vector records, and data regions that hold each account's own bytes. | RQ-PLAT-004 | HZ-2 | T1 | Test |
 | RQ-PLAT-024 | The Solana loader shall refuse each input in a kept set of inputs that no validator gives, one for each clause it has to refuse. | RQ-PLAT-005 | HZ-2 | T1 | Test |
 | RQ-PLAT-025 | For every conformance vector that we use, the Solana loader shall refuse each loader twin that the case writer makes, and each comparator of the conformance harness shall refuse its off-by-one twin. | RQ-PLAT-005 | HZ-2 | T1 | Test |
-| RQ-PLAT-026 | `spec/solana` shall state, for each input that the loader allows, the VM address at which Agave v4.5.0 places each of the loader's statics, and it shall be proved that Rattle's `allocate` admits each static at that address. | RQ-PLAT-004 | HZ-2, HZ-3 | T2 | Proof, Test |
+| RQ-PLAT-026 | `spec/solana` shall state, for each input that the loader allows, the VM address at which Agave v4.5.0 places each static of the input, and it shall be proved that Rattle's `add_static` places each static of the input at that address, with its type's layout, after blocks that end by 2^34. | RQ-PLAT-004 | HZ-2, HZ-3 | T2 | Proof, Test |
 | RQ-PLAT-027 | The patched generated logic shall give a crate the signature of each row of Solana's system-call table, and of no other system call. | RQ-PLAT-017 | HZ-2 | T1 | Test |
+| RQ-PLAT-028 | The Solana loader shall allow an input at each bound that Agave v4.5.0 checks: 10,240 bytes of instruction data, 255 places, 10 MiB of data in an account, and a balance of 2^64 − 1. | RQ-PLAT-005 | HZ-2 | T1 | Test |
+| RQ-PLAT-029 | It shall be proved that Rattle's initial memory starts for every input that the Solana loader allows: the rest of `add_static`'s checks, the program's own statics ending by 2^34, the layout static's place, and the registers at entry. | RQ-PLAT-026 | HZ-3 | T2 | Proof |
 
 ## Compiler
 
