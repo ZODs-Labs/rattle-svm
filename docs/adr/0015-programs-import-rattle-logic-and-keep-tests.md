@@ -27,8 +27,9 @@ Cost: the same row, and changes to `check-cases` and `check-trace` so that each 
 planted faults. Rules out nothing, at the price of two tools that treat packages apart from every other project.
 
 ### Route through theory/
-Cost: none to the table, but it cannot work: AnTT does not let a package reach Rattle's logic through a library that
-mounts it. Rules out writing MIR or stating `IsVerified` in a package.
+Cost: none to the table, but a module of `theory/` would have to pass on, with `pub use`, every name of Rattle's logic
+that a package uses (`antt/docs/packaging.md`, lines 119 and 339): impractical for the names MIR and `IsVerified` need.
+Rules out nothing in principle, at that cost.
 
 ## Decision
 
