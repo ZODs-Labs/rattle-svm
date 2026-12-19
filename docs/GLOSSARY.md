@@ -28,6 +28,7 @@ and NASA, keep their usual meaning and are not listed.
 | Compute unit | Solana's "smallest unit of measure for consumption of computational resources" [2]. We measure it for every example program |
 | Conformance vector | A recorded input and its expected result, kept in `firedancer-io/test-vectors`. Those in its `stable/` folder are the ones that Agave's `master` and Firedancer's `main` branches must both pass [3] |
 | Contract | What a function or program promises, stated in Rattle as `requires`, `ensures` and invariants, and proved |
+| Crate theorem | What Rattle proves of one crate: given the facts it imports, each of its functions meets its contract, and it gives what it exports. Rattle's compiler states it with the generated logic [13] |
 | Deviation | A rule of the standard that a piece of work does not follow, with the reason, who accepted it and until when. Numbered in the form `DEV-NNN`, from 001 |
 | Differential test | A test that runs two independent implementations on the same inputs and compares what they did |
 | Elaborator | The part of AnTT that turns source into core terms for the kernel. AnTT trusts it to produce the intended statement [5] |
@@ -40,10 +41,12 @@ and NASA, keep their usual meaning and are not listed.
 | Firedancer | A Solana validator, `firedancer-io/firedancer`. Its project publishes the conformance vectors |
 | Frame | The memory that one call of a function uses for its locals |
 | Front end | The part of Rattle's compiler that lowers source to MIR, which is trusted, since proofs are about the MIR it gives [6] |
+| Generated logic | `rattle/logic/generated`, the library with which Rattle's compiler states a crate theorem. At the pin it gives a crate Linux's signatures and input (ADR-0012) [13] |
 | Golden file | A recorded expected output, such as an ELF file or a trace, that a test compares byte for byte |
 | Guarantee | A contract proved of a program, with its assumptions. What a proof lets a reader rely on |
 | Hand-in | A lane's report when its ticket is done: what it ran, what that printed, and what is not done |
 | Hazard | A way the project's output could harm a user, with its cause and its control. Numbered `HZ-1` and up |
+| Host fact | A fact about the platform that a crate theorem imports by its number, such as that the target has system calls or that a call fits its row. The link proves each for its host [13] |
 | Instruction data | The data that an instruction carries beside the accounts it names, as input for the program [2] |
 | Instruction table | The sBPF instructions as data: opcode, operands and meaning. Seam S2. The encoder, the decoder, the printer and the model all read it |
 | Invoke event | The event that records a call to another program: which program, which accounts, the data, and the accounts' state as sent and as returned. How it is stated is ADR-0005 (open) |
@@ -83,6 +86,7 @@ and NASA, keep their usual meaning and are not listed.
 | Runtime routine | A small routine that compiled code calls for what one instruction can't do, such as 128-bit arithmetic or a call to another program. Seam S4 is their ABI |
 | sBPF | Solana's bytecode, which Solana's VM crate runs; that crate grew from a virtual machine for eBPF [7]. We target version 3 of the versions that `doc/bytecode.md` describes [7] |
 | Seam | One of seven written interfaces that let lanes work in parallel. It changes only by ADR once frozen |
+| Signature | What a crate may assume of one system call: its operands, the buffers it sends and fills, and what it may answer. A `HasCallAs` proof shows that it fits its row of the call table [13] |
 | SIMD | A Solana Improvement Document: the form in which improvements to Solana are proposed and recorded, numbered as in SIMD-0001 [4]. Never short for vector instructions here |
 | Simulator | The program in `verify/` that runs a built `.so` on given accounts and prints its trace |
 | `.so` | The ELF file of a built program: a shared library, in the words of sBPF's documents [7] |
@@ -130,3 +134,6 @@ and NASA, keep their usual meaning and are not listed.
     `allocate`.
 12. `anza-xyz/agave` at tag `v4.5.0`, commit `889c59a6add6f8f9ee10aa604d8efd93cd788353`:
     `program-runtime/src/serialization.rs`, `Serializer`.
+13. `anthropics/rattle` at `3237c1496bb7566637d2bacf51c67d8c984d4e56`: `rattle/logic/descriptions/src/Crate.antt`,
+    `CrateIsProved`; `rattle/logic/descriptions/src/Linking/HostFacts.antt`; `rattle/logic/specs/src/SystemCalls.antt`,
+    `CallSignature` and `HasCallAs`; `rattle/logic/generated/src/Linking.antt`.
