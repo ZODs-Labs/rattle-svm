@@ -59,6 +59,7 @@ The trace links each requirement to its tests, proofs, commits and nonconformanc
 | RQ-PLAT-037 | The Solana loader's layout shall hold the program's own key and the start and size of the instruction data, at the word indexes that its one definition gives. | RQ-PLAT-004 | HZ-2 | T1 | Test |
 | RQ-PLAT-038 | `theory/host` shall give Rattle's statements route a known host for Solana's target, limits, system-call table and loader, whose call facts are the fits of `theory/fits`, which assumes nothing, and which admits exactly the programs with 8-byte words, no static whose id is among the input's, and room beside the smallest input. | RQ-PLAT-001 | HZ-2, HZ-3 | T2 | Proof, Test |
 | RQ-PLAT-039 | `spec/solana` shall give the model of an input that `main`'s claim reads, from which the input reads back whole. | RQ-PLAT-001 | HZ-2, HZ-6 | T2 | Proof |
+| RQ-PLAT-040 | It shall be proved that Rattle's start, in the patched copy, gives `main`, whole, each static of the input that a reply may fill, and every thread a readable share of the layout and of every other static of the input, with the input's static 2001 typed as Solana's layout (ADR-0016). | RQ-PLAT-029 | HZ-2, HZ-3 | T0 | Proof |
 
 ## Compiler
 
