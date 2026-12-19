@@ -3,18 +3,20 @@
 -- from Agave v4.5.0's program-runtime/src/serialization.rs at the lines named. Their bytes are chosen here.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌
-from RattleLanguage.Options use repeat
+from RattleLanguage.Options use repeat, without
 from RattleLanguage.Syntax use Constant, StaticId, scalar_constant, static_constant
 from Solana.Compiled use upgradeable_loader
 from Solana.Input use Input
-from Solana.Invoke use Place, place_of, places_in
+from Solana.Invoke use Place, place_of, places_in, statics_in, word_at
+from Solana.Layout use fillable_count_word, fillable_word
 from Solana.Loader use
-    AccountAddresses, Region, account_addresses, layout_words, placed_at, regions, serialized_buffer
+    AccountAddresses, Part, Region, account_addresses, layout_words, parts, placed_at, regions, serialized_buffer
 from Solana.Serialization use deprecated_loader, input_start
 from SolanaTests.Inputs use account, key, place, program
 from SolanaTests.Requests use words
 from native.Bool use eqb
-from std.Bool use Bool, cond, false, true
+from native.List use length
+from std.Bool use Bool, cond, false, not, true
 from std.List use List, [], map, ◌++◌, ◌∷◌
 from std.Path use refl, ◌≡◌
 
@@ -230,3 +232,29 @@ rows_read_the_addresses : (rows_read aligned_one ≡ map as_place (account_addre
     × (rows_read with_pointers ≡ map as_place (account_addresses with_pointers))
     × (rows_read passed_twice ≡ map as_place (account_addresses passed_twice))
 rows_read_the_addresses = (refl, refl, refl, refl)
+
+abbrev fillable_read : (layout : List ℕ) (k count : ℕ) → List (ℕ × ℕ)
+fillable_read _ _ zero = []
+fillable_read layout k (suc count) =
+    let at = fillable_word (statics_in layout) (places_in layout) k in
+    (word_at layout at, word_at layout (suc at)) ∷ fillable_read layout (suc k) count
+
+abbrev fillable_listed : Input → List (ℕ × ℕ)
+fillable_listed input =
+    let layout = read_layout input in
+    fillable_read layout 0 (word_at layout (fillable_count_word (statics_in layout) (places_in layout)))
+
+abbrev fillable_parts : Input → List (ℕ × ℕ)
+fillable_parts input =
+    map (λ (one : Part). (one.address, length one.cells))
+      (without (λ (one : Part). not one.is_fillable) (parts input))
+
+-- The list that `invoke` reads names, where Agave places them, the statics that a reply may fill and no other
+-- (ADR-0014): the aligned input's first region and the 3, 80 and 4 bytes of its last, but not its read-only data.
+-- Verifies RQ-PLAT-004, RQ-PLAT-009.
+lists_what_a_reply_may_fill : (fillable_listed aligned_one
+      ≡ [ (17179869184, 96), (17179879525, 3), (17179879528, 80), (17179879608, 4) ])
+    × (fillable_listed aligned_one ≡ fillable_parts aligned_one)
+    × (fillable_listed passed_twice ≡ fillable_parts passed_twice)
+    × (length (fillable_listed passed_twice) ≡ 5)
+lists_what_a_reply_may_fill = (refl, refl, refl, refl)

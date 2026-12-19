@@ -374,6 +374,7 @@ walk_span input layout small pending (place ∷ rest) =
           skipped = pending.skipped;
           contents = pending.bytes ++ entry_bytes layout account place;
           is_writable = true;
+          is_fillable = true;
           kind = buffer_piece;
           pointer_words = 0;
         }
@@ -382,6 +383,7 @@ walk_span input layout small pending (place ∷ rest) =
           skipped = 0;
           contents = account.data_bytes;
           is_writable = can_change input place;
+          is_fillable = place.is_writable;
           kind = data_piece;
           pointer_words = 0;
         }
@@ -494,7 +496,7 @@ places_each declarations depth placement input held id floor ceiling (one ∷ re
     let placed_is = at.0 in
     let new : Block =
       record (new_block (static id) (range (placement.of_static id) layout.size) λ _. uninit) {
-        writable = one.is_writable;
+        writable = one.is_fillable;
       } in
     let first_checks :
         (ltb 0 (placement.of_static id) && eqb (placement.of_static id % layout.align) 0) ≡ true = grind in
@@ -509,7 +511,7 @@ places_each declarations depth placement input held id floor ceiling (one ∷ re
     let allocating = λ (o : Option Layout). required o >>= λ (found : Layout).
         allocate solana
           (record (new_block (static id) (range (placement.of_static id) found.size) λ _. uninit) {
-            writable = one.is_writable;
+            writable = one.is_fillable;
           })
           found.align memory
         >>= λ (allocated : Pointer × Memory). done allocated.1 in

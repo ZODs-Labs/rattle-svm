@@ -32,13 +32,14 @@ pub data Shape : Type 0 where
 
 -- A static of the input: the piece it is cut from, where Agave puts it, the zeros of the buffer before its region that
 -- no region maps, its bytes as Agave writes them, and how they are typed. A pointers part's bytes stand for its words,
--- whose values the statics give.
+-- whose values the statics give. `is_writable` is Agave's region; `is_fillable` is Rattle's, as a reply may fill it.
 pub record Part : Type 0 where
   pub piece : ℕ
   pub address : ℕ
   pub skipped : ℕ
   pub cells : List ℕ
   pub is_writable : Bool
+  pub is_fillable : Bool
   pub starts_piece : Bool
   pub role : Role
   pub shape : Shape
@@ -59,6 +60,7 @@ part_at address cells role shape = record {
   skipped = 0;
   cells = cells;
   is_writable = false;
+  is_fillable = false;
   starts_piece = false;
   role = role;
   shape = shape;
@@ -103,7 +105,8 @@ cut layout address piece = elim piece.kind [
 
 -- A part of piece `n`, with the piece's writability and skipped zeros.
 abbrev pub into_piece : (n : ℕ) → Piece → Part → Part
-into_piece n piece one = record one { piece = n; skipped = piece.skipped; is_writable = piece.is_writable }
+into_piece n piece one =
+    record one { piece = n; skipped = piece.skipped; is_writable = piece.is_writable; is_fillable = piece.is_fillable }
 
 -- The parts of piece `n`, the first of which starts its region.
 abbrev pub in_piece : (n : ℕ) → Piece → List Part → List Part
@@ -274,7 +277,7 @@ static_of input held id one = record {
   terms = [];
   type = type_of one;
   initial = aggregate_constant (type_of one) 0 (constants_of (constants_for input held one));
-  writable = one.is_writable;
+  writable = one.is_fillable;
 }
 
 -- The statics of the parts that remain, the first with the id `id`.
@@ -295,6 +298,15 @@ abbrev pub static_entries : (id : StaticId) → List Part → List (Constant × 
 static_entries _ [] = []
 static_entries id (one ∷ rest) = (start_of id one, size_of one) ∷ static_entries (suc id) rest
 
+-- The start and size of each static that a reply may fill: every buffer static, and the data of an account passed
+-- writable (ADR-0014).
+abbrev pub fillable_entries : (id : StaticId) → List Part → List (Constant × Constant)
+fillable_entries _ [] = []
+fillable_entries id (one ∷ rest) =
+    cond one.is_fillable
+      ((start_of id one, size_of one) ∷ fillable_entries (suc id) rest)
+      (fillable_entries (suc id) rest)
+
 -- A place's fields: pointers to its entry, key, owner, lamports, size and data, and its data's first size. The size
 -- lies 8 bytes after the lamports in both layouts.
 abbrev pub place_value : List Part → AccountAddresses → PlaceField → Constant
@@ -311,7 +323,7 @@ abbrev pub layout_words : Input → List Constant
 layout_words input =
     let held = parts input in
     layout_of (scalar_constant Ty.raw_pointer) (static_entries first_input_id held)
-      (map (place_value held) (addresses_in input held))
+      (map (place_value held) (addresses_in input held)) (fillable_entries first_input_id held)
 
 -- The read-only layout, which the backend builds at entry and the program names (ADR-0011).
 abbrev pub layout_static : Input → Static

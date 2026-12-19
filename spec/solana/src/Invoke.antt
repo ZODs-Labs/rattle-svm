@@ -14,7 +14,7 @@ from RattleStatements.Linking.Bare {0} use no_buffer
 from Solana.Input use key_bytes, most_data_bytes, most_instruction_bytes, most_places
 from Solana.Layout use
     PlaceField, data_field, entry_field, key_field, lamports_field, original_size_field, owner_field, place_word,
-    places_count_word, places_end, size_field, static_word, statics_count_word
+    places_count_word, size_field, static_word, statics_count_word
 from Solana.Lists use buffers_in, word_in
 from Solana.Loader use le_value
 from Solana.Serialization use room_to_grow
@@ -49,10 +49,6 @@ statics_in layout = word_at layout statics_count_word
 
 abbrev pub places_in : (layout : List ℕ) → ℕ
 places_in layout = word_at layout places_count_word
-
--- The size of a layout of `statics` statics and `places` places.
-abbrev pub layout_bytes : (statics places : ℕ) → ℕ
-layout_bytes statics places = 8 * places_end statics places
 
 -- Where a place's fields lie, as the layout points to them: its entry, key, owner, lamports, data's size and data, and
 -- its data's size when the instruction began. A repeated place has its first place's.
@@ -179,7 +175,7 @@ statics_list header [ _, _, _, _, _, _, _, ptr layout, _ ] =
 statics_list _ _ = no_buffer
 
 -- It sends the metas, the instruction data, the seeds, the layout and each static of the input, and fills each static
--- of the input. The program's place lies among the places, and the layout's size is that of its counts.
+-- of the input. The program's place lies among the places.
 abbrev pub invoke_footprint : (header list : Bytes) → List Value → Option Footprint
 invoke_footprint header list
     [ int u32 (pos program), ptr metas, int u64 (pos metas_size), ptr instruction, int u64 (pos instruction_size),
@@ -187,7 +183,7 @@ invoke_footprint header list
     bind (word_in header) λ count.
       bind (word_in (from_offset 8 header)) λ places.
         bind (buffers_in count list) λ statics.
-          only_if (ltb program places && eqb layout_size (layout_bytes count places)) (record {
+          only_if (ltb program places) (record {
             arguments =
                 [ program, metas_size, instruction_size, seeds_size, layout_size ]
                 ++ map (λ (it : Buffer). it.size) statics;

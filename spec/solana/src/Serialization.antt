@@ -116,12 +116,14 @@ is_data_piece data_piece = true
 is_data_piece _ = false
 
 -- A region of the VM's input: the address space before it that no region fills, the zero bytes of Agave's buffer
--- just before it that no region maps, its bytes, and how many words at its end are account pointers.
+-- just before it that no region maps, its bytes, whether Agave maps it writable and whether a reply may fill it, and
+-- how many words at its end are account pointers.
 pub record Piece : Type 0 where
   pub gap : ℕ
   pub skipped : ℕ
   pub contents : List ℕ
   pub is_writable : Bool
+  pub is_fillable : Bool
   pub kind : PieceKind
   pub pointer_words : ℕ
 
@@ -145,6 +147,7 @@ mod _ (input : Input) (layout : InputLayout) where
     skipped = pending.skipped;
     contents = pending.bytes ++ ending;
     is_writable = true;
+    is_fillable = true;
     kind = buffer_piece;
     pointer_words = 0;
   } ]
@@ -160,6 +163,7 @@ mod _ (input : Input) (layout : InputLayout) where
             skipped = pending.skipped;
             contents = pending.bytes ++ entry_bytes layout account place;
             is_writable = true;
+            is_fillable = true;
             kind = buffer_piece;
             pointer_words = 0;
           }
@@ -168,6 +172,7 @@ mod _ (input : Input) (layout : InputLayout) where
             skipped = 0;
             contents = account.data_bytes;
             is_writable = can_change input place;
+            is_fillable = place.is_writable;
             kind = data_piece;
             pointer_words = 0;
           }
