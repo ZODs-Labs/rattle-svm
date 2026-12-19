@@ -1,16 +1,17 @@
 # The Solana model
 
 What Rattle's logic needs to know about Solana, in AnTT, so that `IsVerified` can judge a program that runs there
-(ADR-0001). It is trusted: it is believed, not proved, and is to be tested against real validators. So far it holds
-the target, `solana` in `src/Target.antt`, the limits of a build, `solana_limits` in `src/Limits.antt`, and the
-loader's inputs: `src/Input.antt` says which a validator may give a program, and `src/Compiled.antt` the flags of a
-top-level instruction compiled alone; `src/Serialization.antt` lays an input out as Agave does, and `src/Loader.antt`
-gives it as statics, the loader that `IsVerified` takes, and reads from them what a serialization vector records.
-`src/Table.antt` is the system-call table that `IsVerified` takes, whose rows read what `src/Lists.antt`,
-`src/Invoke.antt` and `src/ReturnData.antt` define, and `src/Finishing.antt` says what every claim must imply of a
-`finish`. `src/Layout.antt` is the one definition of the layout's words, which the loader writes and the rows read.
-`signatures/src/` holds the signature a crate assumes of each system call, and `theory/fits` proves that each fits its
-row. Seam S3, `docs/seams/events-and-calls.md`, states the calls for the library, the programs and `verify`.
+(ADR-0001). It is trusted: it is believed, not proved, and is to be tested against real validators. So far it holds the
+target, `solana` in `src/Target.antt`, with `src/TargetFacts.antt`, which proves what Rattle's logic asks of it, the
+limits of a build, `solana_limits` in `src/Limits.antt`, and the loader's inputs: `src/Input.antt` says which a
+validator may give a program, and `src/Compiled.antt` the flags of a top-level instruction compiled alone;
+`src/Serialization.antt` lays an input out as Agave does, and `src/Loader.antt` gives it as statics, the loader that
+`IsVerified` takes, and reads from them what a serialization vector records. `src/Table.antt` is the system-call table
+that `IsVerified` takes, whose rows read what `src/Lists.antt`, `src/Invoke.antt` and `src/ReturnData.antt` define, and
+`src/Finishing.antt` says what every claim must imply of a `finish`. `src/Layout.antt` is the one definition of the
+layout's words, which the loader writes and the rows read. `signatures/src/` holds the signature a crate assumes of each
+system call, and `theory/fits` proves that each fits its row. Seam S3, `docs/seams/events-and-calls.md`, states the
+calls for the library, the programs and `verify`.
 
 ## Checking it
 

@@ -1,0 +1,37 @@
+-- What Rattle's logic asks of Solana's target, proved once for the model's facts and for theory/host's host: the
+-- target is one the logic is proved for, and every host on it meets facts 0 and 1, which every function asks of its
+-- host (rattle/logic/descriptions/src/Linking/HostFacts.antt, lines 19 to 30).
+
+mod TargetFacts {𝓁} where
+from Prim.Native.String use String
+from RattleDenotation.Platform use SystemCall
+from RattleDescriptions.Linking.HostFacts {𝓁} use Supports, SupportsAtomicPointers
+from RattleLanguage.Limits use CompilationConfig
+from RattleOwnership.Values use IsValidTarget
+from Solana.Target use solana
+from std.Option use Option
+from std.Path use refl
+
+-- Each alignment, the widest atomic and the page size are powers of two, a pointer's alignment is at most its size,
+-- and the widest atomic is at least 4 bytes.
+pub solana_is_valid : IsValidTarget solana
+solana_is_valid = record {
+  pointer_align = (3, refl);
+  int_max_align = (3, refl);
+  max_atomic_size = (3, refl);
+  page_size = (12, refl);
+  pointers_fit = omega;
+  has_futexes = omega;
+}
+
+-- Every host on the target, whatever its limits and system calls, meets fact 0: a 4-byte integer is aligned to its
+-- size, and a page is a multiple of 4096 bytes.
+pub supports_core : (limits : CompilationConfig) (calls : (name : String) → Option SystemCall)
+    → Supports (record { target = solana; limits = limits; system_calls = calls })
+supports_core _ _ = record { aligns_atomics = omega; aligns_pages = refl }
+
+-- Every host on the target meets fact 1: a pointer is aligned to its size, and is no wider than the widest atomic
+-- or than the widest alignment of an integer.
+pub supports_atomic_pointers : (limits : CompilationConfig) (calls : (name : String) → Option SystemCall)
+    → SupportsAtomicPointers (record { target = solana; limits = limits; system_calls = calls })
+supports_atomic_pointers _ _ = record { aligned = refl; wide = omega; aligns_words = omega }
