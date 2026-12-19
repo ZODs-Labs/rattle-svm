@@ -1,6 +1,6 @@
 #!/bin/sh
-# Shows that run-antt runs only the pinned programs of this pin's build, passes on their status, keeps its cache where
-# asked and mounts /repo only when asked. It needs RATTLE_DIR and TOOLCHAIN_OUT, and changes only copies, under TMPDIR.
+# Shows that run-antt runs only the pinned programs of this pin's build, passes on their status, runs a folder at its
+# place, keeps its cache and mounts /repo where asked. It needs RATTLE_DIR and TOOLCHAIN_OUT; it changes only copies.
 # shellcheck source-path=SCRIPTDIR
 set -eu
 set -o pipefail
@@ -110,6 +110,42 @@ mounts_this_repository_read_only_when_asked() {
   cmp -s "$work/plain-call-copies" "$work/without-repository"
 }
 
+# runs_at_its_place_in_this_repository: a folder of this repository runs at its place below /work, where its top-level
+# entry is mounted read only, and the repository's own root is not.
+runs_at_its_place_in_this_repository() {
+  PATH="$work/recording-docker:$PATH" DOCKER_ARGUMENTS="$work/inside-call" \
+    "$run_antt" "$ours/spec/solana" antt check src >/dev/null 2>&1 || return 1
+  grep -A1 -x -e --workdir "$work/inside-call" | sed 's/^/     /'
+  [ "$(grep -A1 -x -e --workdir "$work/inside-call" | tail -1)" = /work/spec/solana ] &&
+    grep -q -x -F "type=bind,src=$ours/spec,dst=/work/spec,readonly" "$work/inside-call" &&
+    ! grep -q -F "dst=/work," "$work/inside-call"
+}
+
+# A repository of its own under TMPDIR, whose git tracks a copy of this folder and a project, beside an untracked file
+# at its top.
+tracked=$work/tracked
+mkdir -p "$tracked/spec/project/src"
+cp -R "$(cd "$tests/.." && pwd -P)" "$tracked/toolchain"
+cp "$work/accepted/antt-project.json" "$tracked/spec/project/"
+cp "$work/accepted/src/Lib.antt" "$tracked/spec/project/src/"
+git -C "$tracked" init -q
+git -C "$tracked" add toolchain spec
+git -C "$tracked" -c user.name=test -c user.email=test@example.invalid commit -q -m 'a repository to run in'
+printf 'private\n' >"$tracked/notes.local.md"
+mkdir "$tracked/untracked"
+tracked=$(cd "$tracked" && pwd -P)
+
+# mounts_only_what_git_tracks: of that repository, the container mounts each tracked top-level entry at its place,
+# and neither the untracked file, nor .git, nor the repository's root.
+mounts_only_what_git_tracks() {
+  PATH="$work/recording-docker:$PATH" DOCKER_ARGUMENTS="$work/tracked-call" \
+    "$tracked/toolchain/run-antt" "$tracked/spec/project" antt check src >/dev/null 2>&1 || return 1
+  grep -F "$tracked" "$work/tracked-call" | sed 's/^/     /'
+  grep -q -x -F "type=bind,src=$tracked/spec,dst=/work/spec,readonly" "$work/tracked-call" &&
+    grep -q -x -F "type=bind,src=$tracked/toolchain,dst=/work/toolchain,readonly" "$work/tracked-call" &&
+    ! grep -q -e 'notes\.local\.md' -e '\.git' -e 'dst=/work,' "$work/tracked-call"
+}
+
 # finds_no_repository_without_the_option: a project of this repository, named by its path under /repo, is not there.
 finds_no_repository_without_the_option() {
   status=0
@@ -157,6 +193,17 @@ check "a passing check exits with status 0" exits_with 0 "$run_antt" "$work/acce
 check "a refused check exits with antt's status 1" exits_with 1 "$run_antt" "$work/refused" antt check --no-cache src
 check "a folder of the Rattle checkout runs at its place, where its links resolve" \
   exits_with 0 "$run_antt" "$rattle/antt/lib" antt check --no-cache src/Path.antt
+# Verifies RQ-VER-066.
+check "a folder of this repository runs at its place below /work, where its top-level entry is mounted" \
+  runs_at_its_place_in_this_repository
+# Verifies RQ-VER-066.
+check "so a project of this repository may mount a folder above its own by a relative path" \
+  exits_with 0 "$run_antt" "$ours/spec/solana/tests/broken/has-threads/twin" antt check --no-cache src
+# Verifies RQ-VER-066.
+check "the container sees no untracked top-level file and no .git, only what git tracks" mounts_only_what_git_tracks
+# Verifies RQ-VER-066.
+check "a folder below a top-level entry that git does not track is refused" \
+  refuses "which this repository's git does not track" "$tracked/toolchain/run-antt" "$tracked/untracked" antt check src
 check "a check leaves its cache in ANTT_CACHE_DIR" keeps_its_cache_where_asked
 check "without ANTT_CACHE_DIR, nothing is left in TOOLCHAIN_OUT or TMPDIR" leaves_nothing_behind
 # Verifies RQ-VER-061.

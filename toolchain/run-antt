@@ -66,18 +66,48 @@ fi
 # folder's measure; no image or script from TOOLCHAIN_OUT takes part.
 base=$(sed -n 's/^FROM //p' "$toolchain/Dockerfile")
 
+# tracked_entries REPOSITORY: the top-level entries of REPOSITORY's HEAD, one a line, by git with none of the caller's
+# configuration or environment, which could change what it lists.
+tracked_entries() {
+  env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES \
+    -u GIT_COMMON_DIR -u GIT_CONFIG_PARAMETERS -u GIT_CONFIG_COUNT -u GIT_CONFIG GIT_CONFIG_NOSYSTEM=1 \
+    GIT_CONFIG_GLOBAL=/dev/null GIT_NO_REPLACE_OBJECTS=1 git -C "$1" -c core.quotePath=false ls-tree --name-only HEAD
+}
+
+# A folder runs at its own place in the tree that holds it, so that its relative paths resolve, as AnTT's library's
+# links into the checkout and theory/conformance's mount of spec/solana need. Of this repository, only the top-level
+# entries that git tracks are mounted, each at its place below /work, so .git and untracked notes stay out.
+ours=$(cd "$toolchain/.." && pwd -P)
+set -- "$base" /opt/toolchain/measure "/opt/antt/$program" "$@"
 case $folder/ in
-  "$rattle"/*) workdir=/rattle${folder#"$rattle"} ;;
-  *) workdir=/work ;;
+  "$rattle"/*) set -- --workdir "/rattle${folder#"$rattle"}" --mount "type=bind,src=$folder,dst=/work,readonly" "$@" ;;
+  "$ours"/*)
+    tracked=$(tracked_entries "$ours") || refuse "git could not list the top-level entries that $ours tracks."
+    below=${folder#"$ours"}
+    first=${below#/}
+    first=${first%%/*}
+    if [ -n "$first" ] && ! grep -q -x -F -e "$first" <<EOF
+$tracked
+EOF
+    then
+      refuse "$folder lies in $first, which this repository's git does not track, so run-antt does not mount it."
+    fi
+    while IFS= read -r entry; do
+      [ -z "$entry" ] || [ ! -e "$ours/$entry" ] ||
+        set -- --mount "type=bind,src=$ours/$entry,dst=/work/$entry,readonly" "$@"
+    done <<EOF
+$tracked
+EOF
+    set -- --workdir "/work$below" "$@"
+    ;;
+  *) set -- --workdir /work --mount "type=bind,src=$folder,dst=/work,readonly" "$@" ;;
 esac
 
 status=0
 docker run --rm --platform "$platform" --network none \
   --cpus="$container_cpus" --memory="$container_memory" --memory-swap="$container_memory" \
   --user "$(id -u):$(id -g)" --env HOME=/tmp --env ANTT_CACHE_DIR=/cache \
-  --mount "type=bind,src=$folder,dst=/work,readonly" --mount "type=bind,src=$rattle,dst=/rattle,readonly" \
-  ${repository:+--mount} ${repository:+"$repository"} \
+  --mount "type=bind,src=$rattle,dst=/rattle,readonly" ${repository:+--mount} ${repository:+"$repository"} \
   --mount "type=bind,src=$own/bin,dst=/opt/antt,readonly" --mount "type=bind,src=$cache,dst=/cache" \
-  --mount "type=bind,src=$toolchain/measure,dst=/opt/toolchain/measure,readonly" \
-  --workdir "$workdir" "$base" /opt/toolchain/measure "/opt/antt/$program" "$@" || status=$?
+  --mount "type=bind,src=$toolchain/measure,dst=/opt/toolchain/measure,readonly" "$@" || status=$?
 exit "$status"

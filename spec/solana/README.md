@@ -19,11 +19,12 @@ From the repository's root, with `RATTLE_DIR` and `TOOLCHAIN_OUT` set as for `to
 | Both, and shows that each broken twin in `tests/broken/` is refused for the words in its `reason`, beside a harmless twin that is accepted | `toolchain/check-cases spec/solana` |
 | Checks the facts about the signatures, in `signatures/tests/`, on the patched copy of Rattle that `toolchain/copy-rattle` makes | `RATTLE_COPY=<copy> toolchain/run-antt spec/solana/signatures/tests antt check --no-cache src` |
 
-Every project here but the signatures' facts is checked from `spec/solana`, since `tests/` and each twin mount it by a
-relative path, and `run-antt` mounts only the folder that it is given. The signatures' facts mount only Rattle's logic,
-and check on the copy alone: the pinned checkout has no library of Solana's signatures, so AnTT refuses the project
-before it reads a fact. Each command above but the last checks on the copy too, with `RATTLE_COPY` set.
-`toolchain/README.md`, Cases, says what a twin's folder holds.
+Every project here but the signatures' facts is checked from `spec/solana`, and `tests/` and each twin mount it by a
+relative path, which `run-antt` resolves, as it runs a folder of this repository at its place in the repository
+(`toolchain/README.md`, Commands). The signatures' facts mount only Rattle's logic, and check on the copy alone: the
+pinned checkout has no library of Solana's signatures, so AnTT refuses the project before it reads a fact. Each command
+above but the last checks on the copy too, with `RATTLE_COPY` set. `toolchain/README.md`, Cases, says what a twin's
+folder holds.
 
 ## The target
 

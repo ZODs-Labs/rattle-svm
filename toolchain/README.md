@@ -99,10 +99,14 @@ the programs: an attack forged a folder whose `bin.sha256` matched its own scrip
 The program runs with no network and the same limits, in the base image that `Dockerfile` names by digest, under this
 folder's `measure`: the build's image, `image.id` and `bin.sha256` take no part. In the container the
 Rattle checkout is `/rattle`, read only, so a project mounts AnTT's library as `/rattle/antt/lib`, never by a host
-path. `FOLDER` is `/work`, read only, unless it lies in the checkout; then it runs at its own place under `/rattle`,
-since AnTT's library is made of links into the checkout's `third_party` folder. The cache is `/cache`: the folder
-that `ANTT_CACHE_DIR` names, which `antt-core` can then recheck, or else a new folder under `TMPDIR`, removed
-afterwards with the copies. With `--mount-repository` before `FOLDER`, which `check-vectors` alone passes (ADR-0010), this
+path. `FOLDER` is `/work`, read only, unless it lies in the checkout or in this repository, where it runs at its own
+place: under `/rattle`, since AnTT's library is made of links into the checkout's `third_party` folder, or below
+`/work`, so that a project here may mount another folder of the repository by a relative path, as
+`theory/conformance` mounts `spec/solana`. Of this repository the container sees only the top-level entries that git
+tracks at `HEAD`, each mounted read only at its place below `/work`; `.git` and every top-level file or folder that git
+does not track, such as private notes, stay out, and a `FOLDER` below one of those is refused. The cache is `/cache`:
+the folder that `ANTT_CACHE_DIR` names, which `antt-core` can then recheck, or else a new folder under `TMPDIR`,
+removed afterwards with the copies. With `--mount-repository` before `FOLDER`, which `check-vectors` alone passes (ADR-0010), this
 repository is mounted too, read only, at `/repo`, so that the cases' project can mount the harness in
 `theory/conformance` by an absolute path. That mount is the working tree, which nothing here verifies, so
 `check-vectors` refuses to run while `theory/` or `spec/` holds a change; no tracked project file may name `/repo`.
@@ -201,8 +205,8 @@ distributed. A copy that ever is must carry, in each file that a patch changes, 
 A case is a folder with a file `reason`, beside two AnTT projects: `refused/`, which the checker must refuse, with
 status 1 and the words in `reason`, and `twin/`, which it must accept. Status 3, a limit, is no refusal.
 `check-cases FOLDER` checks `FOLDER/src` and `FOLDER/tests/src` where they exist, then every case below `FOLDER`,
-and prints `ok` or `FAIL` for each as a test does. It checks each from `FOLDER`, the one folder that `run-antt`
-mounts, so a case may mount the project in `FOLDER` by a relative path.
+and prints `ok` or `FAIL` for each as a test does. It checks each from `FOLDER`, so a case may mount the project in
+`FOLDER` by a relative path, and in this repository any other folder of it (Commands, above).
 It prints how many cases it found. It refuses a `FOLDER` that holds nothing to check, a `refused/` or `twin/` folder
 with no `reason` beside it, whose case would go unchecked, and an empty `reason`, which any refusal would match.
 `tests/false-proofs.sh` is `check-cases tests/false-proofs`.
@@ -300,6 +304,7 @@ case's `reason` file; status 3, a limit, is no refusal. These are the kept set o
 | RQ-VER-055 | `run-antt` refuses programs whose SHA-256 differ from `antt.sha256`, and `build-antt` fails on them | `tests/run-antt.sh`, `tests/build-antt.sh` |
 | RQ-VER-064 | `copy-rattle` makes the copy only after `check-rattle`, from an archive of the pinned commit that hashes to the pinned tree, refuses a patch that does not apply exactly, runs `generate.sh` in the copy and writes its manifest | `tests/copy-rattle.sh`, and the copy under Measured |
 | RQ-VER-065 | `run-antt` refuses a copy whose tree hash is not the one `copy.sha256` pins, or at the first line of its manifest that the inputs and the tree, as they are then, do not give | `tests/copy-rattle.sh` |
+| RQ-VER-066 | `run-antt` runs a folder of this repository at its place below `/work`, where it mounts only the top-level entries that git tracks, so a project may mount another folder of it by a relative path and sees no `.git` or untracked file | `tests/run-antt.sh` |
 
 ## Measured
 
