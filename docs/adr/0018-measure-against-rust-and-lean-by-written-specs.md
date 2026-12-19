@@ -1,6 +1,6 @@
 # ADR-0018: rattle-svm is measured against Rust and Lean on one pinned runtime, by written specs, cost and assurance apart
 
-Status: Proposed
+Status: Accepted, by the owner
 
 ## Context
 

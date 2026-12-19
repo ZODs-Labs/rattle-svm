@@ -98,12 +98,14 @@ runtime's release and the suite's commit, and a generated table from it. A publi
 from. The README quotes a number only through a row of `docs/assurance/CLAIMS.md` that points to that run. Once
 rattle-svm has entries, CI fails when one of them costs more compute units than its last recorded run.
 
-## 8. Requirements, proposed at acceptance
+## 8. Requirements
 
-- RQ-VER: the benchmark measures an entry only if it passes every case of its program's spec on the pinned runtime.
-- RQ-VER: every entrant is fetched at a pinned commit and hash and built in a pinned container, and every published
+Added at acceptance as RQ-VER-068 to RQ-VER-070:
+
+- RQ-VER-068: the benchmark measures an entry only if it passes every case of its program's spec on the pinned runtime.
+- RQ-VER-069: every entrant is fetched at a pinned commit and hash and built in a pinned container, and every published
   number names them and the runtime's release.
-- RQ-VER: Mollusk's bencher and our runner give the same compute units on one program of each tier.
+- RQ-VER-070: Mollusk's bencher and our runner give the same compute units on one program of each tier.
 
 ## 9. What the published comparisons say today
 
