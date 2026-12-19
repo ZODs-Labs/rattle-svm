@@ -1,0 +1,138 @@
+Rattle's generated logic gives each system call that a crate makes the signature from its platform's
+library, and names Linux's: logic/generated/src/Linking.antt, line 33, and Prelude/CallNames.antt, lines
+12 and 13. A crate on Solana must be stated with Solana's signatures, so this patch makes both import
+RattleSolanaSignatures, which the generated logic mounts at ../solana/signatures, beside Linux's. It gives
+that library's project file and BUILD file; rattle-svm's toolchain/copy-rattle copies its src/ in from
+rattle-svm's spec/solana/signatures/src. The BUILD edits are for a compiler built from the patched tree:
+stated_logic lists the library before the generated logic, which a library must follow, and the generated
+logic depends on it and names it trusted where it named Linux's. Linux's library stays, since other
+libraries mount it. A comment in Prelude/Allowed.antt names the platform's table, not Linux's.
+
+Changed by rattle-svm (ADR-0012), under the Apache License 2.0. What rattle-svm distributes is this patch,
+and this header states the change, which meets section 4(b) for it. The patched tree that toolchain/copy-rattle
+makes, and anything built from it, are not distributed; a copy that ever is must carry, in each file that a
+patch changes, a notice that says it was changed.
+---
+diff --git a/rattle/bazel/BUILD.bazel b/rattle/bazel/BUILD.bazel
+index 6311f4c..ee1a07c 100644
+--- a/rattle/bazel/BUILD.bazel
++++ b/rattle/bazel/BUILD.bazel
+@@ -68,6 +68,7 @@ logic(
+         "//logic/ownership": "RattleOwnership",
+         "//logic/specs": "RattleSpecs",
+         "//logic/linux/signatures": "RattleLinuxSignatures",
++        "//logic/solana/signatures": "RattleSolanaSignatures",
+         "//logic/descriptions": "RattleDescriptions",
+         "//logic/generated": "RattleGenerated",
+         "//logic/sep": "RattleSep",
+diff --git a/rattle/logic/generated/BUILD.bazel b/rattle/logic/generated/BUILD.bazel
+index 90f3bca..46b9b32 100644
+--- a/rattle/logic/generated/BUILD.bazel
++++ b/rattle/logic/generated/BUILD.bazel
+@@ -11,7 +11,7 @@ antt_library(
+         "//logic/descriptions",
+         "//logic/guarantees",
+         "//logic/linux/inputs",
+-        "//logic/linux/signatures",
++        "//logic/solana/signatures",
+         "//logic/ownership",
+         "//logic/semantics/denotation",
+         "//logic/semantics/ieee",
+@@ -36,7 +36,7 @@ trusted_test(
+         "logic/descriptions",
+         "logic/generated",
+         "logic/linux/inputs",
+-        "logic/linux/signatures",
++        "logic/solana/signatures",
+         "logic/ownership",
+         "logic/specs",
+         "logic/triples",
+diff --git a/rattle/logic/generated/antt-project.json b/rattle/logic/generated/antt-project.json
+index d56819e..77baecb 100644
+--- a/rattle/logic/generated/antt-project.json
++++ b/rattle/logic/generated/antt-project.json
+@@ -9,7 +9,7 @@
+     "RattleIntegers": "../semantics/integers",
+     "RattleLanguage": "../semantics/language",
+     "RattleLinuxInputs": "../linux/inputs",
+-    "RattleLinuxSignatures": "../linux/signatures",
++    "RattleSolanaSignatures": "../solana/signatures",
+     "RattleMachine": "../semantics/machine",
+     "RattleOwnership": "../ownership",
+     "RattleSpecs": "../specs",
+diff --git a/rattle/logic/generated/src/Linking.antt b/rattle/logic/generated/src/Linking.antt
+index 6bbefd7..e1fb510 100644
+--- a/rattle/logic/generated/src/Linking.antt
++++ b/rattle/logic/generated/src/Linking.antt
+@@ -30,7 +30,7 @@ from RattleGuarantees.Crates use CrateCode
+ from RattleLanguage.Syntax use Function, ThreadLocal
+ from RattleLanguage.Target use is_report, x86_64
+ from RattleLanguage.Types use Declarations
+-from RattleLinuxSignatures.Signatures use signature_of
++from RattleSolanaSignatures.Signatures use signature_of
+ from RattleOwnership.Formula {𝓁} use Definition
+ from RattleOwnership.Name {𝓁} use Name
+ from RattleOwnership.Setting {𝓁} use Setting
+diff --git a/rattle/logic/generated/src/Prelude/Allowed.antt b/rattle/logic/generated/src/Prelude/Allowed.antt
+index 4ba08b1..5f9dbef 100644
+--- a/rattle/logic/generated/src/Prelude/Allowed.antt
++++ b/rattle/logic/generated/src/Prelude/Allowed.antt
+@@ -34,7 +34,7 @@ abbrev pub system_calls : Effects
+ system_calls (system_call _ _) = Unit {𝓁}
+ system_calls _ = Lift {0, 𝓁} ⊥
+ 
+--- The name must be a row's in Linux's table, such as "ioctl_tcgets". A ban on one row leaves the others that do
++-- The name must be a row's in the platform's table, such as "exit". A ban on one row leaves the others that do
+ -- the same thing, so list the calls that are allowed.
+ abbrev pub call_named : (name : String) {is_known : IsKnownCall name} → Effects
+ call_named name operation = Lift {0, 𝓁} (IsCallNamed name operation)
+diff --git a/rattle/logic/generated/src/Prelude/CallNames.antt b/rattle/logic/generated/src/Prelude/CallNames.antt
+index c8517ca..abff8e0 100644
+--- a/rattle/logic/generated/src/Prelude/CallNames.antt
++++ b/rattle/logic/generated/src/Prelude/CallNames.antt
+@@ -9,8 +9,7 @@ from RattleDenotation.Operations use Builtin, system_call
+ from RattleIntegers.Integer use pos
+ from RattleLanguage.Target use is_report
+ from RattleLanguage.Value use Value
+-from RattleLinuxSignatures.Commands use commands
+-from RattleLinuxSignatures.Signatures use look_up, signature_of
++from RattleSolanaSignatures.Signatures use commands, look_up, signature_of
+ from RattleSpecs.SystemCalls use
+     CallSignature, Parameter, returns_number, returns_word, starts_as, takes_u32, takes_u8,
+     takes_usize
+diff --git a/rattle/logic/solana/signatures/BUILD.bazel b/rattle/logic/solana/signatures/BUILD.bazel
+new file mode 100644
+index 0000000..17bc20d
+--- /dev/null
++++ b/rattle/logic/solana/signatures/BUILD.bazel
+@@ -0,0 +1,13 @@
++# SPDX-License-Identifier: Apache-2.0
++
++# What a crate on Solana assumes of each system call. Its src/ is copied in from rattle-svm's spec/solana/signatures.
++load("//bazel:antt.bzl", "antt_library")
++
++antt_library(
++    name = "signatures",
++    deps = [
++        "//logic/guarantees",
++        "//logic/semantics/language",
++        "//logic/specs",
++    ],
++)
+diff --git a/rattle/logic/solana/signatures/antt-project.json b/rattle/logic/solana/signatures/antt-project.json
+new file mode 100644
+index 0000000..d9d7d61
+--- /dev/null
++++ b/rattle/logic/solana/signatures/antt-project.json
+@@ -0,0 +1,11 @@
++{
++  "name": "RattleSolanaSignatures",
++  "mounts": {
++    "RattleGuarantees": "../../guarantees",
++    "RattleLanguage": "../../semantics/language",
++    "RattleSpecs": "../../specs",
++    "native": "../../../antt/lib/native",
++    "std": "../../../antt/lib"
++  },
++  "native-extensions": ["nat", "char", "string"]
++}
