@@ -2,7 +2,7 @@
 
 Every claim that the public `README.md` makes, with its tier and the evidence for it. The README's claims are about a
 compiler, a model and proofs, none of which exists yet, so every claim is at T0. A claim about Rattle cites Rattle's own files at the pinned commit; we have read them, not
-run them, so those claims are at T0 too.
+run them, so those claims are at T0 too. No claim may say that a proved program never fails or faults on Solana (ADR-0014).
 
 | Claim | Where in the README | Tier | Evidence |
 |---|---|---|---|
@@ -36,7 +36,7 @@ run them, so those claims are at T0 too.
 | rattle-svm will inherit Rattle's status, and nothing built with it should hold real funds before an independent audit | FAQ: Can I use it for real money? | T0 | None |
 | lean-svm compiles Lean 4 to Solana and works today | FAQ: How is this different from lean-svm? | T0 | None of ours. We have not run it |
 | rattle-svm makes Solana part of its language's own proofs | FAQ: How is this different from lean-svm? | T0 | None. ADR-0001 (Proposed) states the design |
-| Rattle proves much of the routine memory safety itself and leaves a list of goals | FAQ: Do I have to write proofs by hand? | T0 | `rattle/docs/GUIDE.md`: "leaves you a list of goals" |
+| Rattle proves much of the routine memory safety itself and leaves a list of goals | FAQ: Do I have to write proofs by hand? | T0 | `rattle/docs/GUIDE.md`: "leaves you a list of goals". On Solana, a store into data of an account passed writable that the program cannot change is the library's to prevent, not the proof's (ADR-0014, RQ-PLAT-031) |
 | Rattle was designed with AI models helping to write proofs, and its checker doesn't care who wrote them | FAQ: Do I have to write proofs by hand? | T0 | Rattle's root `README.md`, opening, on smarter models that assist; `rattle/docs/THREAT_MODEL.md`, opening, on proofs whose author is careless |
 
 The README's credits and its statement that the project is independent are statements of fact about people and
