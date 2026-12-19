@@ -298,7 +298,7 @@ case's `reason` file; status 3, a limit, is no refusal. These are the kept set o
 | RQ-VER-043 | Builds 4 and 5 gave the same bytes, on one machine | the tables below |
 | RQ-VER-017 | `run-antt` runs `antt-core`, which rechecks a cache with the slow kernel | the table below; see what is not covered |
 | RQ-VER-055 | `run-antt` refuses programs whose SHA-256 differ from `antt.sha256`, and `build-antt` fails on them | `tests/run-antt.sh`, `tests/build-antt.sh` |
-| RQ-VER-064 | `copy-rattle` makes the copy only after `check-rattle`, from an archive of the pinned commit that hashes to the pinned tree, refuses a patch that does not apply exactly, runs `generate.sh` in the copy and writes its manifest | `tests/copy-rattle.sh` |
+| RQ-VER-064 | `copy-rattle` makes the copy only after `check-rattle`, from an archive of the pinned commit that hashes to the pinned tree, refuses a patch that does not apply exactly, runs `generate.sh` in the copy and writes its manifest | `tests/copy-rattle.sh`, and the copy under Measured |
 | RQ-VER-065 | `run-antt` refuses a copy whose tree hash is not the one `copy.sha256` pins, or at the first line of its manifest that the inputs and the tree, as they are then, do not give | `tests/copy-rattle.sh` |
 
 ## Measured
@@ -368,6 +368,35 @@ printed the statement of `std.Nat.add_comm` as
 `(n : "std.Nat.ℕ") → (m : "std.Nat.ℕ") → "std.Path.◌≡◌" {0} "std.Nat.ℕ" ("std.Nat.◌+◌" n m) ("std.Nat.◌+◌" m n)`,
 resting on 9 other items and no axiom, and that of `svm.Serial.runB-refines` resting on 1,772 other items, 423 of
 them answered by native code, and no axiom.
+
+### The patched copy
+
+Made once, with this branch's patch and `spec/solana/signatures/src`, by build 5; its tree hash is the line of
+`copy.sha256` for linux/arm64, and the runs below used it. The copy takes 804 MiB on disk, as `du -sh` gives it. A
+cell gives the wall time, then what `measure` printed, as above.
+
+| Run | Verdict | Time and memory |
+|---|---|---|
+| `copy-rattle` in all, `check-rattle` included | the manifest below; the patch's project file for the library passes its check | 32 s |
+| its `generate.sh`, in the container | exit 0 | 5.4 s, 3 MiB, 39 MiB |
+| `check-cases spec/solana`, on the copy, the loader's facts and four broken twins among them | 10 of 10 `ok` | 91 s; each run at most 0.7 s, 199 MiB, 237 MiB |
+| `run-antt spec/solana/signatures/tests antt check --no-cache src`, on the copy | 5 declarations admitted | 9 s; 0.7 s, 147 MiB, 189 MiB |
+| the same, on the checkout | refused before any fact, status 2: "cannot mount /rattle/rattle/logic/solana/signatures" | 7 s |
+
+Each call on the copy spends about 8 s on its tree hash, as each on the checkout spends about as long on
+`check-rattle`'s. A project that mounted the generated logic alone, an earlier form of `spec/solana/signatures/tests`
+with the four facts of `Calls.antt`, was refused on the checkout fact by fact, with status 1: there `system_call_uses
+"exit"` is `[]` and `write` is a known call, as Linux's signatures give them.
+
+```
+commit 3237c1496bb7566637d2bacf51c67d8c984d4e56
+patch 5929bcfb17118a1fff0a40d6f8a0df5d18ae56738ec827b06db6037d40955421 0001-generated-logic-reads-solana-signatures.patch
+signatures 8c690d98ca21f57e557b165e465cdcf0732143eb32003c9b9d3d864ac08165dd
+after-generate ef54a51d4fd2a1b6e84d3310fac26cc2a186dc8046f2d84a7b0c3ef19ff0cd55
+```
+
+One copy was made of these inputs. That two copies of the same inputs have one tree hash rests on ADR-0012's
+experiment, which made two with an earlier header of the same patch and another library (its details, section 9).
 
 ## What is not covered
 
