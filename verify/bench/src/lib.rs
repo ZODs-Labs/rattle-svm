@@ -10,6 +10,7 @@ mod entrant;
 mod files;
 mod gate;
 mod program;
+mod record;
 mod run;
 mod specs;
 
@@ -20,5 +21,8 @@ pub use entrant::{ENTRANTS, Encoding, Entrant, Entry};
 pub use files::{FileError, MOST_FILE_BYTES, read_file, read_text};
 pub use gate::{Miss, judge};
 pub use program::{Group, PROGRAM_KEY, Program};
+pub use record::{
+    AGAVE_RELEASE, EntryRecord, EntryResult, Pin, Record, Runtime, read_pins, record_json,
+};
 pub use run::{CaseCost, Ending, Measurement, Missed, ending, measure};
 pub use specs::{ReadCasesError, read_cases};
