@@ -1,6 +1,6 @@
 # ADR-0010: AnTT checks the model on every vector, in cases written afresh for each run and never kept
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 
