@@ -8,10 +8,11 @@ folders, the AnTT projects in it and what each may mount, the names that a packa
 rely on, how `toolchain/check-cases` checks it, and what the checks of `tools/` read in it. It says nothing of any
 one program's claim or proof.
 
-A package's program is MIR written by hand in AnTT, as Rattle's own tests write programs
-(`rattle/logic/statements/tests/src/System/Exits.antt`). Once Rattle's compiler is rebuilt from the patched copy of
-Rattle (ADR-0012), a program can be Rattle source that the compiler lowers to MIR. That form is not fixed here, and
-changes this document by an ADR (Known limits).
+A package's program is Rattle source, `.rt` files in `src/`, which Rattle's compiler rebuilt from the patched copy
+of Rattle (ADR-0012) lowers to MIR (ADR-0019). Until that compiler is built, or for a construct its front end lacks,
+the program is MIR written by hand in AnTT, as Rattle's own tests write programs
+(`rattle/logic/statements/tests/src/System/Exits.antt`), and the package's `README.md` says why. The folders below
+are fixed for that MIR form; the `.rt` form's own layout comes with the compiler (Known limits).
 
 ## The folders
 
@@ -411,11 +412,12 @@ TypeMismatch: in `guarantee`
 
 ## Known limits
 
-- The program is MIR written by hand, so a guarantee is about that MIR and reaches T2 at most. A package holds no
+- A program written as MIR by hand has a guarantee about that MIR, which reaches T2 at most. A package holds no
   ELF, trace or input for the simulator: the backend and seam S5 add them, by an ADR that changes this document.
-- When a program is Rattle source, `src/` holds `.rt` files, Rattle's compiler rebuilt from the patched copy gives
-  the MIR and a crate theorem, and `specs/` and `proofs/` take Rattle's layout for a crate, with their AnTT files in
-  the folders themselves (`rattle/docs/REFERENCE.md`, A crate). `check-layers` must first read `.rt` and Bazel files.
+- When a program is Rattle source, as ADR-0019 makes the rule, `src/` holds `.rt` files, Rattle's compiler rebuilt
+  from the patched copy gives the MIR and a crate theorem, and `specs/` and `proofs/` take Rattle's layout for a
+  crate, with their AnTT files in the folders themselves (`rattle/docs/REFERENCE.md`, A crate). `check-layers` must
+  first read `.rt` and Bazel files.
 - A refused twin shows that the package's proof fails for its edit, at the goal in its `reason`, not that the edited
   program breaks the claim on some input.
 - `check-cases` checks of `specs/` and `proofs/` only what `concludes` reaches.

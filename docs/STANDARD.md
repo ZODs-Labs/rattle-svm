@@ -148,6 +148,9 @@ Code is read far more than it is written. Write for a careful reader who is new 
 
 ### Per language
 
+- **Which language:** Rattle for every program, the library and the compiler's own code; AnTT for models,
+  specs and proofs; Rust only for `verify/` and `tools/`, which run on the host and judge the rest (ADR-0019). MIR
+  written by hand only where Rattle's compiler can't yet build the code, with the reason beside it.
 - **Rust:** forbid `unsafe_code`, deny all warnings and `clippy::pedantic`, require docs on public items, and use
   `#[must_use]` on results that matter. Keep the toolchain and every lint level in the repository.
 - **Rattle:** plain `.rt` files for anything with a contract, `.rs` only for code with none. A contract is code: state

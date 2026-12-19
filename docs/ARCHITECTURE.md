@@ -35,7 +35,7 @@ theory/          CHECKED   AnTT. Lemmas about spec/, witnesses, the theorem that
   conformance/             the harness that judges the model on each case of seam S7 (ADR-0010)
   fits/                    each of Solana's signatures proved to fit its row of the call table
   host/                    Solana as the host of a crate's theorem, so that a crate's proof gives IsVerified
-compiler/
+compiler/                  Rattle, with the reference backend and its proof in AnTT (ADR-0002, ADR-0019)
   words/                   MIR to words: Rattle's bootstrap backend, changed as little as possible
   isa/                     encode and print, read from the table in spec/machine
   select/                  words to instructions
@@ -45,10 +45,10 @@ compiler/
   proof/         CHECKED   the reference backend's theorem
 library/svm/               the Rattle crate that programs use
   src/raw/                 the only folder with `unsafe`
-programs/<name>/           src/ specs/ proofs/ tests/
+programs/<name>/           src/ specs/ proofs/ tests/, the program in Rattle (ADR-0019)
 verify/                    Rust. Simulator, differential tests, conformance, measurement
 toolchain/                 pins, numbered patches to Rattle, container recipe, build scripts
-tools/                     the repository's own checks
+tools/                     Rust. The repository's own checks
 docs/                      this file, the standard, the glossary, adr/ assurance/ reviews/ seams/
 assets/                    images for the README
 ```
