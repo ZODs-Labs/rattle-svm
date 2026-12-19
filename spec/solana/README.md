@@ -5,8 +5,10 @@ What Rattle's logic needs to know about Solana, in AnTT, so that `IsVerified` ca
 the target, `solana` in `src/Target.antt`, and the loader's inputs: `src/Input.antt` says which a validator may give a
 program, and `src/Compiled.antt` the flags of a top-level instruction compiled alone; `src/Serialization.antt` lays an
 input out as Agave does, and `src/Loader.antt` gives it as statics, the loader that `IsVerified` takes, and reads from
-them what a serialization vector records. `signatures/src/` holds the signature a crate assumes of each system call.
-The limits and the call table come later.
+them what a serialization vector records. `src/Table.antt` is the system-call table that `IsVerified` takes, whose
+rows read what `src/Lists.antt`, `src/Invoke.antt` and `src/ReturnData.antt` define, and `src/Finishing.antt` says what
+every claim must imply of a `finish`. `signatures/src/` holds the signature a crate assumes of each system call. The
+proof that each fits its row, and the limits, come later.
 
 ## Checking it
 
@@ -199,13 +201,56 @@ the statics give: their addresses come from the one running sum of `parts`, whic
 | `gives_recorded_addresses` | `account_addresses`: for each place, the addresses of its key, owner, lamports and data, read from where the statics of its entry end, and its original data length |
 | `gives_data_region_bytes` | `data_region_bytes`: for each place, the bytes of the static that holds its account's data |
 
+## The calls
+
+`src/Table.antt` gives `solana_calls`, the table of rows that `IsVerified` takes as its `system_calls` ([5]
+`rattle/logic/guarantees/src/Verified.antt`, line 51), one for each call of ADR-0005 as ADR-0011 amends it and for
+Rattle's `report`. A row is Rattle's `SystemCall` ([5] `rattle/logic/semantics/denotation/src/Platform.antt`, lines 55
+to 69): what the call loads first (`header`, `list`), what its operands send and fill (`footprint`), what it refuses to
+be sent (`accepts`), whether it ends the program (`exits`), and which replies it allows (`allows`), among them one that
+fills nothing (`can_answer`). Where Agave fails the instruction, the model's call waits forever; a row may also allow a
+reply that Agave never gives, which keeps every claim true of Agave (ADR-0005, details sections 3 and 5). Lines are of
+[1] unless another source is named.
+
+| Row | It sends, fills and answers | Source |
+|---|---|---|
+| `report` | Rattle's panic text: Bare's `silent_report`, which sends the text and answers 0. Agave's `sol_panic_` fails the instruction, so the backend compiles `report` to `sol_log_` or to nothing | [5] `rattle/logic/statements/src/Linking/Bare.antt`, lines 38 to 48. `syscalls/src/lib.rs`, lines 715 to 737 |
+| `log` | `sol_log_`: Bare's `silent_report`, one buffer sent, the answer 0 | `syscalls/src/lib.rs`, line 369; `syscalls/src/logging.rs`, lines 5 to 37 |
+| `set_return_data` | `sol_set_return_data`: one buffer sent, of 1,024 bytes at most, `MAX_RETURN_DATA`; the answer 0 | `syscalls/src/lib.rs`, lines 446 and 2101 to 2141 |
+| `get_return_data` | `sol_get_return_data`: a room and an id filled; it copies as much of the return data as the room holds, and the id only if it copied some, and answers the whole size. The trace fixes the data: none at the start, what the program set, or anything once an invoke has replied | `syscalls/src/lib.rs`, lines 447 and 2143 to 2190; `program-runtime/src/invoke_context.rs`, lines 667 to 669 |
+| `invoke` | A call to another program through `sol_invoke_signed_c`: the callee's place, metas as `SolAccountMetaV2` has them, instruction data, flat signer seeds and the layout are sent; the call loads the layout's two counts and then its list of the input's statics, and sends and fills each static. A success answers 0 and changes only the owner, lamports, size and data of accounts that a meta makes writable, and data past a named account's size as sent; a size grows by 10,240 at most. The error that fills nothing is allowed, as every row must | `syscalls/src/lib.rs`, line 450; `program-runtime/src/cpi.rs`, lines 106 to 113, 205 to 222, 745 to 775, 838 to 850, 1044 and 1045, 1050 to 1090, 1250, 1294 to 1311 and 1392 to 1471; `program-runtime/src/vm.rs`, lines 476 to 482; ADR-0005, details, table A, for the limits on seeds |
+| `finish` | The final state of the input: a list of buffers sent, in Rattle's form for Linux's `writev`, a descriptor that the row only shows, the list and its length; the answer 0. It compiles to no instruction, and Agave reads the input back once the program returns | ADR-0005; ADR-0011. `program-runtime/src/vm.rs`, lines 507 to 510 |
+| `exit` | A status of one byte, and the program stops. The backend compiles `exit(n)`, with `n` not 0, to `abort`, which fails the instruction | ADR-0005. `syscalls/src/lib.rs`, lines 363 and 696 to 713 |
+
+`invoke` names an account by its place in the program's input, and finds each field of it through the layout's
+pointers (ADR-0011, details section 5), so the row reads both layouts alike. `accepts_invoke` refuses what Agave refuses
+as the call starts (flags above 1, more than 255 metas or 10,240 bytes of data, more than 16 signers, 16 seeds or 32
+bytes in a seed) and what the runtime routine cannot pass on (a place past the layout, two entries that show one key).
+`src/Finishing.antt` states `EndsByFinish`: a claim's program asks nothing once a finish has replied, ends a success
+with a finish, and makes none when it fails. ADR-0005, details section 5, lists where the rows are looser or stricter
+than Agave; ADR-0011 replaces two of its lines.
+
+**What `invoke` cannot do yet.** Two things, each of which needs a decision:
+
+- *Its reply is undefined wherever a static of the input is read-only.* Rattle fills a buffer by a store
+  ([5] `rattle/logic/semantics/machine/src/World.antt`, lines 200 to 209 and 278 to 282), and a store into a read-only
+  block is undefined, the program's fault (`rattle/logic/semantics/memory/src/Memory.antt`, lines 113 to 124;
+  `rattle/logic/semantics/memory/src/Result.antt`, line 11). The row fills every static of the input, as ADR-0011
+  decides, and cannot tell which are read-only: the layout gives each static's pointer and size alone. So every reply,
+  the error included, faults when the input holds the data of an account that the program cannot change, such as the
+  callee program's own account. Nor could the row leave those statics out: Agave hands the caller the callee's new
+  data for an account that the callee owns, in a region that stays read-only for the caller
+  (`program-runtime/src/cpi.rs`, lines 1068 to 1088 and 1345 to 1383; `program-runtime/src/serialization.rs`, lines 54
+  to 69). No step of Rattle's machine changes a read-only block.
+- *No signature fits it* (The signatures, below).
+
 ## The broken twins
 
 Each case in `tests/broken/` edits one thing and states of it the predicate that a fact states of the model, from
-`tests/src/Pins.antt` or `tests/src/Rules.antt`, which the twins mount: integers aligned to 16, threads on, a compiling
-that leaves the program's own account writable, and one that merges no repeated flags. AnTT refuses each for its own
-reason, a type mismatch at the pinned value. Beside each, a harmless twin writes the same thing another way that gives
-the same value, and is accepted.
+`tests/src/Pins.antt`, `tests/src/Rules.antt` or `tests/src/CallRules.antt`, which the twins mount: integers aligned to
+16, threads on, a compiling that leaves the program's own account writable, one that merges no repeated flags, and an
+`invoke` row that lets a callee write back a key. AnTT refuses each for its own reason, a type mismatch at the pinned
+value. Beside each, a harmless twin writes the same thing another way that gives the same value, and is accepted.
 
 ## The signatures
 
@@ -214,14 +259,27 @@ the same value, and is accepted.
 `toolchain/copy-rattle` copies this folder in (ADR-0012, `toolchain/README.md`, The patched copy). It has no project
 file of its own here; the patch gives it one. A crate's theorem gives each call that a function makes the signature
 that `signature_of` names, and a call with none gets no proof ([5] `rattle/logic/generated/src/Linking.antt`, line
-33). So far it holds one signature, the one that ADR-0012's experiment measured. The rows of ADR-0005, as ADR-0011
-amends it, come with the call table. On the copy, `signatures/tests/src/Library.antt` pins the library's whole list
-of signatures, to be widened with each row, and `signatures/tests/src/Calls.antt` shows that a crate's call to `exit`
-gets its signature and a call to Linux's `write` none.
+33). It holds one signature for each row of the table but `invoke`'s. On the copy, `signatures/tests/src/Library.antt`
+pins the library's whole list of signatures, and `signatures/tests/src/Calls.antt` shows that a crate's call to each
+gets its signature, and a call to `invoke` or to Linux's `write` none. Each must fit its row, as Rattle's `HasCallAs`
+states it ([5] `rattle/logic/specs/src/SystemCalls.antt`, lines 625 to 642); no check has shown that yet.
 
 | Call | Signature | Why | Source |
 |---|---|---|---|
+| `report` | `returns_count [ sends_bytes ]`, Rattle's `report_signature`: the text sent, and an answer that counts no more bytes than were sent | Every target's `report` must fit it | [5] `rattle/logic/sep/src/Operations/Reports.antt`, lines 35 and 36 |
+| `log` | `returns_number [ sends_bytes ] (λ _. true) (some 1)`: the message sent, and an answer below 1 | The row answers 0 alone | The calls, `log` |
+| `finish` | `takes_buffers false at_cursor`: a descriptor, a list of buffers sent, and its length | Rattle's form for a call that reads a list of buffers from its operands and sends them, as Linux's `writev` does and ADR-0011 asks | [5] `rattle/logic/specs/src/SystemCalls.antt`, lines 72, 491 to 508 and 606 to 608 |
+| `set_return_data` | `returns_number [ starts_as is_short_return, sends_bytes ] (λ _. true) (some 1)`: the bytes sent, which the caller shows are 1,024 at most, and an answer below 1 | The test is the row's, written again here, since this library cannot read spec/solana | The calls, `set_return_data` |
+| `get_return_data` | `returns_word [ fills_bytes, fills_struct 32 ] (λ _. true)`: the room and the id filled, and nothing known of the answer | The answer is the whole size of the return data, which may exceed the bytes copied | The calls, `get_return_data` |
 | `exit` | `stops_program`: it takes a status of one byte and stops the program | The library answers a failed call by `exit(1)`, and the backend compiles `exit(n)` with `n` not 0 to Agave's `abort`, which fails the instruction (ADR-0005) | [5] `rattle/logic/specs/src/SystemCalls.antt`, lines 78, 79 and 126. [1] `syscalls/src/lib.rs`, lines 695 to 713, `SyscallAbort` |
+
+`invoke` has no signature, since none of Rattle's fits its row, as far as reading has gone (T0). Rattle's signatures
+are a closed set ([5] `rattle/logic/specs/src/SystemCalls.antt`, lines 63 to 79). One that answers a number or a word,
+or stops, loads no header and no list (lines 533 to 535), but the row must load the list of the input's statics; one
+that takes a list or a header either sends its buffers or fills them, and takes no other operand (lines 355 to 361 and
+434 to 443), but `invoke` sends the metas, data, seeds and layout as well, and both sends and fills the statics; and one
+that takes an attribute sends a path and a name. A crate therefore cannot call `invoke` yet: a signature needs a change
+to Rattle's `CallSignature`, a patch and so an ADR.
 
 `commands` is empty: no row of ADR-0005 stands for one command of a call, as Linux's `ioctl_tcgets` stands for one of
 `ioctl`'s ([5] `rattle/logic/linux/signatures/src/Commands.antt`, line 49). Agave does register calls that take a
@@ -247,7 +305,14 @@ that makes proofs harder, not guarantees false.
 
 The signatures' facts show what the patched generated logic gives a crate, on the copy (T1). That `exit` stops a
 program on Solana rests on ADR-0005's choice that the backend compiles it to `abort`, and no backend does yet (T0).
-No row of a call table exists yet, so nothing shows that each row has a signature, or that each signature fits its row.
+Nothing yet shows that each signature fits its row, or that none fits `invoke`'s.
+
+The rows are tier T0: AnTT checks their form, the facts pin what they send and allow on hand-built calls, and for each
+row a kept set of replies that no validator gives is refused, each with its source. Nothing yet judges a row against
+the syscall and instruction vectors (ADR-0010), which would show a row stricter than Agave; a row looser than meant
+shows only where a refused reply was kept. The input in `tests/src/Requests.antt` is laid out by hand, not by the
+loader, so the facts do not show that the loader's layout is the one the rows read. `EndsByFinish` is a statement that
+no program meets yet.
 
 ## Sources
 

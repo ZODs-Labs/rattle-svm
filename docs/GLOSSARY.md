@@ -37,7 +37,7 @@ and NASA, keep their usual meaning and are not listed.
 | Event | One entry in a run's trace. In Rattle's semantics a system call's request and its reply are each an event [8] |
 | Fast backend | The optimizing backend, written in Rattle. It is checked against the reference backend on every build |
 | Finding | A fault that a checker or an attacker reports. Once confirmed, it is recorded as a nonconformance |
-| Finish event | The event that records the final state of a program's accounts when the program succeeds. A failed run has none. How it is stated is ADR-0005 (open) |
+| Finish event | The event that records the final state of a program's accounts when the program succeeds. A failed run has none. Its row is `finish`'s in `spec/solana` (ADR-0005, as ADR-0011 amends it) |
 | Firedancer | A Solana validator, `firedancer-io/firedancer`. Its project publishes the conformance vectors |
 | Frame | The memory that one call of a function uses for its locals |
 | Front end | The part of Rattle's compiler that lowers source to MIR, which is trusted, since proofs are about the MIR it gives [6] |
@@ -49,7 +49,7 @@ and NASA, keep their usual meaning and are not listed.
 | Host fact | A fact about the platform that a crate theorem imports by its number, such as that the target has system calls or that a call fits its row. The link proves each for its host [13] |
 | Instruction data | The data that an instruction carries beside the accounts it names, as input for the program [2] |
 | Instruction table | The sBPF instructions as data: opcode, operands and meaning. Seam S2. The encoder, the decoder, the printer and the model all read it |
-| Invoke event | The event that records a call to another program: which program, which accounts, the data, and the accounts' state as sent and as returned. How it is stated is ADR-0005 (open) |
+| Invoke event | The event that records a call to another program: which program, which accounts, the data, and the accounts' state as sent and as returned. Its row is `invoke`'s in `spec/solana` (ADR-0005, as ADR-0011 amends it) |
 | IV&V | Independent verification and validation: verification by an organization that is independent of the developers. We do not have it |
 | Kernel | The small part of AnTT that rechecks every term. The fast kernel is the one `antt check` trusts; the slow kernel was verified, and is used to recheck an important result [5] |
 | Lamport | Solana's smallest unit of its native token: 0.000000001 SOL [2] |
@@ -83,6 +83,7 @@ and NASA, keep their usual meaning and are not listed.
 | Region | A range of the VM's addresses that one piece of memory fills, writable or not. Agave gives a program its input as several: pieces of its serialized buffer, and each account's data [12] |
 | Requirement | One testable sentence with "shall", with an ID, a parent, a hazard, a tier and a method. Numbered by area, such as `RQ-PLAT-001` |
 | `requires` | A contract's clause about what must hold when a function is called |
+| Return-data event | The event that records the bytes a program sets for its caller to read, 1,024 at most, or reads back, by `set_return_data` and `get_return_data` (ADR-0005) |
 | `Runner` | The port behind which `verify/` runs a built program |
 | Runtime routine | A small routine that compiled code calls for what one instruction can't do, such as 128-bit arithmetic or a call to another program. Seam S4 is their ABI |
 | sBPF | Solana's bytecode, which Solana's VM crate runs; that crate grew from a virtual machine for eBPF [7]. We target version 3 of the versions that `doc/bytecode.md` describes [7] |
