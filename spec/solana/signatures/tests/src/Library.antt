@@ -1,11 +1,34 @@
--- The library of Solana's signatures holds these and no others. Each row of the call table widens the list.
+-- The library of Solana's signatures holds these and no others: one for each row of the call table in spec/solana but
+-- `invoke`, each written here again in Rattle's own terms.
 
+from Prim.Native.String use String
 from RattleSolanaSignatures.Signatures use signatures
-from RattleSpecs.SystemCalls use stops_program
-from std.List use [], ◌∷◌
+from RattleSpecs.SystemCalls use
+    CallSignature, at_cursor, fills_bytes, fills_struct, returns_count, returns_number, returns_word, sends_bytes,
+    starts_as, stops_program, takes_buffers
+from native.Bool use leb
+from native.List use get_or, length
+from std.Bool use false, true
+from std.List use [], map, ◌∷◌
+from std.Option use some
 from std.Path use refl, ◌≡◌
 
--- A crate on Solana may assume a signature of `exit` alone.
+-- A crate on Solana may assume a signature of `report`, `log`, `finish`, `set_return_data`, `get_return_data` and
+-- `exit`, and of no other call.
 -- Verifies RQ-PLAT-027.
-names_exit_alone : signatures ≡ [ ("exit", stops_program) ]
-names_exit_alone = refl
+names_every_row_but_invoke : map (λ (it : String × CallSignature). it.0) signatures
+    ≡ [ "report", "log", "finish", "set_return_data", "get_return_data", "exit" ]
+names_every_row_but_invoke = refl
+
+-- Each signature, as Rattle's constructors give it.
+-- Verifies RQ-PLAT-027.
+holds_these_signatures : signatures
+    ≡ [ ("report", returns_count [ sends_bytes ]),
+        ("log", returns_number [ sends_bytes ] (λ _. true) (some 1)),
+        ("finish", takes_buffers false at_cursor),
+        ("set_return_data",
+          returns_number [ starts_as (λ sent. leb (length (get_or sent 0 [])) 1024), sends_bytes ] (λ _. true)
+            (some 1)),
+        ("get_return_data", returns_word [ fills_bytes, fills_struct 32 ] (λ _. true)),
+        ("exit", stops_program) ]
+holds_these_signatures = refl

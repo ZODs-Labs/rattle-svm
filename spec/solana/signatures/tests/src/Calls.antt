@@ -6,7 +6,8 @@ from RattleDescriptions.Linking.HostFacts {𝓁} use SupportsSystemCalls, makes_
 from RattleDescriptions.Use {𝓁} use of_the_host
 from RattleGenerated.Linking {𝓁} use system_call_uses
 from RattleGenerated.Prelude.CallNames use IsKnownCall
-from RattleSpecs.SystemCalls use stops_program
+from RattleSolanaSignatures.Signatures use
+    exit_signature, finish_signature, get_return_signature, log_signature, report_signature, set_return_signature
 from std.List use [], ◌∷◌
 from std.Path use refl, ◌≡◌
 
@@ -14,13 +15,44 @@ from std.Path use refl, ◌≡◌
 -- system calls, which is fact 6.
 -- Verifies RQ-PLAT-027.
 exit_has_solanas_signature : system_call_uses "exit"
-    ≡ [ makes_system_call "exit" stops_program, of_the_host 6 SupportsSystemCalls ]
+    ≡ [ makes_system_call "exit" exit_signature, of_the_host 6 SupportsSystemCalls ]
 exit_has_solanas_signature = refl
+
+-- Each other row's call gets its signature in the same way.
+-- Verifies RQ-PLAT-027.
+log_has_solanas_signature : system_call_uses "log"
+    ≡ [ makes_system_call "log" log_signature, of_the_host 6 SupportsSystemCalls ]
+log_has_solanas_signature = refl
+
+-- Verifies RQ-PLAT-027.
+finish_has_solanas_signature : system_call_uses "finish"
+    ≡ [ makes_system_call "finish" finish_signature, of_the_host 6 SupportsSystemCalls ]
+finish_has_solanas_signature = refl
+
+-- Verifies RQ-PLAT-027.
+set_return_data_has_solanas_signature : system_call_uses "set_return_data"
+    ≡ [ makes_system_call "set_return_data" set_return_signature, of_the_host 6 SupportsSystemCalls ]
+set_return_data_has_solanas_signature = refl
+
+-- Verifies RQ-PLAT-027.
+get_return_data_has_solanas_signature : system_call_uses "get_return_data"
+    ≡ [ makes_system_call "get_return_data" get_return_signature, of_the_host 6 SupportsSystemCalls ]
+get_return_data_has_solanas_signature = refl
+
+-- A panic's report assumes Rattle's signature of it, and no fact of the host, as on every target.
+-- Verifies RQ-PLAT-027.
+report_has_rattles_signature : system_call_uses "report" ≡ [ makes_system_call "report" report_signature ]
+report_has_rattles_signature = refl
 
 -- A limit may name `exit`, as it may name a call that exists.
 -- Verifies RQ-PLAT-027.
 exit_is_a_known_call : IsKnownCall "exit"
 exit_is_a_known_call = tt
+
+-- `invoke` has a row and no signature, so a function that calls it assumes nothing, and has no proof.
+-- Verifies RQ-PLAT-027.
+invoke_has_no_signature : system_call_uses "invoke" ≡ []
+invoke_has_no_signature = refl
 
 -- Linux's `write` has no signature on Solana, so a function that calls it assumes nothing, and has no proof.
 -- Verifies RQ-PLAT-027.

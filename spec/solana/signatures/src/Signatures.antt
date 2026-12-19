@@ -1,5 +1,6 @@
--- The signature a crate on Solana assumes of each system call it may make, by name. A name with none is no call a
--- crate can make here. The rows of the call table, and their signatures, come with ADR-0005 as ADR-0011 amends it.
+-- The signature a crate on Solana assumes of each system call it may make, by name: one for each row of Solana's table
+-- in spec/solana but `invoke`, which no signature of Rattle's fits (spec/solana/README.md, The signatures). A name with
+-- none is no call a crate can make here. Each must fit its row, as Rattle's `HasCallAs` states it.
 
 -- `look_up` is a copy of two lines of Rattle's rattle/logic/linux/signatures/src/Signatures.antt, lines 203 and 204:
 -- the generated logic imports it from here, and importing Linux's would make this library mount Linux's.
@@ -8,7 +9,12 @@ from Prim.Native.Nat use ℕ
 from Prim.Native.String use String
 from RattleGuarantees.Calls use is_named
 from RattleLanguage.Options use bind, find
-from RattleSpecs.SystemCalls use CallSignature, stops_program
+from RattleSpecs.SystemCalls use
+    CallSignature, at_cursor, fills_bytes, fills_struct, returns_count, returns_number, returns_word, sends_bytes,
+    starts_as, stops_program, takes_buffers
+from native.Bool use leb
+from native.List use get_or, length
+from std.Bool use Bool, false, true
 from std.List use List, [], ◌∷◌
 from std.Option use Option, some
 
@@ -21,10 +27,43 @@ look_up entries name = bind (find (λ (it : String × _). is_named it.0 name) en
 abbrev pub commands : List (String × (ℕ × List ℕ))
 commands = []
 
--- `exit` takes a status and stops the program, as Rattle's `stops_program` says. The backend compiles `exit(n)`,
--- with n not 0, to Agave's `abort`, which fails the instruction (ADR-0005).
+-- A panic's text, sent; the answer counts no more bytes than were sent. It is Rattle's `report_signature`
+-- (rattle/logic/sep/src/Operations/Reports.antt, lines 35 and 36), which every target's `report` must fit.
+abbrev pub report_signature : CallSignature
+report_signature = returns_count [ sends_bytes ]
+
+-- A message, sent; the answer is below 1.
+abbrev pub log_signature : CallSignature
+log_signature = returns_number [ sends_bytes ] (λ _. true) (some 1)
+
+-- A list of buffers, sent, in Rattle's form for Linux's `writev`: a descriptor, the list and its length.
+abbrev pub finish_signature : CallSignature
+finish_signature = takes_buffers false at_cursor
+
+-- The test that `set_return_data`'s row makes of what it is sent, written again on this side of the link, which cannot
+-- read spec/solana; a proof that the signature fits its row must show that the two agree. The bytes are at most 1,024.
+abbrev pub is_short_return : (sent : List (List ℕ)) → Bool
+is_short_return sent = leb (length (get_or sent 0 [])) 1024
+
+-- The bytes to return, sent, which the caller shows are short; the answer is below 1.
+abbrev pub set_return_signature : CallSignature
+set_return_signature = returns_number [ starts_as is_short_return, sends_bytes ] (λ _. true) (some 1)
+
+-- The room for the return data and for the id of the program that set it, filled. Nothing is known of the answer,
+-- which is the whole size of the return data and may exceed the bytes copied.
+abbrev pub get_return_signature : CallSignature
+get_return_signature = returns_word [ fills_bytes, fills_struct 32 ] (λ _. true)
+
+-- A status, and the program stops. The backend compiles `exit(n)`, with n not 0, to Agave's `abort`, which fails the
+-- instruction (ADR-0005).
+abbrev pub exit_signature : CallSignature
+exit_signature = stops_program
+
 abbrev pub signatures : List (String × CallSignature)
-signatures = [ ("exit", stops_program) ]
+signatures =
+    [ ("report", report_signature), ("log", log_signature), ("finish", finish_signature),
+      ("set_return_data", set_return_signature), ("get_return_data", get_return_signature),
+      ("exit", exit_signature) ]
 
 abbrev pub signature_of : (name : String) → Option CallSignature
 signature_of name = look_up signatures name
