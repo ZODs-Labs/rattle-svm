@@ -1,4 +1,5 @@
 PLAN.md
 AGENTS.md
 CLAUDE.md
-/tools/target/
+target/
+.DS_Store
