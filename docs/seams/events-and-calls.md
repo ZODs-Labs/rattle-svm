@@ -70,8 +70,8 @@ that finished with its own buffers would make a claim about the finish event tru
 ## The layout
 
 The loader gives the program one read-only static, the layout, whose format `spec/solana/src/Layout.antt` defines: the
-loader writes it through `layout_of`, and the rows read it at the word indexes there. Each word is 8 bytes,
-little-endian. For `s` statics of the input and `p` places:
+loader writes it through `layout_of`, and the rows read it at the word indexes there (ADR-0011, as ADR-0014 and
+ADR-0017 extend it). Each word is 8 bytes, little-endian. For `s` statics of the input and `p` places:
 
 | Words from | What they hold |
 |---|---|
@@ -79,8 +79,15 @@ little-endian. For `s` statics of the input and `p` places:
 | 1 | `p` |
 | 2 + 2k | the start and size of the input's k-th static |
 | 2 + 2s + 7j | for place j: pointers to its entry, key, owner, lamports, data size and data, and its data's size when the instruction began |
-| 2 + 2s + 7p | `f`, the number of statics that a reply may fill |
-| 3 + 2s + 7p + 2i | the start and size of the i-th static that a reply may fill |
+| 2 + 2s + 7p | the program's own key, in 4 words, each of 8 of its bytes, least significant first |
+| 6 + 2s + 7p | the start and size of the instruction data |
+| 8 + 2s + 7p | `f`, the number of statics that a reply may fill |
+| 9 + 2s + 7p + 2i | the start and size of the i-th static that a reply may fill |
+
+A program reads its own key and its instruction data only here, as Solana's entrypoint reads them from the end of the
+buffer (ADR-0017). The key's words are the loader's copy of the input's key, whose last bytes the statics can split
+off. The instruction data always lies in one static: in the aligned layout the last region's words, since the key's
+32 bytes follow it, and in the old layout the region's one static. Instruction data of no bytes has the start 0.
 
 The statics that a reply may fill are every buffer static and the data of every account passed writable, in the
 order of the input's statics. The data of an account passed read-only is not among them (ADR-0014). A static of no
@@ -199,10 +206,10 @@ at 1000 of 264 bytes, and their data in statics at 2000, 3000 and 4000 of 4, 4 a
 | metas | `ptr` 5000, size 8 | `00 00 01 01 01 00 00 00` |
 | instruction data | `ptr` 6000, size 1 | `09` |
 | seeds | `ptr` 7000, size 1 | `00`, no signers |
-| layout | `ptr` 8000, size 304 | the 38 words `4 3 1000 264 2000 4 3000 4 4000 2`, then places 0 to 2: `1000 1008 1040 1072 1080 2000 4`, `1088 1096 1128 1160 1168 3000 4`, `1176 1184 1216 1248 1256 4000 2`, then `3 1000 264 2000 4 3000 4` |
-| list | `ptr` 8256, count 3 | the last 6 words of the layout |
+| layout | `ptr` 8000, size 352 | the 44 words `4 3 1000 264 2000 4 3000 4 4000 2`, then places 0 to 2: `1000 1008 1040 1072 1080 2000 4`, `1088 1096 1128 1160 1168 3000 4`, `1176 1184 1216 1248 1256 4000 2`, then the program's key, `03` in each byte, as `217020518514230019` four times, then no instruction data, `0 0`, then `3 1000 264 2000 4 3000 4` |
+| list | `ptr` 8304, count 3 | the last 6 words of the layout |
 
-The request shows the arguments `2 8 1 1 304 3 264 4 4`, and sends the four buffers and then the statics at 1000, 2000
+The request shows the arguments `2 8 1 1 352 3 264 4 4`, and sends the four buffers and then the statics at 1000, 2000
 and 3000, which it fills. A reply in which the callee moved a lamport to place 0 and set its data's last byte to 99
 fills them with the entries with byte 72 changed from 5 to 6, `0a 0b 0c 63`, and `14 15 16 17` unchanged, and answers
 0. The same reply with a byte of place 0's key changed, or with place 1's data changed, is not allowed; the error 1
@@ -221,7 +228,9 @@ program that set it.
 
 ## Sources
 
-- ADR-0005, ADR-0011 and ADR-0014.
+- ADR-0005, ADR-0011, ADR-0014 and ADR-0017.
+- `solana-program-entrypoint` 3.1.1 from crates.io, the version that Agave's `Cargo.lock` pins: `src/lib.rs`, lines
+  384 to 392 and 493 to 498 (a program reads its instruction data and its own key from the end of its input).
 - `anza-xyz/agave` at tag `v4.5.0`, commit `889c59a6add6f8f9ee10aa604d8efd93cd788353`: the files named above;
   `transaction-context/src/lib.rs`, line 19, and `transaction-context/src/transaction_accounts.rs`, lines 348 to 355
   (`MAX_ACCOUNT_DATA_LEN`); `program-runtime/src/serialization.rs`, lines 59 and 60 (`can_data_be_changed`);
