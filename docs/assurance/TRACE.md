@@ -131,6 +131,7 @@ The backend shall compile every program so that a run that reaches sBPF's frame 
   - 59ea4c1d88c5 spec(solana): give IsVerified Solana's limits
   - 6e4e7e56a465 test(solana): pin the depth that Solana's limits let types nest
   - c1bf0892e933 docs(solana): source the limits and name what IsVerified leaves out
+  - aa6f051ab460 theory(host): give Rattle's statements route a host for Solana
 - Nonconformances: —
 
 ### RQ-PLAT-002
@@ -444,6 +445,7 @@ Each system call that a crate may declare shall be proved to fit its row of the 
 - Hazards: HZ-2
 - Tests and proofs:
   - theory/fits/tests/src/Signatures.antt::every_signature_fits
+  - theory/host/tests/src/Facts.antt::gives_these_facts
 - Commits:
   - 72dae4aa8af7 docs(assurance): state the return-data event and guard the call rows
   - 6e2f413ec075 docs(adr): patch one copy of Rattle to give a crate Solana's platform
@@ -452,6 +454,8 @@ Each system call that a crate may declare shall be proved to fit its row of the 
   - 3a6c5f07e680 build(patches): add a signature shape that sends and fills a list
   - 5ae80b478966 proof(fits): prove each of Solana's signatures fits its row
   - 73ff0dd967a9 docs(solana): describe the fillable list, invoke's list and signature
+  - aa6f051ab460 theory(host): give Rattle's statements route a host for Solana
+  - 4b4f9871e1db test(host): verify two programs on Solana through the host
 - Nonconformances: —
 
 ### RQ-PLAT-018
@@ -538,11 +542,15 @@ The Solana target shall meet every condition that Rattle's logic asks of a targe
 - Children: —
 - Hazards: HZ-1
 - Tests and proofs:
+  - spec/solana/tests/src/Target.antt::every_host_supports_atomic_pointers
   - spec/solana/tests/src/Target.antt::is_a_valid_target
-  - spec/solana/tests/src/Target.antt::supports_atomic_pointers
   - spec/solana/tests/src/Target.antt::supports_every_function
+  - theory/host/tests/src/Facts.antt::gives_these_facts
 - Commits:
   - d698f29679e1 docs(assurance): require each value of the Solana target
+  - 36822538814c spec(solana): prove once what Rattle's logic asks of Solana's target
+  - aa6f051ab460 theory(host): give Rattle's statements route a host for Solana
+  - 4b4f9871e1db test(host): verify two programs on Solana through the host
 - Nonconformances: —
 
 ### RQ-PLAT-023
