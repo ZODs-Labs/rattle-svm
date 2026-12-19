@@ -189,13 +189,14 @@ its name and the tree hash of its source in `spec/solana`. The last gives the tr
 
 The copy does not vouch for itself: `copy.sha256` pins the tree hash of the copy for each platform, as `antt.sha256`
 pins the programs, and changes with each change to a patch or a library of `spec/solana`, after `copy-rattle` has made
-the copy anew. When `RATTLE_COPY` names a copy, `run-antt` mounts its tree at `/rattle`, read only, in place of the
-checkout. First it computes the manifest again, from `rattle.rev`, `patches/` and `spec/solana` as they are then and
-from the copy's tree. It refuses the copy unless its tree hash is the one that `copy.sha256` pins for docker's platform,
-and unless every line of the manifest is the one it computed; it quotes the first line that differs, so the manifest
-serves to say what changed. It then reads nothing of the checkout, so it neither calls `check-rattle` nor needs
-`RATTLE_DIR`. A `FOLDER` in the copy's tree runs at its place under `/rattle`, as a folder of the checkout does. Each
-call pays for a tree hash of the copy; `check-cases` still verifies the checkout once, as before.
+the copy anew. A copy made before such a change is refused, so each worktree, and each checker, makes the copy anew and
+names it in `RATTLE_COPY`. When `RATTLE_COPY` names a copy, `run-antt` mounts its tree at `/rattle`, read only, in
+place of the checkout. First it computes the manifest again, from `rattle.rev`, `patches/` and `spec/solana` as they
+are then and from the copy's tree. It refuses the copy unless its tree hash is the one that `copy.sha256` pins for
+docker's platform, and unless every line of the manifest is the one it computed; it quotes the first line that differs,
+so the manifest serves to say what changed. It then reads nothing of the checkout, so it neither calls `check-rattle`
+nor needs `RATTLE_DIR`. A `FOLDER` in the copy's tree runs at its place under `/rattle`, as a folder of the checkout
+does. Each call pays for a tree hash of the copy; `check-cases` still verifies the checkout once, as before.
 
 A project that reaches Solana's signatures through Rattle's generated logic, as `spec/solana/signatures/tests` does,
 or that reads what `generate.sh` writes, is checked on the copy alone: the pinned tree has neither. Every other run,
