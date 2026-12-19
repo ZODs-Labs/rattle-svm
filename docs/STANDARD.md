@@ -45,7 +45,7 @@ our table. A test that reuses the code under test proves nothing.
 
 ### The seams
 
-Six interfaces let lanes work in parallel. Each is a written document with examples, in `docs/seams/`, before code
+Seven interfaces let lanes work in parallel. Each is a written document with examples, in `docs/seams/`, before code
 depends on it. Once frozen, it changes only by ADR, and every lane that uses it is told first.
 
 ### Patterns

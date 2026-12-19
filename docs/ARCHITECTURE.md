@@ -43,7 +43,7 @@ compiler/
   proof/         CHECKED   the reference backend's theorem
 library/svm/               the Rattle crate that programs use
   src/raw/                 the only folder with `unsafe`
-programs/<name>/           src/ specs/ proofs/ witness/ broken/
+programs/<name>/           src/ specs/ proofs/ tests/
 verify/                    Rust. Simulator, differential tests, conformance, measurement
 toolchain/                 pins, numbered patches to Rattle, container recipe, build scripts
 tools/                     the repository's own checks
@@ -64,7 +64,7 @@ assets/                    images for the README
 | compiler/ | compiler | spec/, spec/solana/, spec/machine/, Rattle MIR, Rattle bootstrap backend, Rattle AnTT library |
 | compiler/proof/ | compiler proof | spec/, spec/solana/, spec/machine/, theory/, compiler/, Rattle logic, Rattle bootstrap proof, Rattle AnTT library |
 | library/svm/ | library | spec/solana/, Rattle core |
-| programs/ | programs | library/svm/, spec/solana/, theory/, Rattle AnTT library |
+| programs/ | programs | library/svm/, spec/solana/, theory/, Rattle logic, Rattle AnTT library |
 | verify/ | verification | nothing |
 | toolchain/ | toolchain | Rattle AnTT library |
 | tools/ | tools | nothing |
