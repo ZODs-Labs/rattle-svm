@@ -90,11 +90,13 @@ the folder when a later write fails. `toolchain/check-vectors` runs it into a fo
 
 ```
 cargo run --locked -p vectors --bin judge-cases -- report <declarations> <report> <known refusals>
-cargo run --locked -p vectors --bin judge-cases -- recheck <declarations> <report> <known refusals> <kernel output>...
+cargo run --locked -p vectors --bin judge-cases -- recheck <declarations> <report> <known refusals> <cache files> <kernel output>
 ```
 
 It decides the verdict of `toolchain/check-vectors` from text: `read-vectors --declarations`, AnTT's report of the
-cases, `vectors/known-refusals` and what the slow kernel printed. `report` judges the report and prints the recheck's
-plan, a line `module-in-part <module>` for each module that the recheck leaves out and `claim <claim>` for each claim to
-show; `recheck` judges the slow kernel's lines for that plan and prints what the run checked. Either exits with status
+cases, `vectors/known-refusals`, the names in the recheck's folder and what the slow kernel printed over it. `report`
+judges the report and prints the recheck's plan, a line `module-in-part <module>` for each module that the recheck
+leaves out; `recheck` judges the slow kernel's one call over the cache
+for that plan: the folder holds each covered case module's file and none in part, the call checked each module file and
+left none, counted its items and passed. It prints what the run checked. Either exits with status
 1, saying each reason, when the run fails. It reads JSON with `serde_json` and hashes with `sha2` (ADR-0013).

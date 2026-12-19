@@ -61,15 +61,13 @@ fi
 if [ "$mode" = report ]; then
   cat "$SCENARIO/plan"
 else
-  shift 3
-  printf 'kernel outputs: %s\n' "$#"
   cat "$SCENARIO/summary"
 fi
 STUB
 cat >"$repository/toolchain/run-antt" <<'STUB'
 #!/bin/sh
-# AnTT's report, which writes a file into the cache for each module of the scenario, and the slow kernel's lines for
-# each claim that it is shown, which it refuses to give for a cache that holds a module in part.
+# AnTT's report, writing a file into the cache for each module of the scenario; and the slow kernel, which refuses a
+# cache that holds a module in part, and records whether each file it is given is the report's own, linked, or a copy.
 mounted=no
 if [ "$1" = --mount-repository ]; then
   mounted=yes
@@ -81,6 +79,7 @@ printf '%s %s %s\n' "$mounted" "$program" "$*" >>"$SCENARIO/calls"
 [ -z "${RATTLE_COPY:-}" ] || printf 'RATTLE_COPY %s\n' "$RATTLE_COPY" >>"$SCENARIO/calls"
 if [ "$program" = antt ]; then
   printf 'cache files before: %s\n' "$(ls -A "$ANTT_CACHE_DIR" | wc -l | tr -d ' ')" >>"$SCENARIO/calls"
+  printf '%s\n' "$ANTT_CACHE_DIR" >"$SCENARIO/report-cache"
   while IFS= read -r module; do
     : >"$ANTT_CACHE_DIR/$module.oantt"
   done <"$SCENARIO/modules"
@@ -93,14 +92,19 @@ for file in "$ANTT_CACHE_DIR"/*.oantt; do
     exit 1
   fi
 done
-while [ "$#" -gt 0 ]; do
-  if [ "$1" = --show ]; then
-    printf -- '-- content hash of the statement of "%s": 00; 0 level parameters\n' "$2"
-    printf -- '-- it rests on 3 other items; items that took an answer from native code: 1; axioms: none\n'
+modules=0
+for file in "$ANTT_CACHE_DIR"/*.oantt; do
+  [ -e "$file" ] || continue
+  modules=$((modules + 1))
+  if [ "$file" -ef "$(cat "$SCENARIO/report-cache")/$(basename "$file")" ]; then
+    echo "linked $(basename "$file")" >>"$SCENARIO/calls"
+  else
+    echo "copied $(basename "$file")" >>"$SCENARIO/calls"
   fi
-  shift
 done
-echo passed
+echo 'kernel: proved'
+printf '"/cache": %s modules checked; not checked: 0 files with statements alone, ' "$modules"
+printf '0 second files with the same items; not read: 0 other files\nchecked: 3 items\npassed\n'
 STUB
 chmod +x "$repository/verify/vectors/fetch" "$repository/toolchain/check-rattle" "$repository/toolchain/run-antt" \
   "$stubs"/*
@@ -119,8 +123,7 @@ scenario() {
   printf 'pub mod Case_a_1\npub mod Case_b_2\n' >"$work/$1/cases/src/Lib.antt"
   printf 'Cases\nCases.Case_a_1\nCases.Case_b_2\n' >"$work/$1/modules"
   echo 0 >"$work/$1/report.status"
-  printf 'claim Cases.Case_a_1.allowed\nclaim Cases.Case_a_1.hashed\nclaim Cases.Case_b_2.allowed\n' \
-    >"$work/$1/plan"
+  : >"$work/$1/plan"
   printf 'case modules: 2\nclaims rechecked by the slow kernel, none resting on an axiom: 3\n' >"$work/$1/summary"
   : >"$work/$1/in-part"
 }
@@ -148,26 +151,16 @@ called() {
 }
 
 # runs_each_program_with_its_arguments: AnTT once, mounting the repository, into an empty cache; the judge's report
-# on the declarations, the report and the known refusals; one call of the slow kernel, with exactly the cases'
-# native extensions and the two axioms allowed, showing each planned claim; and the judge's recheck of its lines.
+# on the declarations, the report and the known refusals; one call of the slow kernel over the cache, with exactly the
+# cases' native extensions, no axiom and no claim to show; and the judge's recheck of the cache's names and its lines.
 runs_each_program_with_its_arguments() {
   passes good || return 1
   sed 's/^/     /' "$work/good/calls"
   called good '^yes antt report src$' 1 && called good '^cache files before: 0$' 1 &&
     called good '^judge-cases report [^ ]*/declarations [^ ]*/report\.json [^ ]*/known-refusals$' 1 &&
     called good ' --allow-native-ext ' 1 &&
-    called good '^no antt-core --kernel proved --allow-native-ext nat,char,string --allow-axioms Prim\.Axiom\.ac,Prim\.Axiom\.lem --hashes --show Cases\.Case_a_1\.allowed --show Cases\.Case_a_1\.hashed --show Cases\.Case_b_2\.allowed /cache$' 1 &&
-    called good '^judge-cases recheck .*/known-refusals [^ ]*claims-to-recheck\.aa\.out$' 1
-}
-
-# rechecks_2001_claims_in_two_calls: 2,001 planned claims take two calls of the slow kernel, of 2,000 and 1, whose
-# two outputs the judge reads.
-rechecks_2001_claims_in_two_calls() {
-  passes many || return 1
-  called many '^no antt-core ' 2 &&
-    [ "$(grep '^no antt-core ' "$work/many/calls" | head -1 | grep -o -e '--show ' | grep -c .)" -eq 2000 ] &&
-    [ "$(grep '^no antt-core ' "$work/many/calls" | tail -1 | grep -o -e '--show ' | grep -c .)" -eq 1 ] &&
-    called many '^judge-cases recheck .*claims-to-recheck\.aa\.out [^ ]*claims-to-recheck\.ab\.out$' 1
+    called good '^no antt-core --kernel proved --allow-native-ext nat,char,string /cache$' 1 &&
+    called good '^judge-cases recheck .*/known-refusals [^ ]*/recheck-files [^ ]*/recheck\.out$' 1
 }
 
 # runs_each_call_in_this_process_group: AnTT's report and the slow kernel each run under timeout --foreground, which
@@ -176,6 +169,14 @@ runs_each_call_in_this_process_group() {
   passes good || return 1
   grep '^timeout' "$work/good/calls" | sed 's/^/     /'
   called good '^timeout --foreground 600$' 2 && called good '^timeout' 2
+}
+
+# rechecks_links_to_the_cache: the slow kernel is given a hard link to each module's file of the report's cache, never
+# a copy, and the judge is given their names.
+rechecks_links_to_the_cache() {
+  passes good || return 1
+  grep -E '^(linked|copied) ' "$work/good/calls" | sed 's/^/     /'
+  called good '^linked ' 3 && called good '^copied ' 0
 }
 
 # runs_on_the_checkout_though_a_copy_is_named: with RATTLE_COPY exported, the run passes, and no call of run-antt sees
@@ -191,12 +192,11 @@ runs_on_the_checkout_though_a_copy_is_named() {
 
 scenario good
 scenario with-copy
-scenario many && awk 'BEGIN { for (i = 1; i <= 2001; i++) printf "claim Cases.Case_a_1.c%d\n", i }' >"$work/many/plan"
 scenario in-part && echo Cases.Case_a_1 >"$work/in-part/in-part" &&
-  printf 'module-in-part Cases.Case_a_1\nclaim Cases.Case_b_2.allowed\n' >"$work/in-part/plan"
+  printf 'module-in-part Cases.Case_a_1\n' >"$work/in-part/plan"
 scenario report-fails && echo 'judge-cases: the run fails: Cases.Case_a_1 is not admitted in full: axioms 1' \
   >"$work/report-fails/report.fails"
-scenario recheck-fails && echo 'judge-cases: claims rest on axioms: Cases.Case_b_2.allowed: Prim.Axiom.lem' \
+scenario recheck-fails && echo 'judge-cases: the slow kernel did not end with passed' \
   >"$work/recheck-fails/recheck.fails"
 scenario fetch-fails && echo 1 >"$work/fetch-fails/fetch.status"
 scenario fewer-read && printf 'vectors: 2\nread: 1\nrefused: 1\n' >"$work/fewer-read/counts"
@@ -207,7 +207,7 @@ check "every step that agrees passes, prints the commit and the verdict, and lea
 # Verifies RQ-VER-060, RQ-VER-062.
 check "each program runs once, with the arguments it must have" runs_each_program_with_its_arguments
 # Verifies RQ-VER-062.
-check "2,001 claims take two calls of the slow kernel, both of whose outputs are judged" rechecks_2001_claims_in_two_calls
+check "the slow kernel rechecks hard links to the cache's files, and copies none" rechecks_links_to_the_cache
 # Verifies RQ-VER-067.
 check "each call runs under timeout --foreground, so a deadline on the run reaches it" \
   runs_each_call_in_this_process_group
@@ -218,7 +218,8 @@ check "the recheck reads no file of a module that the plan leaves out" passes in
 # Verifies RQ-VER-060.
 check "a report that judge-cases fails fails the run" refuses "AnTT's report fails the run" run report-fails
 # Verifies RQ-VER-062.
-check "a recheck that judge-cases fails fails the run" refuses "the slow kernel's lines fail the run" run recheck-fails
+check "a recheck that judge-cases fails fails the run" \
+  refuses "the slow kernel's recheck fails the run" run recheck-fails
 # Verifies RQ-VER-024.
 check "vectors that the fetch does not verify are refused" refuses "does not verify the vectors" run fetch-fails
 # Verifies RQ-VER-060.

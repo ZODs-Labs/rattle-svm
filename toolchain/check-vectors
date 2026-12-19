@@ -18,12 +18,6 @@ golden=$repository/verify/vectors/tests/golden/stable-vm-serialization.txt
 # The native extensions that the cases' project file names (docs/seams/cases.md): the slow kernel reads no project
 # file, so it is given them, and no other.
 natives=nat,char,string
-# AnTT's built-in choice and excluded middle, which Rattle's libraries may opt into (Rattle's
-# antt/port/seplogic/antt-project.json, line 4; rattle/docs/THREAT_MODEL.md, line 49). Allowed, so that the slow kernel
-# refuses nothing for them; each claim's own line must still name no axiom.
-axioms=Prim.Axiom.ac,Prim.Axiom.lem
-# Claims shown by one call of the slow kernel, which keeps its arguments far below the host's limit on them.
-claims_per_recheck=2000
 deadline_seconds=600
 
 [ "$#" -eq 0 ] || refuse "usage: check-vectors, with RATTLE_SVM_VECTORS, RATTLE_DIR and TOOLCHAIN_OUT set"
@@ -91,45 +85,37 @@ esac
 vectors judge-cases -- report "$work/declarations" "$work/report.json" "$known" >"$work/plan" ||
   refuse "AnTT's report fails the run, for the reasons above."
 sed -n 's/^module-in-part //p' "$work/plan" >"$work/modules-in-part"
-sed -n 's/^claim //p' "$work/plan" >"$work/claims"
 
-# 4. The slow kernel rechecks each planned claim from the cache less the files of the modules in part, in calls of
-# up to $claims_per_recheck claims, each of which reads the whole cache again.
+# 4. The slow kernel rechecks the cache in one call, less the files of the modules in part, which hold them in part:
+# a hard link to each other file, so that nothing is copied. It allows no axiom and shows no claim, so it passes when
+# no item of the cache rests on an axiom, and only then, and then no claim does.
 for file in "$work/cache"/*.oantt; do
   [ -e "$file" ] || continue
-  grep -q -x -F -e "$(basename "$file" .oantt)" "$work/modules-in-part" || cp -p "$file" "$work/recheck/"
+  grep -q -x -F -e "$(basename "$file" .oantt)" "$work/modules-in-part" || ln "$file" "$work/recheck/"
 done
-[ ! -d "$work/cache/long" ] || cp -R -p "$work/cache/long" "$work/recheck/long"
-split -l "$claims_per_recheck" "$work/claims" "$work/claims-to-recheck."
+if [ -d "$work/cache/long" ]; then
+  (cd "$work/cache" && find long -type d) | while IFS= read -r folder; do mkdir -p "$work/recheck/$folder"; done
+  (cd "$work/cache" && find long -type f) | while IFS= read -r file; do
+    ln "$work/cache/$file" "$work/recheck/$file"
+  done
+fi
+(cd "$work/recheck" && ls -A) >"$work/recheck-files"
+status=0
+ANTT_CACHE_DIR=$work/recheck timeout --foreground "$deadline_seconds" "$run_antt" "$work/cases" antt-core \
+  --kernel proved --allow-native-ext "$natives" /cache >"$work/recheck.out" 2>"$work/recheck.log" || status=$?
+[ "$status" -eq 0 ] || printf 'the slow kernel ended with status %s\n' "$status" >>"$work/recheck.log"
 
-# rechecked CLAIMS OUTPUT: has the slow kernel show each claim in the file CLAIMS, keeping its lines in OUTPUT. Those
-# end with `passed` only when it refused nothing, which judge-cases reads.
-rechecked() {
-  batch=$1
-  output=$2
-  set --
-  while IFS= read -r claim; do
-    set -- "$@" --show "$claim"
-  done <"$batch"
-  ANTT_CACHE_DIR=$work/recheck timeout --foreground "$deadline_seconds" "$run_antt" "$work/cases" antt-core \
-    --kernel proved --allow-native-ext "$natives" --allow-axioms "$axioms" --hashes "$@" /cache >"$output" \
-    2>>"$work/recheck.log" ||
-    printf '%s: the slow kernel ended with status %s\n' "$output" "$?" >>"$work/recheck.log"
-}
-set --
-for batch in "$work"/claims-to-recheck.*; do
-  if [ -s "$batch" ]; then
-    rechecked "$batch" "$batch.out"
-    set -- "$@" "$batch.out"
-  fi
-done
-
-# 4, judged, and 7: each planned claim has one line, on no axiom, and every call passed; then what was checked.
-if ! vectors judge-cases -- recheck "$work/declarations" "$work/report.json" "$known" "$@" >"$work/summary"; then
-  refuse "the slow kernel's lines fail the run, for the reasons above. Its log ends:
+# 4, judged, and 7: the cache held each covered module's file and no file in part, and the slow kernel checked each
+# module file and passed; then what was checked.
+if ! vectors judge-cases -- recheck "$work/declarations" "$work/report.json" "$known" "$work/recheck-files" \
+  "$work/recheck.out" >"$work/summary"; then
+  refuse "the slow kernel's recheck fails the run, for the reasons above. Its output and log end:
+$(tail -n 5 "$work/recheck.out" 2>/dev/null || true)
 $(tail -n 20 "$work/recheck.log" 2>/dev/null || true)"
 fi
 printf 'commit %s\n' "$(stored_git rev-parse HEAD)"
 grep -E '^(vectors|read|refused): ' "$work/counts" | sed 's/^/reader: /'
-printf 'calls of the slow kernel: %s\n' "$#"
+grep '^measure: ' "$work/report.log" | sed 's/^/report: /' || true
+grep '^measure: ' "$work/recheck.log" | sed 's/^/slow kernel: /' || true
+grep -E '^("/cache": |checked: )' "$work/recheck.out" | sed 's/^/slow kernel: /' || true
 cat "$work/summary"

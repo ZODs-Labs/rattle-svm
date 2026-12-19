@@ -26,7 +26,7 @@ pub use counts::Tally;
 pub use declarations::{CaseDeclarations, case_declarations};
 pub use decode::{ENTRY_POINT, read_case};
 pub use folder::{Entry, EntryRefusal, FolderError, Vector, read_folder};
-pub use judge::{Failure, Malformed, Plan, Texts, judge_recheck, judge_report, summary};
+pub use judge::{Failure, Malformed, Plan, Recheck, Texts, judge_recheck, judge_report, summary};
 pub use rebuild::{NotRebuilt, Rules, agrees};
 pub use refusal::{Place, Refusal};
 pub use wire::WireError;

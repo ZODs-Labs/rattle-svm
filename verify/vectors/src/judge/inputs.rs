@@ -262,30 +262,50 @@ fn known_error(line: &str) -> Malformed {
     }
 }
 
-/// What one call of the slow kernel printed: for each shown claim, the axioms that its line says it rests on, and
-/// whether its last line is `passed`.
+/// What the one call of the slow kernel printed over the rechecked cache: the modules that its line for `/cache`
+/// says it checked, when that line says that it left no file unchecked; the items it checked; and whether its last
+/// line is `passed`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Rechecked {
-    pub(crate) rested_on: Vec<(String, String)>,
+    pub(crate) cache_line: Option<String>,
+    pub(crate) whole_modules: Option<u64>,
+    pub(crate) items: Option<u64>,
     pub(crate) passed: bool,
 }
 
-/// Reads the lines that `antt-core --hashes --show` prints for each claim: the statement's hash, which names the
-/// claim, then `-- it rests on …; axioms: …` (Rattle's `antt/crates/antt-core/src/shown.rs`, line 224).
+/// The start of the line that `antt-core` prints for the folder `/cache` (Rattle's
+/// `antt/crates/antt-core/src/files.rs`, line 370).
+const CACHE_LINE: &str = "\"/cache\": ";
+/// What follows the modules' count in that line when every file was checked and nothing waits for last
+/// (`files.rs`, lines 352 and 360 to 370).
+const WHOLE: &str = " checked; not checked: 0 files with statements alone, 0 second files with the same items; not read: ";
+
+/// Reads the lines that `antt-core --kernel proved` prints for a folder, with no `--show`: the folder's line, then
+/// `checked: N items` (Rattle's `antt/crates/antt-core/src/lib.rs`, line 433), and `passed` (line 512) last.
 pub(crate) fn read_rechecked(text: &str) -> Rechecked {
-    let mut rested_on = Vec::new();
-    let mut claim = None;
-    for line in text.lines() {
-        if let Some(rest) = line.strip_prefix("-- content hash of the statement of \"") {
-            claim = rest.split_once("\": ").map(|(name, _)| name.to_owned());
-        } else if let (Some(name), true) = (&claim, line.starts_with("-- it rests on ")) {
-            let axioms = line
-                .rsplit_once("; axioms: ")
-                .map_or("", |(_, axioms)| axioms);
-            rested_on.push((name.clone(), axioms.to_owned()));
-            claim = None;
-        }
-    }
+    let cache_line = text.lines().find(|line| line.starts_with(CACHE_LINE));
+    let whole_modules = cache_line
+        .and_then(|line| line.strip_prefix(CACHE_LINE))
+        .and_then(|rest| rest.split_once(WHOLE))
+        .and_then(|(modules, _)| counted(modules, "module"));
+    let items = text
+        .lines()
+        .find_map(|line| line.strip_prefix("checked: "))
+        .and_then(|rest| counted(rest, "item"));
     let passed = text.lines().rev().find(|line| !line.is_empty()) == Some("passed");
-    Rechecked { rested_on, passed }
+    Rechecked {
+        cache_line: cache_line.map(str::to_owned),
+        whole_modules,
+        items,
+        passed,
+    }
+}
+
+/// The number in `antt-core`'s `counted`, such as `1 module` or `2 modules` (`lib.rs`, lines 68 to 70).
+fn counted(text: &str, what: &str) -> Option<u64> {
+    let (number, noun) = text.split_once(' ')?;
+    if noun != what && noun != format!("{what}s") {
+        return None;
+    }
+    number.parse().ok()
 }

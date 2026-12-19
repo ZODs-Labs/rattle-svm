@@ -1,6 +1,6 @@
 //! The verdict of a conformance run (ADR-0010; `toolchain/README.md`, Conformance): `AnTT`'s report of the cases and
-//! the slow kernel's lines, held to what the reader expects of each case module and to the known refusals. It reads
-//! text and decides; `toolchain/check-vectors` runs the programs around it.
+//! the slow kernel's recheck of their cache, held to what the reader expects of each case module and to the known
+//! refusals. It reads text and decides; `toolchain/check-vectors` runs the programs around it.
 
 mod inputs;
 #[cfg(test)]
@@ -11,6 +11,9 @@ use inputs::{
     Checked, Expected, LIBRARY, Report, read_expected, read_known, read_rechecked, read_report,
 };
 use std::collections::{BTreeMap, BTreeSet};
+
+/// The extension of a module's checked file in `AnTT`'s cache.
+const CHECKED_FILE: &str = ".oantt";
 use std::fmt;
 
 /// The four texts that a run's verdict reads.
@@ -24,11 +27,11 @@ pub struct Texts<'a> {
     pub known: &'a str,
 }
 
-/// What the slow kernel is to recheck, once the report holds: each claim of each module with no refused claim, and
-/// the modules with one, whose files in the cache hold them in part.
+/// What the slow kernel rechecks, once the report holds: the cache less the files of the modules with a refused
+/// claim, which hold them in part, and so each claim of each other module.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Plan {
-    /// The claims to show, by their whole names.
+    /// The claims that the recheck covers, by their whole names.
     pub claims: Vec<String>,
     /// The modules whose files the recheck leaves out.
     pub modules_in_part: Vec<String>,
@@ -71,19 +74,25 @@ pub enum Failure {
         /// Listed and not refused with that message.
         unmet: Vec<String>,
     },
-    /// A call of the slow kernel whose last line is not `passed`, counted from 1.
-    NotPassed(usize),
-    /// Claims of the plan with no line, or more than one, or lines for claims outside it.
-    ClaimLines {
-        /// Planned claims with no line.
+    /// The slow kernel's last line is not `passed`: it refused an item, or one rests on an axiom, as none is allowed.
+    NotPassed,
+    /// The rechecked cache lacks the file of a case module that the plan covers, or holds one of a module in part.
+    CacheFiles {
+        /// Covered case modules with no file.
         missing: Vec<String>,
-        /// Claims with more than one line.
-        repeated: Vec<String>,
-        /// Lines for claims outside the plan.
-        unexpected: Vec<String>,
+        /// Modules in part with a file.
+        in_part: Vec<String>,
     },
-    /// Claims that rest on axioms, each with the axioms its line names.
-    RestOnAxioms(Vec<String>),
+    /// The slow kernel's line for the cache does not say that it checked each of the cache's module files, and no
+    /// file less.
+    NotWhole {
+        /// The line, if any.
+        line: Option<String>,
+        /// The module files in the cache.
+        files: usize,
+    },
+    /// The slow kernel printed no count of the items it checked.
+    NoItemCount,
 }
 
 /// Judges the report (steps 5 and 6 of `check-vectors`): the modules and their declarations, the files that are no
@@ -129,69 +138,77 @@ pub fn judge_report(texts: Texts<'_>) -> Result<Plan, Vec<Failure>> {
     Ok(plan(&expected, &report))
 }
 
-/// Judges the slow kernel's lines for a plan (step 4): every call passed, every planned claim has one line, and no
-/// line names an axiom.
+/// What the recheck of step 4 left: the names in the folder that the slow kernel was given as `/cache`, one a line,
+/// and what its one call printed.
+#[derive(Debug, Clone, Copy)]
+pub struct Recheck<'a> {
+    /// The names of the rechecked cache's top folder.
+    pub cache_files: &'a str,
+    /// `antt-core --kernel proved` over that folder, with no axiom allowed.
+    pub output: &'a str,
+}
+
+/// Judges the recheck for a plan (step 4): the cache holds the file of each case module that the plan covers and
+/// none of a module in part, and the slow kernel checked every module file in it, allowed no axiom, and passed. It
+/// gives the number of items checked.
 ///
 /// # Errors
 /// Each way in which the recheck fails the run.
-pub fn judge_recheck(plan: &Plan, outputs: &[String]) -> Result<(), Vec<Failure>> {
-    let mut failures = Vec::new();
-    let mut lines: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for (call, output) in outputs.iter().enumerate() {
-        let rechecked = read_rechecked(output);
-        if !rechecked.passed {
-            failures.push(Failure::NotPassed(call + 1));
-        }
-        for (claim, axioms) in rechecked.rested_on {
-            lines.entry(claim).or_default().push(axioms);
-        }
-    }
-    let planned: BTreeSet<&String> = plan.claims.iter().collect();
-    let missing: Vec<String> = plan
-        .claims
-        .iter()
-        .filter(|claim| !lines.contains_key(*claim))
-        .cloned()
+pub fn judge_recheck(
+    texts: Texts<'_>,
+    plan: &Plan,
+    recheck: Recheck<'_>,
+) -> Result<u64, Vec<Failure>> {
+    let expected = read_expected(texts.declarations).map_err(malformed)?;
+    let files: BTreeSet<&str> = recheck
+        .cache_files
+        .lines()
+        .filter_map(|name| name.strip_suffix(CHECKED_FILE))
         .collect();
-    let repeated: Vec<String> = lines
-        .iter()
-        .filter(|(_, axioms)| axioms.len() > 1)
-        .map(|(claim, _)| claim.clone())
-        .collect();
-    let unexpected: Vec<String> = lines
+    let in_part: BTreeSet<&str> = plan.modules_in_part.iter().map(String::as_str).collect();
+    let missing: Vec<String> = expected
         .keys()
-        .filter(|claim| !planned.contains(claim))
+        .filter(|module| !in_part.contains(module.as_str()) && !files.contains(module.as_str()))
         .cloned()
         .collect();
-    let every_claim_once = missing.is_empty() && repeated.is_empty() && unexpected.is_empty();
-    if !every_claim_once {
-        failures.push(Failure::ClaimLines {
+    let held_in_part: Vec<String> = in_part
+        .iter()
+        .filter(|module| files.contains(*module))
+        .map(|module| (*module).to_owned())
+        .collect();
+    let mut failures = Vec::new();
+    if !missing.is_empty() || !held_in_part.is_empty() {
+        failures.push(Failure::CacheFiles {
             missing,
-            repeated,
-            unexpected,
+            in_part: held_in_part,
         });
     }
-    let on_axioms: Vec<String> = lines
-        .iter()
-        .flat_map(|(claim, axioms)| axioms.iter().map(move |axioms| (claim, axioms)))
-        .filter(|(_, axioms)| axioms.as_str() != "none")
-        .map(|(claim, axioms)| format!("{claim}: {axioms}"))
-        .collect();
-    if !on_axioms.is_empty() {
-        failures.push(Failure::RestOnAxioms(on_axioms));
+    let rechecked = read_rechecked(recheck.output);
+    if rechecked.whole_modules != u64::try_from(files.len()).ok() {
+        failures.push(Failure::NotWhole {
+            line: rechecked.cache_line,
+            files: files.len(),
+        });
     }
-    if failures.is_empty() {
-        Ok(())
-    } else {
-        Err(failures)
+    if !rechecked.passed {
+        failures.push(Failure::NotPassed);
+    }
+    match rechecked.items {
+        Some(items) if failures.is_empty() => Ok(items),
+        Some(_) => Err(failures),
+        None => {
+            failures.push(Failure::NoItemCount);
+            Err(failures)
+        }
     }
 }
 
-/// What a passing run checked (step 7), but for the commit, which the command prints.
+/// What a passing run checked (step 7), with the items that the slow kernel rechecked, but for the commit, which the
+/// command prints.
 ///
 /// # Errors
 /// When an input cannot be read.
-pub fn summary(texts: Texts<'_>, plan: &Plan) -> Result<String, Malformed> {
+pub fn summary(texts: Texts<'_>, plan: &Plan, items: u64) -> Result<String, Malformed> {
     let expected = read_expected(texts.declarations)?;
     let report = read_report(texts.report)?;
     let admitted: u64 = report.modules.iter().map(|module| module.admitted).sum();
@@ -214,9 +231,9 @@ pub fn summary(texts: Texts<'_>, plan: &Plan) -> Result<String, Malformed> {
         })
         .collect();
     Ok(format!(
-        "case modules: {}\ndeclarations admitted: {admitted}\nclaims rechecked by the slow kernel, none resting \
-         on an axiom: {}\nclaims not rechecked, in modules with a refused claim: {not_rechecked}\nclaims refused, \
-         as verify/vectors/known-refusals lists: {}\n{}",
+        "case modules: {}\ndeclarations admitted: {admitted}\nitems of the cache rechecked by the slow kernel, none \
+         resting on an axiom: {items}\nclaims among them: {}\nclaims not rechecked, in modules with a refused claim: \
+         {not_rechecked}\nclaims refused, as verify/vectors/known-refusals lists: {}\n{}",
         expected.len(),
         plan.claims.len(),
         refusals.len(),
@@ -342,9 +359,10 @@ impl fmt::Display for Failure {
                 )
             }
             Self::Refusals { .. }
-            | Self::NotPassed(_)
-            | Self::ClaimLines { .. }
-            | Self::RestOnAxioms(_) => self.fmt_refusals_and_recheck(f),
+            | Self::NotPassed
+            | Self::CacheFiles { .. }
+            | Self::NotWhole { .. }
+            | Self::NoItemCount => self.fmt_refusals_and_recheck(f),
         }
     }
 }
@@ -360,27 +378,27 @@ impl Failure {
                 listed(unlisted),
                 listed(unmet)
             ),
-            Self::NotPassed(call) => write!(
+            Self::NotPassed => write!(
                 f,
-                "call {call} of the slow kernel did not end with passed: it refused something beside the \
-                 allowed axioms"
+                "the slow kernel did not end with passed: it refused an item of the cache, or found one resting \
+                 on an axiom, as it allows none"
             ),
-            Self::ClaimLines {
-                missing,
-                repeated,
-                unexpected,
-            } => write!(
+            Self::CacheFiles { missing, in_part } => write!(
                 f,
-                "the slow kernel's lines do not give each planned claim one line: none for [{}], more than \
-                 one for [{}], unplanned [{}]",
+                "the rechecked cache holds no file for case modules that the recheck covers [{}], and files of \
+                 modules in part [{}]",
                 listed(missing),
-                listed(repeated),
-                listed(unexpected)
+                listed(in_part)
             ),
-            Self::RestOnAxioms(claims) => write!(
+            Self::NotWhole { line, files } => write!(
                 f,
-                "claims rest on axioms, by the slow kernel's lines: {}",
-                listed(claims)
+                "the slow kernel does not say that it checked each of the cache's {files} module files and left \
+                 none: its line for /cache is {}",
+                line.as_deref().unwrap_or("missing")
+            ),
+            Self::NoItemCount => write!(
+                f,
+                "the slow kernel printed no count of the items it checked"
             ),
             Self::Malformed(_)
             | Self::Modules { .. }

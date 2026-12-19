@@ -262,93 +262,114 @@ fn plan_of_three() -> Plan {
     judged(&agreeing(module("Cases.Case_a_1", 3, &[], &[])), "").unwrap()
 }
 
-/// The slow kernel's lines for each claim, as `antt-core --hashes --show` prints them, each resting on `axioms`.
-fn kernel_lines(claims: &[&str], axioms: &str, last: &str) -> String {
-    let shown: Vec<String> = claims
-        .iter()
-        .map(|claim| {
-            format!(
-                "-- content hash of \"Conformance.Case.Case\": 00\n-- content hash of the statement of \"{claim}\": \
-                 00; 0 level parameters\n-- it rests on 40 other items; items that took an answer from native code: \
-                 26; axioms: {axioms}\n\n"
-            )
-        })
-        .collect();
+/// A plan that leaves out `Cases.Case_a_1`, whose claim `hashed` is a known refusal.
+fn plan_with_one_in_part() -> Plan {
+    let refusing = agreeing(module("Cases.Case_a_1", 2, &[("hashed", MESSAGE)], &[]));
+    judged(
+        &refusing,
+        &format!("a_1.fix hashed {} NC-007\n", digest_of(MESSAGE)),
+    )
+    .unwrap()
+}
+
+/// The modules of a cache of the report above: the root, the two case modules and one of a dependency.
+const ALL_MODULES: [&str; 4] = ["Cases", "Cases.Case_a_1", "Cases.Case_b_2", "std.Path"];
+
+/// The names in a rechecked cache's top folder: a checked file for each module, and the cache's own entries.
+fn cache_of(modules: &[&str]) -> String {
+    let files = modules.iter().map(|module| format!("{module}.oantt\n"));
+    files
+        .chain(["judged\n".to_owned(), "records\n".to_owned()])
+        .collect()
+}
+
+/// What `antt-core --kernel proved` prints over a cache with `modules` module files, `unchecked` of them with
+/// statements alone, with `last` as its last line.
+fn kernel_output(modules: usize, unchecked: usize, last: &str) -> String {
     format!(
-        "kernel: proved\nchecked: 9 items\n\n{}{last}",
-        shown.concat()
+        "kernel: proved\n\"/cache\": {modules} modules checked; not checked: {unchecked} files with statements alone, \
+         0 second files with the same items; not read: 1 other file, the folder \"/cache/records\"\nchecked: 158 \
+         items\nnative extensions enabled: nat, char, string; items that took an answer from native code: 120\n{last}"
+    )
+}
+
+fn rechecked(plan: &Plan, cache_files: &str, output: &str) -> Result<u64, Vec<Failure>> {
+    let texts = Texts {
+        declarations: DECLARATIONS,
+        report: "",
+        known: "",
+    };
+    judge_recheck(
+        texts,
+        plan,
+        Recheck {
+            cache_files,
+            output,
+        },
     )
 }
 
 /// Verifies RQ-VER-062.
 #[test]
-fn passes_a_recheck_that_gives_each_claim_one_line_on_no_axiom() {
-    let first = kernel_lines(
-        &["Cases.Case_a_1.allowed", "Cases.Case_a_1.hashed"],
-        "none",
-        "passed\n",
-    );
-    let second = kernel_lines(&["Cases.Case_b_2.allowed"], "none", "passed\n");
-    assert_eq!(judge_recheck(&plan_of_three(), &[first, second]), Ok(()));
-}
-
-/// Verifies RQ-VER-062.
-#[test]
-fn fails_a_claim_that_rests_on_an_axiom() {
-    let lines = kernel_lines(
-        &["Cases.Case_a_1.allowed", "Cases.Case_a_1.hashed"],
-        "none",
-        "passed\n",
-    ) + &kernel_lines(&["Cases.Case_b_2.allowed"], "Prim.Axiom.lem", "passed\n");
+fn passes_a_recheck_that_checked_every_module_file_of_the_cache() {
+    let output = kernel_output(4, 0, "passed\n");
     assert_eq!(
-        judge_recheck(&plan_of_three(), &[lines]),
-        Err(vec![Failure::RestOnAxioms(vec![
-            "Cases.Case_b_2.allowed: Prim.Axiom.lem".to_owned()
-        ])])
+        rechecked(&plan_of_three(), &cache_of(&ALL_MODULES), &output),
+        Ok(158)
     );
 }
 
 /// Verifies RQ-VER-062.
 #[test]
-fn fails_a_claim_with_no_line_or_two_and_a_line_outside_the_plan() {
-    let lines = kernel_lines(
-        &[
-            "Cases.Case_a_1.allowed",
-            "Cases.Case_a_1.allowed",
-            "Cases.Case_c_3.allowed",
-        ],
-        "none",
-        "passed\n",
+fn fails_a_recheck_that_did_not_pass() {
+    let output = kernel_output(
+        4,
+        0,
+        "antt-core: an item rests on Prim.Axiom.lem, which no --allow-axioms names\n",
     );
     assert_eq!(
-        judge_recheck(&plan_of_three(), &[lines]),
-        Err(vec![Failure::ClaimLines {
-            missing: vec![
-                "Cases.Case_a_1.hashed".to_owned(),
-                "Cases.Case_b_2.allowed".to_owned(),
-            ],
-            repeated: vec!["Cases.Case_a_1.allowed".to_owned()],
-            unexpected: vec!["Cases.Case_c_3.allowed".to_owned()],
+        rechecked(&plan_of_three(), &cache_of(&ALL_MODULES), &output),
+        Err(vec![Failure::NotPassed])
+    );
+}
+
+/// Verifies RQ-VER-062.
+#[test]
+fn fails_a_cache_that_lacks_a_covered_module_or_holds_one_in_part() {
+    let cache = cache_of(&["Cases", "Cases.Case_a_1", "std.Path"]);
+    let output = kernel_output(3, 0, "passed\n");
+    assert_eq!(
+        rechecked(&plan_with_one_in_part(), &cache, &output),
+        Err(vec![Failure::CacheFiles {
+            missing: vec!["Cases.Case_b_2".to_owned()],
+            in_part: vec!["Cases.Case_a_1".to_owned()],
         }])
     );
 }
 
 /// Verifies RQ-VER-062.
 #[test]
-fn fails_a_call_that_does_not_end_with_passed() {
-    let claims = [
-        "Cases.Case_a_1.allowed",
-        "Cases.Case_a_1.hashed",
-        "Cases.Case_b_2.allowed",
-    ];
-    let refused = kernel_lines(
-        &claims,
-        "none",
-        "Rattle.choice: no proof of Prim.Axiom.ac\n",
-    );
+fn fails_a_recheck_that_checked_fewer_module_files_or_left_one_unchecked() {
+    let cache = cache_of(&ALL_MODULES);
+    for output in [
+        kernel_output(3, 0, "passed\n"),
+        kernel_output(4, 1, "passed\n"),
+    ] {
+        let line = output.lines().nth(1).map(str::to_owned);
+        assert_eq!(
+            rechecked(&plan_of_three(), &cache, &output),
+            Err(vec![Failure::NotWhole { line, files: 4 }])
+        );
+    }
+}
+
+/// Verifies RQ-VER-062.
+#[test]
+fn fails_a_recheck_that_counts_no_items() {
+    let output = kernel_output(4, 0, "passed\n").replace("checked: 158 items\n", "");
     assert_eq!(
-        judge_recheck(&plan_of_three(), &[refused]),
-        Err(vec![Failure::NotPassed(1)])
+        rechecked(&plan_of_three(), &cache_of(&ALL_MODULES), &output),
+        Err(vec![Failure::NoItemCount])
     );
 }
 
@@ -364,11 +385,11 @@ fn sums_up_what_a_passing_run_checked() {
     };
     let plan = judge_report(texts).unwrap();
     assert_eq!(
-        summary(texts, &plan).unwrap(),
+        summary(texts, &plan, 158).unwrap(),
         format!(
-            "case modules: 2\ndeclarations admitted: 4\nclaims rechecked by the slow kernel, none resting on an \
-             axiom: 1\nclaims not rechecked, in modules with a refused claim: 2\nclaims refused, as \
-             verify/vectors/known-refusals lists: 1\nrefused Cases.Case_a_1 hashed: {MESSAGE}\n"
+            "case modules: 2\ndeclarations admitted: 4\nitems of the cache rechecked by the slow kernel, none \
+             resting on an axiom: 158\nclaims among them: 1\nclaims not rechecked, in modules with a refused claim: \
+             2\nclaims refused, as verify/vectors/known-refusals lists: 1\nrefused Cases.Case_a_1 hashed: {MESSAGE}\n"
         )
     );
 }

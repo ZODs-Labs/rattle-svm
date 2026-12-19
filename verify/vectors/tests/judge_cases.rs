@@ -13,9 +13,10 @@ const REPORT: &str = r#"{"modules": [
   {"name": "Cases.Case_a_1", "library": "Cases", "declaration_reports": [], "stopped": null, "counts": {"admitted": 2,
    "rejected": 0, "with_holes": 0, "axioms": 0, "undetermined": 0, "errors_outside": 0, "admitted_by_signature": 0}}],
  "libraries": [{"name": "Cases", "files_that_are_no_modules": []}], "sums": {"files_that_are_no_modules": 0}}"#;
-const KERNEL: &str = "kernel: proved\n-- content hash of the statement of \"Cases.Case_a_1.allowed\": 00; 0 level \
-                      parameters\n-- it rests on 3 other items; items that took an answer from native code: 1; \
-                      axioms: none\npassed\n";
+const CACHE_FILES: &str = "Cases.oantt\nCases.Case_a_1.oantt\njudged\nrecords\n";
+const KERNEL: &str = "kernel: proved\n\"/cache\": 2 modules checked; not checked: 0 files with statements alone, 0 \
+                      second files with the same items; not read: 1 other file, the folder \"/cache/records\"\n\
+                      checked: 40 items\npassed\n";
 
 /// A folder of the texts that `check-vectors` keeps, removed when the test ends.
 struct Texts(PathBuf);
@@ -28,7 +29,8 @@ impl Texts {
         fs::write(folder.join("declarations"), DECLARATIONS)?;
         fs::write(folder.join("report.json"), report)?;
         fs::write(folder.join("known-refusals"), "")?;
-        fs::write(folder.join("recheck-1"), KERNEL)?;
+        fs::write(folder.join("cache-files"), CACHE_FILES)?;
+        fs::write(folder.join("recheck"), KERNEL)?;
         Ok(Self(folder))
     }
 
@@ -60,7 +62,7 @@ impl Drop for Texts {
 
 /// Verifies RQ-VER-060.
 #[test]
-fn prints_the_plan_of_the_recheck_for_a_report_that_holds() {
+fn prints_no_module_in_part_for_a_report_with_no_refusal() {
     let texts = Texts::new("plan", REPORT).unwrap();
     let output = texts.judge("report", &[]).unwrap();
     assert!(
@@ -68,17 +70,14 @@ fn prints_the_plan_of_the_recheck_for_a_report_that_holds() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert_eq!(
-        String::from_utf8(output.stdout).unwrap(),
-        "claim Cases.Case_a_1.allowed\n"
-    );
+    assert_eq!(String::from_utf8(output.stdout).unwrap(), "");
 }
 
 /// Verifies RQ-VER-060, RQ-VER-062.
 #[test]
 fn prints_what_a_passing_run_checked() {
     let texts = Texts::new("passing", REPORT).unwrap();
-    let output = texts.judge("recheck", &["recheck-1"]).unwrap();
+    let output = texts.judge("recheck", &["cache-files", "recheck"]).unwrap();
     assert!(
         output.status.success(),
         "{}",
@@ -86,7 +85,10 @@ fn prints_what_a_passing_run_checked() {
     );
     let printed = String::from_utf8(output.stdout).unwrap();
     assert!(
-        printed.starts_with("case modules: 1\ndeclarations admitted: 2\n"),
+        printed.starts_with(
+            "case modules: 1\ndeclarations admitted: 2\nitems of the cache rechecked by the slow kernel, none \
+             resting on an axiom: 40\n"
+        ),
         "{printed}"
     );
 }
@@ -107,15 +109,20 @@ fn fails_the_run_with_each_reason_and_status_1() {
     );
     let fixed = Texts::new("axiom", REPORT).unwrap();
     fs::write(
-        fixed.path().join("recheck-1"),
-        KERNEL.replace("axioms: none", "axioms: Prim.Axiom.ac"),
+        fixed.path().join("recheck"),
+        KERNEL.replace(
+            "passed\n",
+            "antt-core: an item rests on Prim.Axiom.ac, which no --allow-axioms names\n",
+        ),
     )
     .unwrap();
-    let output = fixed.judge("recheck", &["recheck-1"]).unwrap();
+    let output = fixed.judge("recheck", &["cache-files", "recheck"]).unwrap();
     assert_eq!(output.status.code(), Some(1));
-    assert!(String::from_utf8(output.stderr).unwrap().contains(
-        "claims rest on axioms, by the slow kernel's lines: Cases.Case_a_1.allowed: Prim.Axiom.ac"
-    ));
+    assert!(
+        String::from_utf8(output.stderr)
+            .unwrap()
+            .contains("the slow kernel did not end with passed")
+    );
 }
 
 /// Verifies RQ-VER-060.

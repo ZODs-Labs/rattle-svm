@@ -2,9 +2,10 @@
 //! (`toolchain/README.md`, Conformance), and prints it.
 //!
 //! Usage: `judge-cases report <declarations> <report> <known refusals>` judges `AnTT`'s report and prints the
-//! recheck's plan, a line `module-in-part <module>` for each module that the recheck leaves out and `claim <claim>`
-//! for each claim to show. `judge-cases recheck <declarations> <report> <known refusals> <kernel output>...` judges
-//! the slow kernel's lines for that plan and prints what the run checked.
+//! recheck's plan, a line `module-in-part <module>` for each module that the recheck leaves out. `judge-cases recheck
+//! <declarations> <report> <known refusals> <cache files> <kernel output>` judges the slow kernel's recheck of the
+//! cache for that plan, given the names in the cache's top folder and what its one call printed, and prints what the
+//! run checked.
 
 use std::ffi::OsString;
 use std::fmt;
@@ -12,7 +13,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
-use vectors::{Failure, Malformed, Plan, Texts, judge_recheck, judge_report, summary};
+use vectors::{Failure, Malformed, Plan, Recheck, Texts, judge_recheck, judge_report, summary};
 
 fn main() -> ExitCode {
     let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
@@ -51,15 +52,19 @@ fn judged(arguments: &[OsString]) -> Result<String, CommandError> {
             .map_err(CommandError::Failed)?;
             Ok(plan_lines(&plan))
         }
-        (Some("recheck"), [declarations, report, known, outputs @ ..]) => {
+        (Some("recheck"), [declarations, report, known, cache_files, output]) => {
             let texts = Texts {
                 declarations,
                 report,
                 known,
             };
             let plan = judge_report(texts).map_err(CommandError::Failed)?;
-            judge_recheck(&plan, outputs).map_err(CommandError::Failed)?;
-            summary(texts, &plan).map_err(CommandError::Malformed)
+            let recheck = Recheck {
+                cache_files,
+                output,
+            };
+            let items = judge_recheck(texts, &plan, recheck).map_err(CommandError::Failed)?;
+            summary(texts, &plan, items).map_err(CommandError::Malformed)
         }
         _ => Err(CommandError::Usage),
     }
@@ -70,12 +75,13 @@ fn read(path: &OsString) -> Result<String, CommandError> {
 }
 
 fn plan_lines(plan: &Plan) -> String {
-    let modules = plan
-        .modules_in_part
-        .iter()
-        .map(|module| format!("module-in-part {module}\n"));
-    let claims = plan.claims.iter().map(|claim| format!("claim {claim}\n"));
-    modules.chain(claims).collect::<Vec<_>>().concat()
+    let mut lines = String::new();
+    for module in &plan.modules_in_part {
+        lines.push_str("module-in-part ");
+        lines.push_str(module);
+        lines.push('\n');
+    }
+    lines
 }
 
 enum CommandError {
@@ -91,7 +97,7 @@ impl fmt::Display for CommandError {
             Self::Usage => write!(
                 f,
                 "usage: judge-cases report <declarations> <report> <known refusals>, or judge-cases recheck \
-                 <declarations> <report> <known refusals> <kernel output>..."
+                 <declarations> <report> <known refusals> <cache files> <kernel output>"
             ),
             Self::Read(path, error) => write!(f, "cannot read {}: {error}", path.display()),
             Self::Failed(failures) => {
