@@ -127,6 +127,7 @@ as `--allow-native-ext nat`.
 | `toolchain/tests/run-antt.sh` | `RATTLE_DIR`, and a `TOOLCHAIN_OUT` whose programs `antt.sha256` pins; changes only copies, under `TMPDIR`, and records the container's arguments with a docker of its own | 10 s |
 | `toolchain/tests/check-cases.sh` | Runs a copy of this folder whose `run-antt` and `check-rattle` are stubs, under `TMPDIR` | 1 s |
 | `toolchain/tests/false-proofs.sh` | `RATTLE_DIR`, `TOOLCHAIN_OUT` | 11 s |
+| `toolchain/tests/check-vectors.sh` | Runs a copy of this folder in a git repository of its own under `TMPDIR`, whose fetch, `cargo`, the three programs of `verify/vectors`, `run-antt` and `check-rattle` are stubs | 4 s |
 
 A test prints `ok` or `FAIL` and a sentence for each check, and exits with status 1 if any check failed. The times
 are of one run each, with build 5 of the table under Measured.
@@ -141,6 +142,64 @@ mounts, so a case may mount the project in `FOLDER` by a relative path.
 It prints how many cases it found. It refuses a `FOLDER` that holds nothing to check, a `refused/` or `twin/` folder
 with no `reason` beside it, whose case would go unchecked, and an empty `reason`, which any refusal would match.
 `tests/false-proofs.sh` is `check-cases tests/false-proofs`.
+
+## Conformance
+
+`check-vectors` checks our model on every serialization vector at the pin, as ADR-0010 decides. It takes no argument,
+and needs `RATTLE_SVM_VECTORS`, as `verify/vectors/fetch` does, `RATTLE_DIR` and `TOOLCHAIN_OUT`, as `run-antt` does,
+and `cargo` for `verify/`. It runs the programs and moves files; the verdict is `judge-cases`'s, in `verify/vectors`,
+which reads AnTT's report, the known refusals and the slow kernel's lines, and takes each case module's count and
+claims from `read-vectors --declarations`, the reader's side, never from the writer's text (ADR-0013). In order, it:
+
+1. refuses vectors that `verify/vectors/fetch` does not verify, and any change, untracked file or ignored file under
+   `theory/` or `spec/`, since `/repo` shows AnTT the working tree, which nothing verifies. It asks git as
+   `tools/check` does, with no system or global configuration, with `--untracked-files=all`, which a repository's own
+   `status.showUntrackedFiles` cannot hide, and refuses a tracked file there marked assume-unchanged or skip-worktree
+   (`git ls-files -v`), whose change git would not show;
+2. makes one new folder under `TMPDIR`, outside every repository, for the cases, their cache and its own files; fails
+   unless the counts of `read-vectors` equal `verify/vectors/tests/golden/stable-vm-serialization.txt`, those recorded
+   for the pinned vectors, which `docs/vectors.md` gives, so that a reader that reads fewer vectors fails; and runs
+   `read-vectors --declarations` and `write-cases` over the same vectors;
+3. checks the cases with `antt report src`, through `run-antt --mount-repository`, into the empty cache, under a
+   deadline of 600 seconds, and fails on any status but 0 and 1, since a limit or a wrong call is no verdict;
+4. has `judge-cases report` judge steps 5 and 6, and plan the recheck: each claim of each module with no refused
+   claim. A refused claim leaves its module's file in the cache in part, which `antt-core` refuses, so the recheck reads
+   the cache without those files and leaves out all those modules' claims, whose count is printed. The slow kernel,
+   `antt-core --kernel proved --hashes`, then shows each planned claim. It reads no project file, so it is given
+   exactly the native extensions that the cases' project names, `--allow-native-ext nat,char,string`. It allows
+   `Prim.Axiom.ac` and `Prim.Axiom.lem`, AnTT's built-in choice and excluded middle, which Rattle's libraries may opt
+   into (Rattle's `antt/port/seplogic/antt-project.json`, line 4; `rattle/docs/THREAT_MODEL.md`, line 49), so that it
+   refuses nothing for them. So `judge-cases recheck` judges it by each claim's own line, `-- it rests on N other
+   items; …; axioms: …`, and not by its status alone: the run fails unless every call ends with `passed`, every
+   planned claim has one line, and each line says `axioms: none`;
+5. fails unless the report's modules of the library `Cases` are the root and one for each vector that the reader
+   read; each admits or refuses exactly the declarations that the reader counts for it; none has a hole, an axiom, an
+   undetermined declaration, an error outside any declaration, which AnTT counts in neither `admitted` nor
+   `not_admitted` (`antt/docs/tooling.md`, line 350), or a declaration admitted by its signature alone, nor stopped
+   early; and no file of the cases is no module, each named with AnTT's `file` and `why`;
+6. fails unless the refused claims, each as its vector, the claim and the SHA-256 of AnTT's messages for it, equal the
+   lines of `verify/vectors/known-refusals`: a refusal not listed, a listed one that passes and a listed one refused
+   with another message each fail;
+7. prints the commit, the reader's counts, the calls of the slow kernel, the case modules, the declarations admitted,
+   the claims rechecked, those left out and those refused, each refusal with AnTT's message, and removes the folder.
+
+**What the recheck costs.** `antt-core` takes a claim only by a `--show` on its command line: it reads no list of names
+from a file, and without `--show` it prints no claim's line (Rattle's `antt/docs/core-checker.md`, the options;
+`antt/crates/antt-core/src/lib.rs`, lines 100 to 145). The host limits a command's arguments, so `check-vectors` shows
+2,000 claims to a call, about 220 KB of arguments. A seam S7 case has up to 15 claims, so the 1,000 pinned vectors
+take up to 8 calls, and each reads and checks the whole cache again, Rattle's logic included. Neither the time of one
+call over that cache nor the sum has been measured (T0). For each claim `antt-core` also prints every item that its
+statement mentions, some 40 lines in the seam's example, so its output grows with the claims and their items.
+
+`verify/vectors/known-refusals` holds one line for each claim that the model is known to fail: the vector's file name,
+the claim, the SHA-256 in lowercase hex of the messages of AnTT's errors for that claim joined by line feeds, and the
+nonconformance's ID in `docs/assurance/NONCONFORMANCES.md`, separated by single spaces. It is empty while none is
+known, and a fix of the model removes its line.
+
+The run needs the conformance harness in `theory/conformance` and the loader in `spec/solana`, so it cannot pass until
+both exist; its time and memory over the 1,000 vectors have not been measured (T0). `tests/check-vectors.sh` shows
+each step run in order with the arguments it must have, the recheck's calls counted, and each way the command fails,
+with stubs in place of the vectors, the build, the container and the judge, whose own tests are in `verify/vectors`.
 
 ## False proofs
 

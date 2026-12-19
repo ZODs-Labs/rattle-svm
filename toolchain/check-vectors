@@ -1,0 +1,126 @@
+#!/bin/sh
+# check-vectors: checks our model on every serialization vector at the pin (ADR-0010), then removes all that it wrote.
+# It needs RATTLE_SVM_VECTORS, RATTLE_DIR and TOOLCHAIN_OUT; toolchain/README.md, Conformance, gives its steps.
+# shellcheck source-path=SCRIPTDIR
+set -eu
+set -o pipefail
+
+toolchain=$(cd "$(dirname "$0")" && pwd -P)
+# shellcheck source=host.sh
+. "$toolchain/host.sh"
+repository=$(cd "$toolchain/.." && pwd -P)
+run_antt=$toolchain/run-antt
+known=$repository/verify/vectors/known-refusals
+golden=$repository/verify/vectors/tests/golden/stable-vm-serialization.txt
+# The native extensions that the cases' project file names (docs/seams/cases.md): the slow kernel reads no project
+# file, so it is given them, and no other.
+natives=nat,char,string
+# AnTT's built-in choice and excluded middle, which Rattle's libraries may opt into (Rattle's
+# antt/port/seplogic/antt-project.json, line 4; rattle/docs/THREAT_MODEL.md, line 49). Allowed, so that the slow kernel
+# refuses nothing for them; each claim's own line must still name no axiom.
+axioms=Prim.Axiom.ac,Prim.Axiom.lem
+# Claims shown by one call of the slow kernel, which keeps its arguments far below the host's limit on them.
+claims_per_recheck=2000
+deadline_seconds=600
+
+[ "$#" -eq 0 ] || refuse "usage: check-vectors, with RATTLE_SVM_VECTORS, RATTLE_DIR and TOOLCHAIN_OUT set"
+[ -n "${RATTLE_SVM_VECTORS:-}" ] ||
+  refuse "RATTLE_SVM_VECTORS is not set. Set it to the folder that verify/vectors/fetch fills."
+[ -f "$known" ] || refuse "verify/vectors/known-refusals is missing; with no refusal known, it is an empty file."
+fixtures=$RATTLE_SVM_VECTORS/test-vectors/stable/vm_serialization/fixtures
+
+# stored_git ARGUMENT...: git as tools/check runs it, with no system or global configuration, which could hide files.
+stored_git() {
+  env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES \
+    -u GIT_COMMON_DIR -u GIT_CONFIG_PARAMETERS -u GIT_CONFIG_COUNT -u GIT_CONFIG \
+    GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ATTR_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 \
+    GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null \
+    git -C "$repository" -c core.quotePath=false -c advice.graftFileDeprecated=false "$@"
+}
+
+# 1. The vectors are the pinned ones, and /repo, which nothing verifies, holds no change to the harness or the model.
+fetched=$("$repository/verify/vectors/fetch" 2>&1) ||
+  refuse "verify/vectors/fetch does not verify the vectors in $RATTLE_SVM_VECTORS: $fetched"
+changes=$(stored_git status --porcelain --ignored --untracked-files=all -- theory spec)
+[ -z "$changes" ] || refuse "theory/ or spec/ holds a change, or a file that is untracked or ignored, which AnTT would \
+read at /repo unverified; commit or remove it: $changes"
+hidden=$(stored_git ls-files -v -- theory spec | grep -E '^([a-z]|S) ' || true)
+[ -z "$hidden" ] || refuse "theory/ or spec/ holds files that git is told not to look at, assume-unchanged (a small \
+letter) or skip-worktree (S), so a change to them would not show: $hidden"
+
+# 2. One new folder outside every repository, for the cases and their cache, and the reader's counts beside them.
+work=$(mktemp -d "${TMPDIR:-/tmp}/check-vectors.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+outside_repositories TMPDIR "$work" "$repository" >/dev/null
+mkdir "$work/cache" "$work/recheck"
+CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$work/target}
+export CARGO_TARGET_DIR
+vectors() {
+  cargo run --locked --quiet --manifest-path "$repository/verify/Cargo.toml" -p vectors --bin "$@"
+}
+vectors read-vectors -- "$fixtures" >"$work/counts" || refuse "read-vectors could not read $fixtures."
+cmp -s "$golden" "$work/counts" || refuse "the reader's counts differ from those recorded for the pinned vectors in \
+verify/vectors/tests/golden/stable-vm-serialization.txt, whose counts docs/vectors.md gives:
+$(diff "$golden" "$work/counts" || true)"
+vectors read-vectors -- --declarations "$fixtures" >"$work/declarations" ||
+  refuse "read-vectors could not list the cases' declarations."
+vectors write-cases -- "$fixtures" "$work/cases" >"$work/written" || refuse "write-cases could not write the cases."
+RATTLE_CHECKED=$("$toolchain/check-rattle") || exit 1
+export RATTLE_CHECKED
+
+# 3. AnTT checks the cases into the empty cache. Status 1 is a refusal of some claim, which judge-cases judges.
+status=0
+ANTT_CACHE_DIR=$work/cache timeout "$deadline_seconds" \
+  "$run_antt" --mount-repository "$work/cases" antt report src >"$work/report.json" 2>"$work/report.log" || status=$?
+case $status in
+  0 | 1) ;;
+  *) refuse "AnTT's report of the cases ended with status $status, which is no verdict:
+$(tail -n 20 "$work/report.log")" ;;
+esac
+
+# 5 and 6, judged first: the report against the reader's counts and claims, and its refusals against the known ones.
+# The plan that this gives leaves out each module with a refused claim, whose file holds it in part.
+vectors judge-cases -- report "$work/declarations" "$work/report.json" "$known" >"$work/plan" ||
+  refuse "AnTT's report fails the run, for the reasons above."
+sed -n 's/^module-in-part //p' "$work/plan" >"$work/modules-in-part"
+sed -n 's/^claim //p' "$work/plan" >"$work/claims"
+
+# 4. The slow kernel rechecks each planned claim from the cache less the files of the modules in part, in calls of
+# up to $claims_per_recheck claims, each of which reads the whole cache again.
+for file in "$work/cache"/*.oantt; do
+  [ -e "$file" ] || continue
+  grep -q -x -F -e "$(basename "$file" .oantt)" "$work/modules-in-part" || cp -p "$file" "$work/recheck/"
+done
+[ ! -d "$work/cache/long" ] || cp -R -p "$work/cache/long" "$work/recheck/long"
+split -l "$claims_per_recheck" "$work/claims" "$work/claims-to-recheck."
+
+# rechecked CLAIMS OUTPUT: has the slow kernel show each claim in the file CLAIMS, keeping its lines in OUTPUT. Those
+# end with `passed` only when it refused nothing, which judge-cases reads.
+rechecked() {
+  batch=$1
+  output=$2
+  set --
+  while IFS= read -r claim; do
+    set -- "$@" --show "$claim"
+  done <"$batch"
+  ANTT_CACHE_DIR=$work/recheck timeout "$deadline_seconds" "$run_antt" "$work/cases" antt-core --kernel proved \
+    --allow-native-ext "$natives" --allow-axioms "$axioms" --hashes "$@" /cache >"$output" 2>>"$work/recheck.log" ||
+    printf '%s: the slow kernel ended with status %s\n' "$output" "$?" >>"$work/recheck.log"
+}
+set --
+for batch in "$work"/claims-to-recheck.*; do
+  if [ -s "$batch" ]; then
+    rechecked "$batch" "$batch.out"
+    set -- "$@" "$batch.out"
+  fi
+done
+
+# 4, judged, and 7: each planned claim has one line, on no axiom, and every call passed; then what was checked.
+if ! vectors judge-cases -- recheck "$work/declarations" "$work/report.json" "$known" "$@" >"$work/summary"; then
+  refuse "the slow kernel's lines fail the run, for the reasons above. Its log ends:
+$(tail -n 20 "$work/recheck.log" 2>/dev/null || true)"
+fi
+printf 'commit %s\n' "$(stored_git rev-parse HEAD)"
+grep -E '^(vectors|read|refused): ' "$work/counts" | sed 's/^/reader: /'
+printf 'calls of the slow kernel: %s\n' "$#"
+cat "$work/summary"

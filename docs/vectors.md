@@ -303,3 +303,8 @@ counts of the table above, which agree with the commands there.
 these counts (RQ-VER-025). It also refuses a vector that the case format cannot state (`docs/seams/cases.md`): one with
 `virtual_address_space_adjustments` or `account_data_direct_mapping` off, and one whose file name, less `.fix`, holds a
 character other than ASCII letters, digits and `_`. At the pin it reads all 1,000 and refuses none.
+
+`toolchain/check-vectors` writes each vector that the reader reads as a case (`docs/seams/cases.md`), checks the model
+on it with AnTT, and fails unless the reader's counts are those of
+`verify/vectors/tests/golden/stable-vm-serialization.txt` and AnTT refuses exactly the claims that
+`verify/vectors/known-refusals` lists. `toolchain/README.md`, Conformance, says how. The cases copy the vectors' data, so they are written outside every repository and removed after the run.
