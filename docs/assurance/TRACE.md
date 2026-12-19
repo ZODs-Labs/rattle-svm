@@ -1454,7 +1454,7 @@ AnTT's slow, separately verified kernel shall recheck every published verdict.
 `verify/` shall run a built program on given accounts and instruction data and print what it did in the trace format of seam S5.
 
 - Parent: —
-- Children: RQ-VER-019, RQ-VER-020, RQ-VER-021, RQ-VER-022, RQ-VER-042, RQ-VER-054
+- Children: RQ-VER-019, RQ-VER-020, RQ-VER-021, RQ-VER-022, RQ-VER-042, RQ-VER-054, RQ-VER-072
 - Hazards: HZ-1, HZ-2
 - Tests and proofs:
   - verify/litesvm-runner/src/lib.rs::deploys_a_program_and_names_the_elf_that_ran
@@ -1616,7 +1616,7 @@ The same input shall give the same trace, byte for byte, on every run.
 Our model of Solana shall allow every behaviour that real validators show on the conformance vectors that we use.
 
 - Parent: —
-- Children: RQ-PLAT-005, RQ-PLAT-013, RQ-VER-024, RQ-VER-025, RQ-VER-060
+- Children: RQ-PLAT-005, RQ-PLAT-013, RQ-VER-024, RQ-VER-025, RQ-VER-060, RQ-VER-073
 - Hazards: HZ-2
 - Tests and proofs: —
 - Commits:
@@ -2510,6 +2510,30 @@ The benchmark shall record, for each entry that passes the gate, its compute uni
   - 9a6cc36af6c8 docs(assurance): require the benchmark to record what it measures
 - Nonconformances: —
 
+### RQ-VER-072
+
+The runner shall run programs on the Agave release that the conformance vectors' citations name.
+
+- Parent: RQ-VER-018
+- Children: —
+- Hazards: HZ-2
+- Tests and proofs: —
+- Commits:
+  - d529b85236ac docs(assurance): require the runner on the vectors' Agave release
+- Nonconformances: —
+
+### RQ-VER-073
+
+`verify/` shall lay out every pinned serialization vector with the runner's own Agave serializer, as the vector expects.
+
+- Parent: RQ-VER-023
+- Children: —
+- Hazards: HZ-2
+- Tests and proofs: —
+- Commits:
+  - d529b85236ac docs(assurance): require the runner on the vectors' Agave release
+- Nonconformances: —
+
 ## Hazards
 
 ### HZ-1
@@ -2522,7 +2546,7 @@ Compiled code does something its source does not, and funds move
 
 A guarantee is true of our model and false of Solana
 
-- Requirements: RQ-COMP-008, RQ-COMP-009, RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-PLAT-026, RQ-PLAT-027, RQ-PLAT-028, RQ-PLAT-030, RQ-PLAT-031, RQ-PLAT-032, RQ-PLAT-033, RQ-PLAT-036, RQ-PLAT-037, RQ-PLAT-038, RQ-PLAT-039, RQ-PLAT-040, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-058, RQ-VER-060, RQ-VER-063
+- Requirements: RQ-COMP-008, RQ-COMP-009, RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-PLAT-026, RQ-PLAT-027, RQ-PLAT-028, RQ-PLAT-030, RQ-PLAT-031, RQ-PLAT-032, RQ-PLAT-033, RQ-PLAT-036, RQ-PLAT-037, RQ-PLAT-038, RQ-PLAT-039, RQ-PLAT-040, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-058, RQ-VER-060, RQ-VER-063, RQ-VER-072, RQ-VER-073
 
 ### HZ-3
 
