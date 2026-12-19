@@ -1,0 +1,199 @@
+-- Two programs verified on Solana through the host: `main` exiting with 1, which claims nothing, as Rattle proves an
+-- exit (rattle/logic/statements/tests/src/System/Exits.antt, lines 67 to 103), and `main` returning 7 under a claim
+-- that reads the input's model, as Rattle proves a constant (rattle/logic/statements/tests/src/Links.antt, 152 to 165).
+
+mod Witness {𝓁} where
+from Prim.Native.Nat use ℕ
+from RattleAssertions.Assertion {𝓁} use Resources
+from RattleContracts.Steps {𝓁, 𝓁} use implementing, leaving
+from RattleDenotation.Operations use system_call
+from RattleDescriptions.Crate {𝓁} use Contents, no_contents
+from RattleDescriptions.Function {𝓁} use FunctionContract
+from RattleDescriptions.Linking.HostFacts {𝓁} use SupportsSystemCalls, makes_system_call
+from RattleDescriptions.Linking.Main use main_function
+from RattleDescriptions.Program use MainClauses, MainContract, claim_of, unconfined, without_io
+from RattleDescriptions.Use {𝓁} use Use, of_the_host
+from RattleGuarantees.Crates use CrateCode, link
+from RattleGuarantees.Typed use CrateHeaders, next_crate, no_crates
+from RattleGuarantees.Verified use IsVerified
+from RattleIntegers.Integer use pos
+from RattleLanguage.Syntax use
+    Function, Intrinsic, Ty, assign, constant, intrinsic, isize, return, skip, u8, ◌⨾◌ as ◌⨟◌
+from RattleLanguage.Value use Value
+from RattleMachineTests.Build use fn, over
+from RattleOwnership.Model use number
+from RattleOwnership.Setting {𝓁} use
+    Setting, the_base, the_declarations, the_lifetimes, the_machine, the_notes
+from RattleSep.Obtaining use learn
+from RattleSep.Operations.SystemCalls {𝓁} use exit_rule, exits_freely, with_no_spec
+from RattleSep.Script {𝓁} use refute
+from RattleSep.Statements.Effects {𝓁} use by_intrinsic, performing
+from RattleSep.Statements.Known use nothing_known
+from RattleSep.Statements.Steps {𝓁} use returning
+from RattleSolanaSignatures.Signatures use exit_signature
+from RattleSpecs.Contract {𝓁} use the_logic
+from RattleSpecs.Proofs.SepAssertion {𝓁} use add_emp, itself, mono, second, ◌⨾◌
+from RattleSpecs.Proofs.SepQuantifiers use choosing
+from RattleSpecs.Proofs.SepScript {𝓁} use ◌>>=◌, ◌>>◌
+from RattleStatements.Goal {𝓁} use Goal
+from RattleStatements.Linking.Closing {0, 0, 𝓁} use code_of
+from RattleStatements.Linking.Crates {𝓁} use crate_is_proved
+from RattleStatements.Program {𝓁} use ProgramIsCorrect
+from RattleStatements.Proofs.Calls {𝓁} use goal_contract
+from RattleStatements.Proofs.Goals {𝓁} use by_goal
+from RattleStatements.Proofs.HostFacts {𝓁} use host_calls
+from RattleStatements.Use {𝓁} use calls_function
+from RattleStatementsTests.Hosts {𝓁} use only_functions, ranked
+from RattleStatementsTests.InStages {𝓁} use linked_correctly, staged
+from RattleTypes.Builtin.Owned {𝓁} use scalar_in
+from RattleTypes.Observing use observed_always, observed_possible
+from Solana.Limits use solana_limits
+from Solana.Loader use solana_loader
+from Solana.Model use input_in, model_of, reads_back
+from Solana.Table use solana_calls
+from Solana.Target use solana
+from SolanaHost.Host {𝓁} use solana_host
+from SolanaHost.Known {𝓁} use known_solana
+from SolanaHost.Loader {𝓁} use InputsLoad, known_solana_loader, solana_launcher
+from std.Bool use false, true
+from std.List use List, [], ◌∷◌
+from std.Option use none
+from std.Path use refl, ◌≡◌
+
+-- `main`, which takes nothing, asks Solana to exit with status 1, and so fails the instruction.
+abbrev pub exits_with_one : Function
+exits_with_one = fn [] (Ty.int u8) [ isize ] λ code.
+    assign code (intrinsic (Intrinsic.system_call "exit") [ constant (Ty.int u8) 1 ]) ⨟ skip
+
+-- `main`'s id. The link refuses a crate whose ids meet those of Rattle's built-in items (`builtin_ids`,
+-- rattle/logic/statements/src/Linking/Staged.antt, lines 73 to 83), as 0 does; Rattle's own exit example uses 31.
+abbrev pub main_id : ℕ
+main_id = 31
+
+abbrev only : Function → Contents
+only mir = record no_contents { functions = [ (main_id, mir) ] }
+
+abbrev pub claiming : MainClauses {0, 0} → MainContract {0, 0}
+claiming clauses = record {
+  id = main_id;
+  wanted = record { is_total = true; may_panic = false; limit = none };
+  clauses = clauses;
+}
+
+abbrev contract : FunctionContract
+contract = main_function (claiming unconfined) 0
+
+-- What `main` asks of its host: system calls, and Solana's `exit` with its signature.
+abbrev exits_uses : List Use
+exits_uses = [ of_the_host 6 SupportsSystemCalls, makes_system_call "exit" exit_signature ]
+
+exits_proof : ⦃R : Resources⦄ ⦃S : Setting⦄ → Goal exits_uses exits_with_one contract none
+exits_proof _ B g uses _ roams =
+    implementing exits_with_one [] (goal_contract contract none B g) nothing_known refl refl
+      λ _ _ _ _ _. do
+        known ← learn [ "pre" ] (second _ ⨾ observed_possible _)
+        let instance may_exit = known.1.2 (system_call "exit" [ Value.int u8 (pos 1) ]) tt
+        _ ← performing [] "gone" refl (by_intrinsic ⦃has = host_calls uses.0.lower⦄ refl) (
+            exit_rule (uses.1).0.lower 1 with_no_spec (roams.calls _ refl) itself
+              (exits_freely 1 roams refl))
+        refute [ "gone" ] itself
+
+abbrev pub crates : List CrateCode
+crates = [ code_of (only exits_with_one) ]
+
+-- What the type checker reads of the crate: `main`, which takes nothing and returns a `u8`.
+abbrev headers : CrateHeaders
+headers = record {
+  type_kinds = [];
+  impl_kinds = [];
+  signatures =
+      [ record { scope = record { generics = over 0 []; kinds = [] }; parameters = []; result = Ty.int u8 } ];
+  traits = [];
+  imported = [];
+}
+
+-- On Solana, through the host, every run of `main` meets its contract, given what the loader still owes.
+pub exits_correctly : (inputs : InputsLoad)
+    → ProgramIsCorrect solana_launcher solana_host crates (claiming unconfined)
+exits_correctly inputs =
+    linked_correctly solana_host (known_solana inputs) _
+      [ staged
+          (crate_is_proved (only exits_with_one) exits_uses [ calls_function contract ]
+            (only_functions 1
+              [ ranked 0 (
+                  by_goal exits_uses exits_with_one contract none
+                    λ R S. exits_proof ⦃R = R⦄ ⦃S = S⦄) ])
+            refl)
+          refl ]
+      _ 0 (refl, tt) refl refl refl refl refl
+
+-- The program is verified on Solana's target, limits, table and loader, given what the loader still owes: it is
+-- typed, it loads, and on every input the loader may give, every run meets `main`'s contract.
+pub exits_is_verified : (inputs : InputsLoad)
+    → IsVerified solana solana_limits solana_calls solana_loader crates main_id
+        (λ input. claim_of (claiming unconfined) (model_of input))
+exits_is_verified inputs = record {
+  typed = record { each = next_crate _ headers refl no_crates; agree = refl };
+  loads =
+      ((known_solana_loader inputs).loads (link solana solana_limits solana_calls crates) tt refl
+        λ _ _. refl).alone;
+  correct = (exits_correctly inputs).correct;
+}
+
+-- ---- A claim that reads the input's model
+
+-- `main`, which takes nothing and returns 7.
+abbrev pub returns_seven : Function
+returns_seven = fn [] (Ty.int u8) [] (return (constant (Ty.int u8) 7) ⨟ skip)
+
+-- `main` returns 7, and the input that its claim reads, written as a model again, reads back as itself. A crate holds
+-- no part of its input yet, so a claim says of the model only what holds of every model; it reads the whole of it, so
+-- a launcher that gave another model would give another claim.
+abbrev pub reading_main : MainContract {0, 0}
+reading_main = record {
+  id = main_id;
+  wanted = record { is_total = true; may_panic = false; limit = none };
+  clauses = without_io λ started result. (result ≡ 7) × (input_in (model_of (input_in started)) ≡ input_in started);
+}
+
+returns_proof : ⦃R : Resources⦄ ⦃S : Setting⦄ → Goal [] returns_seven (main_function reading_main 0) none
+returns_proof G B g _ _ _ =
+    implementing returns_seven [] (goal_contract (main_function reading_main 0) none B g) nothing_known refl refl
+      λ _ _ _ _ _. do
+        returning refl
+        leaving [] refl (
+            choosing _ (number 7) (
+              add_emp
+              ⨾ mono (scalar_in ⦃B = G.runtime.builtins⦄ (Ty.int u8) (Value.int u8 (pos 7)))
+                  (observed_always λ _. record { lower = (refl, reads_back _) })))
+
+abbrev pub reading_crates : List CrateCode
+reading_crates = [ code_of (only returns_seven) ]
+
+-- On Solana, through the host, every run of `main` meets its contract, given what the loader still owes.
+pub reads_correctly : (inputs : InputsLoad)
+    → ProgramIsCorrect solana_launcher solana_host reading_crates reading_main
+reads_correctly inputs =
+    linked_correctly solana_host (known_solana inputs) _
+      [ staged
+          (crate_is_proved (only returns_seven) [] [ calls_function (main_function reading_main 0) ]
+            (only_functions 1
+              [ ranked 0 (
+                  by_goal [] returns_seven (main_function reading_main 0) none
+                    λ R S. returns_proof ⦃R = R⦄ ⦃S = S⦄) ])
+            refl)
+          refl ]
+      _ 0 (refl, tt) refl refl refl refl refl
+
+-- The program is verified on Solana's target, limits, table and loader, given what the loader still owes, under a
+-- claim of the model that `spec/solana` defines: a launcher that gave another model would not meet it.
+pub reads_is_verified : (inputs : InputsLoad)
+    → IsVerified solana solana_limits solana_calls solana_loader reading_crates main_id
+        (λ input. claim_of reading_main (model_of input))
+reads_is_verified inputs = record {
+  typed = record { each = next_crate _ headers refl no_crates; agree = refl };
+  loads =
+      ((known_solana_loader inputs).loads (link solana solana_limits solana_calls reading_crates) tt refl
+        λ _ _. refl).alone;
+  correct = (reads_correctly inputs).correct;
+}

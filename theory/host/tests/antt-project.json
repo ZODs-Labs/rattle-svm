@@ -1,0 +1,26 @@
+{
+  "name": "SolanaHostTests",
+  "mounts": {
+    "Fits": "../../fits",
+    "RattleAssertions": "/rattle/rattle/logic/assertions",
+    "RattleContracts": "/rattle/rattle/logic/contracts",
+    "RattleDenotation": "/rattle/rattle/logic/semantics/denotation",
+    "RattleDescriptions": "/rattle/rattle/logic/descriptions",
+    "RattleGuarantees": "/rattle/rattle/logic/guarantees",
+    "RattleIntegers": "/rattle/rattle/logic/semantics/integers",
+    "RattleLanguage": "/rattle/rattle/logic/semantics/language",
+    "RattleMachineTests": "/rattle/rattle/logic/semantics/machine/tests",
+    "RattleOwnership": "/rattle/rattle/logic/ownership",
+    "RattleSep": "/rattle/rattle/logic/sep",
+    "RattleSolanaSignatures": "/rattle/rattle/logic/solana/signatures",
+    "RattleSpecs": "/rattle/rattle/logic/specs",
+    "RattleStatements": "/rattle/rattle/logic/statements",
+    "RattleStatementsTests": "/rattle/rattle/logic/statements/tests",
+    "RattleTypes": "/rattle/rattle/logic/types",
+    "Solana": "../../../spec/solana",
+    "SolanaHost": "..",
+    "native": "/rattle/antt/lib/native",
+    "std": "/rattle/antt/lib"
+  },
+  "native-extensions": ["nat", "char", "string"]
+}

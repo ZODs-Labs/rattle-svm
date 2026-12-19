@@ -1,0 +1,81 @@
+-- What the host gives, pinned: the facts by their numbers, the model that the launcher gives a claim, and what the
+-- link's check of a program refuses, each beside a program that it accepts.
+
+from Prim.Native.Nat use ℕ, ◌-◌, ◌^◌
+from RattleDenotation.Program use Program
+from RattleDescriptions.Linking.HostFacts {0} use fact_for_call
+from RattleGuarantees.Crates use link
+from RattleLanguage.Syntax use Static, Ty, repeat_constant, scalar_constant, u8
+from RattleLanguage.Target use Target, bits32
+from RattleStatements.Linking.Programs {0} use HostFact
+from Solana.Input use may_give
+from Solana.Limits use solana_limits
+from Solana.Model use input_in, model_of, reads_back
+from Solana.Table use solana_calls
+from Solana.Target use solana
+from SolanaHost.Facts {0} use solana_facts
+from SolanaHost.Host {0} use solana_host
+from SolanaHost.Loader {0} use smallest, solana_fits, solana_launcher
+from std.Bool use false, true
+from std.List use List, [], map, ◌∷◌
+from std.Path use refl, ◌≡◌
+
+-- Solana gives facts 0 to 3 and 6, and one fact for each row of its call table, numbered by the call's name. It gives
+-- no fact 4 or 5: a crate that maps memory or starts a thread does not link.
+-- Verifies RQ-PLAT-022, RQ-PLAT-017.
+gives_these_facts : map (λ (it : HostFact solana_host). it.id) solana_facts
+    ≡ [ 0, 1, 2, 3, 6, fact_for_call "report", fact_for_call "log", fact_for_call "finish",
+        fact_for_call "set_return_data", fact_for_call "get_return_data", fact_for_call "invoke",
+        fact_for_call "exit" ]
+gives_these_facts = refl
+
+-- The launcher gives a claim the model of its input that spec/solana defines, and no other.
+launches_with_the_model : solana_launcher.model ≡ model_of
+launches_with_the_model = refl
+
+-- The loader may give the input that the link's check makes room for.
+may_give_the_smallest : may_give smallest ≡ true
+may_give_the_smallest = refl
+
+-- A claim reads that input back from its model.
+reads_the_smallest_back : input_in (model_of smallest) ≡ smallest
+reads_the_smallest_back = reads_back smallest
+
+-- ---- What the link's check of a program refuses
+
+-- A static of `size` bytes, of any first value.
+abbrev a_static : (id size : ℕ) → Static
+a_static id size = record {
+  id = id;
+  terms = [];
+  type = Ty.array (Ty.int u8) size;
+  initial = repeat_constant (Ty.array (Ty.int u8) size) size (scalar_constant (Ty.int u8) 0);
+  writable = true;
+}
+
+-- The program of one crate with these statics and no functions, on a target, with Solana's limits and table.
+abbrev program_on : Target → List Static → Program
+program_on target statics =
+    link target solana_limits solana_calls
+      [ record { types = []; impls = []; functions = []; statics = statics; thread_locals = [] } ]
+
+-- A program on a 32-bit target does not fit, since the loader's words are 8 bytes; the same on Solana's does.
+fits_only_8_byte_words : (solana_fits (program_on (record solana { pointer_size = bits32 }) []) ≡ false)
+    × (solana_fits (program_on solana []) ≡ true)
+fits_only_8_byte_words = (refl, refl)
+
+-- A static at the layout's id, 3,000, or at the last that the loader may give a static of the input, 4,024, does not
+-- fit; one just below, just above, or at a compiled crate's first id does.
+fits_only_ids_apart : (solana_fits (program_on solana [ a_static 3000 1 ]) ≡ false)
+    × (solana_fits (program_on solana [ a_static 4024 1 ]) ≡ false)
+    × (solana_fits (program_on solana [ a_static 2999 1 ]) ≡ true)
+    × (solana_fits (program_on solana [ a_static 4025 1 ]) ≡ true)
+    × (solana_fits (program_on solana [ a_static 65536 1 ]) ≡ true)
+fits_only_ids_apart = (refl, refl, refl, refl, refl)
+
+-- Two statics of the largest size a type may have fill the address space, so the smallest input has no room beside
+-- them and they do not fit. Two that each fill a quarter of it leave room, so they fit.
+fits_only_with_room : (solana_fits (program_on solana [ a_static 65536 (2 ^ 63 - 1), a_static 65537 (2 ^ 63 - 1) ])
+      ≡ false)
+    × (solana_fits (program_on solana [ a_static 65536 (2 ^ 62), a_static 65537 (2 ^ 62) ]) ≡ true)
+fits_only_with_room = (refl, refl)

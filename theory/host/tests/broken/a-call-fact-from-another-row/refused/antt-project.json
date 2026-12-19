@@ -1,0 +1,14 @@
+{
+  "name": "SolanaHostTwin",
+  "mounts": {
+    "Fits": "../../../../../fits",
+    "RattleDescriptions": "/rattle/rattle/logic/descriptions",
+    "RattleSolanaSignatures": "/rattle/rattle/logic/solana/signatures",
+    "RattleStatements": "/rattle/rattle/logic/statements",
+    "Solana": "../../../../../../spec/solana",
+    "SolanaHost": "../../../..",
+    "native": "/rattle/antt/lib/native",
+    "std": "/rattle/antt/lib"
+  },
+  "native-extensions": ["nat", "char", "string"]
+}

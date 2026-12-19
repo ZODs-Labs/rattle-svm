@@ -87,3 +87,12 @@ theory/fits/tests/broken/a-signature-that-allows-more/twin/antt-project.json str
 theory/host/antt-project.json nat
 theory/host/antt-project.json char
 theory/host/antt-project.json string
+theory/host/tests/antt-project.json nat
+theory/host/tests/antt-project.json char
+theory/host/tests/antt-project.json string
+theory/host/tests/broken/a-call-fact-from-another-row/refused/antt-project.json nat
+theory/host/tests/broken/a-call-fact-from-another-row/refused/antt-project.json char
+theory/host/tests/broken/a-call-fact-from-another-row/refused/antt-project.json string
+theory/host/tests/broken/a-call-fact-from-another-row/twin/antt-project.json nat
+theory/host/tests/broken/a-call-fact-from-another-row/twin/antt-project.json char
+theory/host/tests/broken/a-call-fact-from-another-row/twin/antt-project.json string

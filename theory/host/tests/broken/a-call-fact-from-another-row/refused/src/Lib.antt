@@ -1,0 +1,11 @@
+-- A host fact for `exit` made from the fit of `log`'s row, which is not `exit`'s. It must be refused.
+
+from Fits.Rows use log_fits
+from RattleDescriptions.Linking.HostFacts {0} use HasSystemCall, fact_for_call
+from RattleSolanaSignatures.Signatures use exit_signature
+from RattleStatements.Linking.Programs {0} use HostFact
+from SolanaHost.Host {0} use solana_host
+
+exit_fact_from_another_row : HostFact solana_host
+exit_fact_from_another_row =
+    record { id = fact_for_call "exit"; Holds = HasSystemCall "exit" exit_signature; proof = log_fits }
