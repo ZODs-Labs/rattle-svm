@@ -1,0 +1,801 @@
+-- What the statics of each input that the loader may give are like: they ascend and end by the input's last address,
+-- hold bytes, number at most 1,024, a static of pointers has a word for each place, and each place's fields lie below
+-- a bound. `Loading` reads these to show that every static of the input loads.
+
+mod Parts {𝓁} where
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from RattleContracts.Proofs.Program {𝓁} use both_true
+from RattleDescriptions.Crate {𝓁} use Every
+from RattleLanguage.Options use all, any
+from RattleStatements.Linking.Finding {𝓁} use every_by, every_joined
+from Solana.Input use
+    Account, Input, InstructionAccount, account_of, are_bytes, first_place, has_program_account, is_account, is_key,
+    may_give, most_data_bytes, most_instruction_bytes, most_places, names_an_account, no_account, repeats_agree,
+    same_bytes
+from Solana.Loader use
+    AccountAddresses, Part, Progress, Shape, addresses_at, addresses_from, addresses_in, buffer_role, bytes_shape, cut,
+    data_role, in_piece, into_piece, kept, key_offset, lamports_offset, no_addresses, owner_address_of, part_at, parts,
+    parts_from, piece_end, pointers_role, pointers_shape, shape_if_fits, words_shape
+from Solana.Serialization use
+    InputLayout, Pending, Piece, after_data, aligned_layout, buffer_length, buffer_piece, byte_of, can_change,
+    close_last, data_piece, ending, entry_bytes, entry_length, gap_after_data, has_pointers, input_layout, input_start,
+    le8, le_bytes, old_layout, pieces_of, rent_epoch, repeat_bytes, skipped_after_data, to_eight, walk, walked, zeros
+from SolanaHost.Admission use
+    AscendsTo, Small, align_of, cond_le, either_true, floor_le_ceiling, le_length, pieces_ascend, repeat_length,
+    small_of, span, span_bound
+from native.Bool use eqb, eqb-eq-true_iff, leb, leb-eq-true_iff, ltb, ltb-eq-true_iff
+from native.List use drop, get_or, length, length-append, length-map, lengths, take
+from std.Bool use Bool, cond, false, false≢true, true, ◌&&◌
+from std.List use List, [], map, ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, ◌≡◌
+
+-- ---- What `may_give` asks, as facts
+
+pub record Given (input : Input) : Type 0 where
+  pub accounts_are : all is_account input.accounts ≡ true
+  pub few_places : length input.instruction_accounts ≤ 255
+  pub short_data : length input.instruction_data ≤ 10240
+  pub data_are : are_bytes input.instruction_data ≡ true
+  pub has_program : has_program_account input ≡ true
+
+pub given_facts : (input : Input) → may_give input ≡ true → Given input
+given_facts input given =
+    let every_account = all is_account input.accounts in
+    let is_few = leb (length input.instruction_accounts) most_places in
+    let named = all (names_an_account (length input.accounts)) input.instruction_accounts in
+    let agreeing = repeats_agree input.instruction_accounts in
+    let is_short = leb (length input.instruction_data) most_instruction_bytes in
+    let data_bytes = are_bytes input.instruction_data in
+    let s1 =
+      both_true (every_account && is_few && named && agreeing && is_short && data_bytes) (has_program_account input)
+        given in
+    let s2 = both_true (every_account && is_few && named && agreeing && is_short) data_bytes s1.0 in
+    let s3 = both_true (every_account && is_few && named && agreeing) is_short s2.0 in
+    let s4 = both_true (every_account && is_few && named) agreeing s3.0 in
+    let s5 = both_true (every_account && is_few) named s4.0 in
+    let s6 = both_true every_account is_few s5.0 in
+    record {
+      accounts_are = s6.0;
+      few_places = (leb-eq-true_iff (length input.instruction_accounts) most_places).0 s6.1;
+      short_data = (leb-eq-true_iff (length input.instruction_data) most_instruction_bytes).0 s3.1;
+      data_are = s2.1;
+      has_program = s1.1;
+    }
+
+-- ---- Lists
+
+every_take : {X : Type 0} (P : X → Type 0) (n : ℕ) (l : List X) → Every P l → Every P (take n l)
+every_take P zero l _ = tt
+every_take P (suc n) [] _ = tt
+every_take P (suc n) (x ∷ rest) each = (each.0, every_take P n rest each.1)
+
+every_drop : {X : Type 0} (P : X → Type 0) (n : ℕ) (l : List X) → Every P l → Every P (drop n l)
+every_drop P zero l each = each
+every_drop P (suc n) [] _ = tt
+every_drop P (suc n) (x ∷ rest) each = every_drop P n rest each.1
+
+get_or_every : {X : Type 0} (P : X → Type 0) (xs : List X) (i : ℕ) (d : X) → Every P xs → P d → P (get_or xs i d)
+get_or_every P [] i d _ h = h
+get_or_every P (x ∷ rest) zero d each _ = each.0
+get_or_every P (x ∷ rest) (suc i) d each h = get_or_every P rest i d each.1 h
+
+-- A value of a `cond` meets what both its branches meet, each knowing its condition.
+pub cond_every : {X : Type 0} (P : X → Type 0) (b : Bool) (x y : List X)
+    → (b ≡ true → Every P x) → (b ≡ false → Every P y) → Every P (cond b x y)
+cond_every P true x y hx _ = hx refl
+cond_every P false x y _ hy = hy refl
+
+-- The part, kept only if it has bytes, meets what it meets when it has.
+kept_if : (P : Part → Type 0) (one : Part) → (0 < length one.cells → P one) → Every P (kept one)
+kept_if P one h = by_kept (ltb 0 (length one.cells)) refl
+  where
+    by_kept : (b : Bool) → ltb 0 (length one.cells) ≡ b → Every P (cond b [ one ] [])
+    by_kept true e = (h ((ltb-eq-true_iff 0 (length one.cells)).0 e), tt)
+    by_kept false _ = tt
+
+kept_every : (P : Part → Type 0) (one : Part) → P one → Every P (kept one)
+kept_every P one h = kept_if P one λ _. h
+
+-- ---- Bytes
+
+abbrev IsByte : ℕ → Type 0
+IsByte byte = byte < 256
+
+abbrev pub AreBytes : List ℕ → Type 0
+AreBytes = Every IsByte
+
+bytes_from : (l : List ℕ) → are_bytes l ≡ true → AreBytes l
+bytes_from [] _ = tt
+bytes_from (byte ∷ rest) e =
+    let it = both_true (ltb byte 256) (are_bytes rest) e in
+    ((ltb-eq-true_iff byte 256).0 it.0, bytes_from rest it.1)
+
+le_bytes_are : (count value : ℕ) → AreBytes (le_bytes count value)
+le_bytes_are zero _ = tt
+le_bytes_are (suc count) value = (omega, le_bytes_are count (value / 256))
+
+zeros_are : (n : ℕ) → AreBytes (zeros n)
+zeros_are zero = tt
+zeros_are (suc n) = (omega, zeros_are n)
+
+byte_small : (b : Bool) → byte_of b < 256
+byte_small true = omega
+byte_small false = omega
+
+abbrev AccountBytes : Account → Type 0
+AccountBytes account = AreBytes account.address × AreBytes account.owner × AreBytes account.data_bytes
+
+account_bytes : (account : Account) → is_account account ≡ true → AccountBytes account
+account_bytes account e =
+    let address_key = is_key account.address in
+    let owner_key = is_key account.owner in
+    let small_lamports = ltb account.lamports (2 ^ 64) in
+    let small_data = leb (length account.data_bytes) most_data_bytes in
+    let a = both_true (address_key && owner_key && small_lamports && small_data) (are_bytes account.data_bytes) e in
+    let b = both_true (address_key && owner_key && small_lamports) small_data a.0 in
+    let c = both_true (address_key && owner_key) small_lamports b.0 in
+    let d = both_true address_key owner_key c.0 in
+    let address = both_true (eqb (length account.address) 32) (are_bytes account.address) d.0 in
+    let owner = both_true (eqb (length account.owner) 32) (are_bytes account.owner) d.1 in
+    (bytes_from account.address address.1, bytes_from account.owner owner.1, bytes_from account.data_bytes a.1)
+
+-- Each account that a place may name holds bytes, the one that none names among them.
+accounts_bytes : (accounts : List Account) → all is_account accounts ≡ true → (i : ℕ)
+    → AccountBytes (get_or accounts i no_account)
+accounts_bytes [] _ _ = (tt, tt, tt)
+accounts_bytes (account ∷ rest) e zero =
+    account_bytes account (both_true (is_account account) (all is_account rest) e).0
+accounts_bytes (account ∷ rest) e (suc i) =
+    accounts_bytes rest (both_true (is_account account) (all is_account rest) e).1 i
+
+same_bytes_are : (a b : List ℕ) → same_bytes a b ≡ true → AreBytes a → AreBytes b
+same_bytes_are [] [] _ _ = tt
+same_bytes_are [] (_ ∷ _) e _ = absurd (false≢true e)
+same_bytes_are (_ ∷ _) [] e _ = absurd (false≢true e)
+same_bytes_are (x ∷ left) (y ∷ right) e each =
+    let it = both_true (eqb x y) (same_bytes left right) e in
+    let same = (eqb-eq-true_iff x y).0 it.0 in
+    let small : x < 256 = each.0 in
+    (omega, same_bytes_are left right it.1 each.1)
+
+-- The program's key is some account's address, and so holds bytes.
+pub program_bytes : (key : List ℕ) (accounts : List Account) → all is_account accounts ≡ true
+    → any (λ (account : Account). same_bytes account.address key) accounts ≡ true → AreBytes key
+program_bytes key [] _ e = absurd (false≢true e)
+program_bytes key (account ∷ rest) every some_one =
+    let both = both_true (is_account account) (all is_account rest) every in
+    elim (either_true (same_bytes account.address key)
+        (any (λ (other : Account). same_bytes other.address key) rest) some_one) [
+      | inl here ↦ same_bytes_are account.address key here (account_bytes account both.0).0
+      | inr later ↦ program_bytes key rest both.1 later
+    ]
+
+repeat_are : (layout : InputLayout) (first : ℕ) → first < 256 → AreBytes (repeat_bytes layout first)
+repeat_are aligned_layout first small = (small, zeros_are 7)
+repeat_are old_layout first small = (small, tt)
+
+entry_are : (layout : InputLayout) (account : Account) (place : InstructionAccount)
+    → AreBytes account.address → AreBytes account.owner → AreBytes (entry_bytes layout account place)
+entry_are aligned_layout account place address owner =
+    let marks : List ℕ =
+      [ 255, byte_of place.is_signer, byte_of place.is_writable, byte_of account.is_executable, 0, 0, 0, 0 ] in
+    let flags : AreBytes marks =
+      (omega, (byte_small place.is_signer, (byte_small place.is_writable, (byte_small account.is_executable,
+        (omega, (omega, (omega, (omega, tt)))))))) in
+    let with_address = every_joined IsByte marks account.address flags address in
+    let with_owner = every_joined IsByte (marks ++ account.address) account.owner with_address owner in
+    let with_lamports =
+      every_joined IsByte (marks ++ account.address ++ account.owner) (le8 account.lamports) with_owner
+        (le_bytes_are 8 account.lamports) in
+    every_joined IsByte (marks ++ account.address ++ account.owner ++ le8 account.lamports)
+      (le8 (length account.data_bytes)) with_lamports (le_bytes_are 8 (length account.data_bytes))
+entry_are old_layout account place address owner =
+    let marks : List ℕ = [ 255, byte_of place.is_signer, byte_of place.is_writable ] in
+    let flags : AreBytes marks = (omega, (byte_small place.is_signer, (byte_small place.is_writable, tt))) in
+    let with_address = every_joined IsByte marks account.address flags address in
+    let with_lamports =
+      every_joined IsByte (marks ++ account.address) (le8 account.lamports) with_address
+        (le_bytes_are 8 account.lamports) in
+    every_joined IsByte (marks ++ account.address ++ le8 account.lamports) (le8 (length account.data_bytes))
+      with_lamports (le_bytes_are 8 (length account.data_bytes))
+
+after_are : (layout : InputLayout) (account : Account) → AreBytes account.owner → AreBytes (after_data layout account)
+after_are aligned_layout account owner =
+    every_joined IsByte (zeros (to_eight (length account.data_bytes))) (le8 rent_epoch)
+      (zeros_are (to_eight (length account.data_bytes))) (le_bytes_are 8 rent_epoch)
+after_are old_layout account owner =
+    every_joined IsByte account.owner (byte_of account.is_executable ∷ le8 rent_epoch) owner
+      (byte_small account.is_executable, le_bytes_are 8 rent_epoch)
+
+-- ---- The walk
+
+abbrev PieceBytes : Piece → Type 0
+PieceBytes piece = AreBytes piece.contents
+
+abbrev NoPointers : Piece → Type 0
+NoPointers piece = piece.pointer_words ≡ 0
+
+-- The last piece has at least 8 bytes.
+abbrev LastLong : List Piece → Type 0
+LastLong [] = ⊥
+LastLong (piece ∷ []) = 8 ≤ length piece.contents
+LastLong (_ ∷ next ∷ rest) = LastLong (next ∷ rest)
+
+long_after : (x y : Piece) (pieces : List Piece) → LastLong pieces → LastLong (x ∷ y ∷ pieces)
+long_after x y [] last = absurd last
+long_after x y (z ∷ rest) last = last
+
+cond_long : (b : Bool) (x y : List Piece) → LastLong x → LastLong y → LastLong (cond b x y)
+cond_long true x y hx _ = hx
+cond_long false x y _ hy = hy
+
+-- A piece's weight bounds how many statics it is cut into: at most three for a buffer piece, a fourth for its account
+-- pointers, and one for an account's data.
+abbrev weight : Piece → ℕ
+weight piece = elim piece.kind [
+  | buffer_piece ↦ cond (eqb piece.pointer_words 0) 3 4
+  | data_piece ↦ 1
+]
+
+abbrev weights : List Piece → ℕ
+weights [] = 0
+weights (piece ∷ rest) = weight piece + weights rest
+
+mod _ (input : Input) (layout : InputLayout) where
+  -- What `walk` makes of a place: after a repeated place, or the entry's and the data's pieces of a place named first
+  -- and the state after them.
+  abbrev repeated : Pending → InstructionAccount → Pending
+  repeated pending place = record pending {
+    position = suc pending.position;
+    bytes = pending.bytes ++ repeat_bytes layout (first_place input.instruction_accounts place.account_index);
+  }
+
+  abbrev entry_piece : Pending → InstructionAccount → Piece
+  entry_piece pending place = record {
+    gap = pending.gap;
+    skipped = pending.skipped;
+    contents = pending.bytes ++ entry_bytes layout (account_of input place) place;
+    is_writable = true;
+    is_fillable = true;
+    kind = buffer_piece;
+    pointer_words = 0;
+  }
+
+  abbrev data_piece_of : InstructionAccount → Piece
+  data_piece_of place = record {
+    gap = 0;
+    skipped = 0;
+    contents = (account_of input place).data_bytes;
+    is_writable = can_change input place;
+    is_fillable = place.is_writable;
+    kind = data_piece;
+    pointer_words = 0;
+  }
+
+  abbrev named_after : Pending → InstructionAccount → Pending
+  named_after pending place = record {
+    position = suc pending.position;
+    bytes = after_data layout (account_of input place);
+    gap = gap_after_data layout;
+    skipped = skipped_after_data layout (account_of input place);
+  }
+
+  walk_bytes : ((i : ℕ) → AccountBytes (get_or input.accounts i no_account)) → AreBytes (ending input layout)
+      → (pending : Pending) (places : List InstructionAccount)
+      → AreBytes pending.bytes → pending.position + length places ≤ 255
+      → Every PieceBytes (walk input layout pending places)
+  walk_bytes accounts ends pending [] bytes _ = (every_joined IsByte pending.bytes (ending input layout) bytes ends, tt)
+  walk_bytes accounts ends pending (place ∷ rest) bytes few =
+      let first = first_place input.instruction_accounts place.account_index in
+      let owned = accounts place.account_index in
+      cond_every PieceBytes (ltb first pending.position)
+        (walk input layout (repeated pending place) rest)
+        (entry_piece pending place ∷ data_piece_of place ∷ walk input layout (named_after pending place) rest)
+        (λ earlier.
+          let before = (ltb-eq-true_iff first pending.position).0 earlier in
+          walk_bytes accounts ends (repeated pending place) rest
+            (every_joined IsByte pending.bytes (repeat_bytes layout first) bytes (repeat_are layout first (omega)))
+            (omega))
+        (λ _.
+          (every_joined IsByte pending.bytes (entry_bytes layout (account_of input place) place) bytes
+              (entry_are layout (account_of input place) place owned.0 owned.1),
+            (owned.2,
+              walk_bytes accounts ends (named_after pending place) rest
+                (after_are layout (account_of input place) owned.1) (omega))))
+
+  walk_no_pointers : (pending : Pending) (places : List InstructionAccount)
+      → Every NoPointers (walk input layout pending places)
+  walk_no_pointers pending [] = (refl, tt)
+  walk_no_pointers pending (place ∷ rest) =
+      cond_every NoPointers (ltb (first_place input.instruction_accounts place.account_index) pending.position)
+        (walk input layout (repeated pending place) rest)
+        (entry_piece pending place ∷ data_piece_of place ∷ walk input layout (named_after pending place) rest)
+        (λ _. walk_no_pointers (repeated pending place) rest)
+        (λ _. (refl, (refl, walk_no_pointers (named_after pending place) rest)))
+
+  walk_last : (pending : Pending) (places : List InstructionAccount) → LastLong (walk input layout pending places)
+  walk_last pending [] =
+      let size = le_length 8 (length input.instruction_data) in
+      let long : 8 ≤ length (pending.bytes ++ ending input layout) = omega lengths in
+      long
+  walk_last pending (place ∷ rest) =
+      cond_long (ltb (first_place input.instruction_accounts place.account_index) pending.position)
+        (walk input layout (repeated pending place) rest)
+        (entry_piece pending place ∷ data_piece_of place ∷ walk input layout (named_after pending place) rest)
+        (walk_last (repeated pending place) rest)
+        (long_after (entry_piece pending place) (data_piece_of place)
+          (walk input layout (named_after pending place) rest)
+          (walk_last (named_after pending place) rest))
+
+  walk_weights : (pending : Pending) (places : List InstructionAccount)
+      → weights (walk input layout pending places) ≤ 3 + 4 * length places
+  walk_weights pending [] =
+      let three : weights (walk input layout pending []) ≡ 3 = refl in
+      omega
+  walk_weights pending (place ∷ rest) =
+      let repeated_weight = walk_weights (repeated pending place) rest in
+      let named_weight = walk_weights (named_after pending place) rest in
+      let split :
+          weights (entry_piece pending place ∷ data_piece_of place ∷ walk input layout (named_after pending place) rest)
+          ≡ 3 + (1 + weights (walk input layout (named_after pending place) rest)) =
+        refl in
+      cond_le weights (ltb (first_place input.instruction_accounts place.account_index) pending.position)
+        (walk input layout (repeated pending place) rest)
+        (entry_piece pending place ∷ data_piece_of place ∷ walk input layout (named_after pending place) rest)
+        (3 + 4 * length (place ∷ rest)) (omega) (omega)
+
+-- The walk's first state.
+abbrev start_of_walk : Input → Pending
+start_of_walk input = record {
+  position = 0;
+  bytes = le8 (length input.instruction_accounts);
+  gap = 0;
+  skipped = 0;
+}
+
+-- The zeros and pointers that end the last piece, with account pointers.
+abbrev pointer_tail : Input → List ℕ
+pointer_tail input =
+    zeros (to_eight (buffer_length (walked input)) + 8 * length input.instruction_accounts)
+
+close_every : (P : Piece → Type 0) (extra : List ℕ) (words : ℕ) (pieces : List Piece) → Every P pieces
+    → ((piece : Piece) → P piece → P (record piece { contents = piece.contents ++ extra; pointer_words = words }))
+    → Every P (close_last extra words pieces)
+close_every P extra words [] _ _ = tt
+close_every P extra words (last ∷ []) each step = (step last each.0, tt)
+close_every P extra words (piece ∷ next ∷ rest) each step =
+    (each.0, close_every P extra words (next ∷ rest) each.1 step)
+
+pieces_bytes : (input : Input) → Given input → Every PieceBytes (pieces_of input)
+pieces_bytes input g =
+    let layout = input_layout input in
+    let count = length input.instruction_accounts in
+    let accounts = accounts_bytes input.accounts g.accounts_are in
+    let program = program_bytes input.program_id input.accounts g.accounts_are g.has_program in
+    let ix_bytes = bytes_from input.instruction_data g.data_are in
+    let counted = le_bytes_are 8 (length input.instruction_data) in
+    let ends =
+      every_joined IsByte (le8 (length input.instruction_data) ++ input.instruction_data) input.program_id
+        (every_joined IsByte (le8 (length input.instruction_data)) input.instruction_data counted ix_bytes) program in
+    let few = g.few_places in
+    let at_start : (start_of_walk input).position ≡ 0 = refl in
+    let walked_bytes =
+      walk_bytes input layout accounts ends (start_of_walk input) input.instruction_accounts (le_bytes_are 8 count)
+        (omega) in
+    cond_every PieceBytes (has_pointers input) (close_last (pointer_tail input) count (walked input)) (walked input)
+      (λ _.
+        close_every PieceBytes (pointer_tail input) count (walked input) walked_bytes
+          λ piece each. every_joined IsByte piece.contents (pointer_tail input) each (zeros_are _))
+      (λ _. walked_bytes)
+
+-- ---- Account pointers: only the last piece has them, after enough bytes to hold them
+
+abbrev Pointed : (count : ℕ) → Piece → Type 0
+Pointed count piece =
+    (piece.pointer_words ≡ 0) ⊎ ((piece.pointer_words ≡ count) × (8 * count + 8 ≤ length piece.contents))
+
+close_pointed : (extra : List ℕ) (count : ℕ) (pieces : List Piece) → 8 * count ≤ length extra
+    → Every NoPointers pieces → LastLong pieces → Every (Pointed count) (close_last extra count pieces)
+close_pointed extra count [] _ _ _ = tt
+close_pointed extra count (last ∷ []) long _ ends =
+    let joined = length-append last.contents extra in
+    let long_last : 8 ≤ length last.contents = ends in
+    (inr (refl, omega), tt)
+close_pointed extra count (piece ∷ next ∷ rest) long nothing ends =
+    (inl nothing.0, close_pointed extra count (next ∷ rest) long nothing.1 ends)
+
+pieces_pointed : (input : Input) → Every (Pointed (length input.instruction_accounts)) (pieces_of input)
+pieces_pointed input =
+    let count = length input.instruction_accounts in
+    let layout = input_layout input in
+    let nothing = walk_no_pointers input layout (start_of_walk input) input.instruction_accounts in
+    let tail : length (pointer_tail input) ≡ to_eight (buffer_length (walked input)) + 8 * count =
+      repeat_length {A = ℕ} (to_eight (buffer_length (walked input)) + 8 * count) 0 in
+    cond_every (Pointed count) (has_pointers input) (close_last (pointer_tail input) count (walked input))
+      (walked input)
+      (λ _.
+        close_pointed (pointer_tail input) count (walked input) (omega) nothing
+          (walk_last input layout (start_of_walk input) input.instruction_accounts))
+      (λ _. every_by NoPointers (Pointed count) (λ _ zero_words. inl zero_words) (walked input) nothing)
+
+-- ---- The parts of each piece
+
+mapped_every : (P : Part → Type 0) (n : ℕ) (piece : Piece) (xs : List Part)
+    → ((one : Part) → P one → P (into_piece n piece one)) → Every P xs → Every P (map (into_piece n piece) xs)
+mapped_every P n piece [] _ _ = tt
+mapped_every P n piece (one ∷ rest) keep each = (keep one each.0, mapped_every P n piece rest keep each.1)
+
+in_piece_every : (P : Part → Type 0) (n : ℕ) (piece : Piece) (xs : List Part)
+    → ((one : Part) → P one → P (into_piece n piece one))
+    → ((one : Part) → P one → P (record (into_piece n piece one) { starts_piece = true }))
+    → Every P xs → Every P (in_piece n piece xs)
+in_piece_every P n piece [] _ _ _ = tt
+in_piece_every P n piece (first ∷ rest) keep keep_first each =
+    (keep_first first each.0, mapped_every P n piece rest keep each.1)
+
+-- Statics that meet `P` before they are placed in their piece still meet it.
+parts_every : (P : Part → Type 0) (Q : Piece → Type 0)
+    → ((n : ℕ) (piece : Piece) (one : Part) → P one → P (into_piece n piece one))
+    → ((n : ℕ) (piece : Piece) (one : Part) → P one → P (record (into_piece n piece one) { starts_piece = true }))
+    → (layout : InputLayout) → ((a : ℕ) (piece : Piece) → Q piece → Every P (cut layout a piece))
+    → (n at : ℕ) (pieces : List Piece) → Every Q pieces → Every P (parts_from layout n at pieces)
+parts_every P Q keep keep_first layout cut_ok n at [] _ = tt
+parts_every P Q keep keep_first layout cut_ok n at (piece ∷ rest) each =
+    let here = cut layout (at + piece.gap) piece in
+    let first_ok = cut_ok (at + piece.gap) piece each.0 in
+    every_joined P (in_piece n piece here) (parts_from layout (suc n) (at + piece.gap + length piece.contents) rest)
+      (in_piece_every P n piece here (keep n piece) (keep_first n piece) first_ok)
+      (parts_every P Q keep keep_first layout cut_ok (suc n) (at + piece.gap + length piece.contents) rest each.1)
+
+abbrev PartBytes : Part → Type 0
+PartBytes one = AreBytes one.cells
+
+cut_bytes : (layout : InputLayout) (a : ℕ) (piece : Piece) → PieceBytes piece → Every PartBytes (cut layout a piece)
+cut_bytes aligned_layout a (record { contents = c; kind = buffer_piece; pointer_words = w; .. }) each =
+    let head = take (to_eight a) c in
+    let rest = drop (to_eight a) c in
+    let wl = 8 * ((length rest - 8 * w) / 8) in
+    let body = take wl rest in
+    let pointers = take (8 * w) (drop wl rest) in
+    let tail = drop (wl + 8 * w) rest in
+    let at = a + length head in
+    let after = at + length body in
+    let p1 = part_at a head buffer_role bytes_shape in
+    let p2 = part_at at body buffer_role (shape_if_fits at body words_shape) in
+    let p3 = part_at after pointers pointers_role (shape_if_fits after pointers pointers_shape) in
+    let p4 = part_at (after + length pointers) tail buffer_role bytes_shape in
+    let rest_bytes = every_drop IsByte (to_eight a) c each in
+    every_joined PartBytes (kept p1) (kept p2 ++ (kept p3 ++ kept p4))
+      (kept_every PartBytes p1 (every_take IsByte (to_eight a) c each))
+      (every_joined PartBytes (kept p2) (kept p3 ++ kept p4)
+        (kept_every PartBytes p2 (every_take IsByte wl rest rest_bytes))
+        (every_joined PartBytes (kept p3) (kept p4)
+          (kept_every PartBytes p3 (every_take IsByte (8 * w) (drop wl rest) (every_drop IsByte wl rest rest_bytes)))
+          (kept_every PartBytes p4 (every_drop IsByte (wl + 8 * w) rest rest_bytes))))
+cut_bytes old_layout a (record { contents = c; kind = buffer_piece; .. }) each =
+    kept_every PartBytes (part_at a c buffer_role bytes_shape) each
+cut_bytes aligned_layout a (record { contents = c; kind = data_piece; .. }) each = (each, tt)
+cut_bytes old_layout a (record { contents = c; kind = data_piece; .. }) each =
+    kept_every PartBytes (part_at a c data_role bytes_shape) each
+
+pub parts_bytes : (input : Input) → Given input → Every PartBytes (parts input)
+parts_bytes input g =
+    parts_every PartBytes PieceBytes (λ _ _ _ h. h) (λ _ _ _ h. h) (input_layout input) (cut_bytes (input_layout input))
+      0 input_start (pieces_of input) (pieces_bytes input g)
+
+-- A static of pointers has a word for each place.
+abbrev CountFits : (count : ℕ) → Shape → (size : ℕ) → Type 0
+CountFits count pointers_shape size = size ≡ 8 * count
+CountFits _ bytes_shape _ = Unit {0}
+CountFits _ words_shape _ = Unit {0}
+
+abbrev pub PartCount : ℕ → Part → Type 0
+PartCount count one = CountFits count one.shape (length one.cells)
+
+words_fit : (count : ℕ) (b : Bool) (size : ℕ) → CountFits count (cond b words_shape bytes_shape) size
+words_fit count true size = tt
+words_fit count false size = tt
+
+pointers_fit : (count : ℕ) (b : Bool) (size : ℕ) → size ≡ 8 * count
+    → CountFits count (cond b pointers_shape bytes_shape) size
+pointers_fit count true size e = e
+pointers_fit count false size _ = tt
+
+cut_counted : (count : ℕ) (layout : InputLayout) (a : ℕ) (piece : Piece) → Pointed count piece
+    → Every (PartCount count) (cut layout a piece)
+cut_counted count aligned_layout a (record { contents = c; kind = buffer_piece; pointer_words = w; .. }) pointed =
+    let head = take (to_eight a) c in
+    let rest = drop (to_eight a) c in
+    let wl = 8 * ((length rest - 8 * w) / 8) in
+    let body = take wl rest in
+    let pointers = take (8 * w) (drop wl rest) in
+    let tail = drop (wl + 8 * w) rest in
+    let at = a + length head in
+    let after = at + length body in
+    let p1 = part_at a head buffer_role bytes_shape in
+    let p2 = part_at at body buffer_role (shape_if_fits at body words_shape) in
+    let p3 = part_at after pointers pointers_role (shape_if_fits after pointers pointers_shape) in
+    let p4 = part_at (after + length pointers) tail buffer_role bytes_shape in
+    let short : to_eight a < 8 = omega in
+    let has_words : 0 < length pointers → length pointers ≡ 8 * count = λ has.
+      elim pointed [
+        | inl no_words ↦ let w_zero : w ≡ 0 = no_words in omega lengths
+        | inr it ↦
+            let same : w ≡ count = it.0 in
+            let long : 8 * count + 8 ≤ length c = it.1 in
+            omega lengths
+      ] in
+    every_joined (PartCount count) (kept p1) (kept p2 ++ (kept p3 ++ kept p4)) (kept_every (PartCount count) p1 tt)
+      (every_joined (PartCount count) (kept p2) (kept p3 ++ kept p4)
+        (kept_every (PartCount count) p2 (words_fit count _ (length body)))
+        (every_joined (PartCount count) (kept p3) (kept p4)
+          (kept_if (PartCount count) p3 λ has. pointers_fit count _ (length pointers) (has_words has))
+          (kept_every (PartCount count) p4 tt)))
+cut_counted count old_layout a (record { contents = c; kind = buffer_piece; .. }) _ =
+    kept_every (PartCount count) (part_at a c buffer_role bytes_shape) tt
+cut_counted count aligned_layout a (record { contents = c; kind = data_piece; .. }) _ =
+    (words_fit count _ (length c), tt)
+cut_counted count old_layout a (record { contents = c; kind = data_piece; .. }) _ =
+    kept_every (PartCount count) (part_at a c data_role bytes_shape) tt
+
+pub parts_counted : (input : Input) → Every (PartCount (length input.instruction_accounts)) (parts input)
+parts_counted input =
+    let count = length input.instruction_accounts in
+    parts_every (PartCount count) (Pointed count) (λ _ _ _ h. h) (λ _ _ _ h. h) (input_layout input)
+      (cut_counted count (input_layout input)) 0 input_start (pieces_of input) (pieces_pointed input)
+
+-- ---- How many statics there are
+
+kept_size : (one : Part) → length (kept one) ≤ 1
+kept_size one = by_kept (ltb 0 (length one.cells))
+  where
+    by_kept : (b : Bool) → length (cond b [ one ] []) ≤ 1
+    by_kept true = omega
+    by_kept false = omega
+
+kept_none : (one : Part) → length one.cells ≡ 0 → length (kept one) ≡ 0
+kept_none one e = ap (λ (n : ℕ). length (cond (ltb 0 n) [ one ] [])) e
+
+-- With no account pointers, the part that would hold them has no bytes and is not kept.
+pointers_kept : (w : ℕ) (one : Part) → length one.cells ≤ 8 * w → length (kept one) ≤ cond (eqb w 0) 0 1
+pointers_kept w one short = by_zero (eqb w 0) refl
+  where
+    by_zero : (b : Bool) → eqb w 0 ≡ b → length (kept one) ≤ cond b 0 1
+    by_zero true e =
+        let is_zero = (eqb-eq-true_iff w 0).0 e in
+        let nothing = kept_none one (omega) in
+        omega
+    by_zero false _ = kept_size one
+
+cond_shift : (b : Bool) → 3 + cond b 0 1 ≡ cond b 3 4
+cond_shift true = refl
+cond_shift false = refl
+
+three_or_four : (b : Bool) → (3 ≤ cond b 3 4) × (cond b 3 4 ≤ 4)
+three_or_four true = (omega, omega)
+three_or_four false = (omega, omega)
+
+cut_count : (layout : InputLayout) (a : ℕ) (piece : Piece) → length (cut layout a piece) ≤ weight piece
+cut_count aligned_layout a (record { contents = c; kind = buffer_piece; pointer_words = w; .. }) =
+    let head = take (to_eight a) c in
+    let rest = drop (to_eight a) c in
+    let wl = 8 * ((length rest - 8 * w) / 8) in
+    let body = take wl rest in
+    let pointers = take (8 * w) (drop wl rest) in
+    let tail = drop (wl + 8 * w) rest in
+    let at = a + length head in
+    let after = at + length body in
+    let p1 = part_at a head buffer_role bytes_shape in
+    let p2 = part_at at body buffer_role (shape_if_fits at body words_shape) in
+    let p3 = part_at after pointers pointers_role (shape_if_fits after pointers pointers_shape) in
+    let p4 = part_at (after + length pointers) tail buffer_role bytes_shape in
+    let k1 = kept_size p1 in
+    let k2 = kept_size p2 in
+    let k4 = kept_size p4 in
+    let short3 : length pointers ≤ 8 * w = omega lengths in
+    let k3 = pointers_kept w p3 short3 in
+    let shift = cond_shift (eqb w 0) in
+    let total : length (kept p1 ++ (kept p2 ++ (kept p3 ++ kept p4))) ≤ cond (eqb w 0) 3 4 = omega lengths in
+    total
+cut_count old_layout a (record { contents = c; kind = buffer_piece; pointer_words = w; .. }) =
+    let k = kept_size (part_at a c buffer_role bytes_shape) in
+    let bounds = three_or_four (eqb w 0) in
+    let low = bounds.0 in
+    let total : length (kept (part_at a c buffer_role bytes_shape)) ≤ cond (eqb w 0) 3 4 = omega in
+    total
+cut_count aligned_layout a (record { contents = c; kind = data_piece; .. }) =
+    let total : length [ part_at a c data_role (shape_if_fits a c words_shape) ] ≤ 1 = omega in
+    total
+cut_count old_layout a (record { contents = c; kind = data_piece; .. }) = kept_size (part_at a c data_role bytes_shape)
+
+in_piece_length : (n : ℕ) (piece : Piece) (xs : List Part) → length (in_piece n piece xs) ≡ length xs
+in_piece_length n piece [] = refl
+in_piece_length n piece (first ∷ rest) = ap suc (length-map rest (into_piece n piece))
+
+parts_count : (layout : InputLayout) (n at : ℕ) (pieces : List Piece)
+    → length (parts_from layout n at pieces) ≤ weights pieces
+parts_count layout n at [] = omega
+parts_count layout n at (piece ∷ rest) =
+    let here = cut_count layout (at + piece.gap) piece in
+    let later = parts_count layout (suc n) (at + piece.gap + length piece.contents) rest in
+    let same = in_piece_length n piece (cut layout (at + piece.gap) piece) in
+    let total :
+        length (in_piece n piece (cut layout (at + piece.gap) piece)
+          ++ parts_from layout (suc n) (at + piece.gap + length piece.contents) rest)
+        ≤ weight piece + weights rest =
+      omega lengths in
+    total
+
+weight_closed : (piece : Piece) (extra : List ℕ) (words : ℕ)
+    → weight (record piece { contents = piece.contents ++ extra; pointer_words = words }) ≤ weight piece + 1
+weight_closed (record { kind = buffer_piece; pointer_words = v; .. }) extra words =
+    let now = three_or_four (eqb words 0) in
+    let was = three_or_four (eqb v 0) in
+    let now_high = now.1 in
+    let was_low = was.0 in
+    let total : cond (eqb words 0) 3 4 ≤ cond (eqb v 0) 3 4 + 1 = omega in
+    total
+weight_closed (record { kind = data_piece; .. }) extra words = let total : 1 ≤ 1 + 1 = omega in total
+
+close_weights : (extra : List ℕ) (words : ℕ) (pieces : List Piece)
+    → weights (close_last extra words pieces) ≤ weights pieces + 1
+close_weights extra words [] = omega
+close_weights extra words (last ∷ []) = let closed = weight_closed last extra words in omega
+close_weights extra words (piece ∷ next ∷ rest) = let later = close_weights extra words (next ∷ rest) in omega
+
+-- At most 1,024 statics, so their ids stay within the loader's, which `solana_fits` keeps apart.
+pub at_most_1024 : (input : Input) → Given input → length (parts input) ≤ 1024
+at_most_1024 input g =
+    let count = length input.instruction_accounts in
+    let layout = input_layout input in
+    let counted : length (parts input) ≤ weights (pieces_of input) =
+      parts_count layout 0 input_start (pieces_of input) in
+    let walked_weight : weights (walked input) ≤ 3 + 4 * count =
+      walk_weights input layout (start_of_walk input) input.instruction_accounts in
+    let closed = close_weights (pointer_tail input) count (walked input) in
+    let few = g.few_places in
+    let total : weights (pieces_of input) ≤ 1024 =
+      cond_le weights (has_pointers input) (close_last (pointer_tail input) count (walked input)) (walked input) 1024
+        (omega) (omega) in
+    omega
+
+-- ---- Where the statics lie
+
+abbrev pub EndsBy : ℕ → Part → Type 0
+EndsBy ceiling one = one.address + length one.cells ≤ ceiling
+
+abbrev pub Whole : Part → Type 0
+Whole one = length one.cells % align_of one ≡ 0
+
+pub ascending_ends : (floor ceiling : ℕ) (xs : List Part) → AscendsTo floor ceiling xs → Every (EndsBy ceiling) xs
+ascending_ends floor ceiling [] _ = tt
+ascending_ends floor ceiling (one ∷ rest) h =
+    (floor_le_ceiling (one.address + length one.cells) ceiling rest h.4,
+      ascending_ends (one.address + length one.cells) ceiling rest h.4)
+
+pub ascending_whole : (floor ceiling : ℕ) (xs : List Part) → AscendsTo floor ceiling xs → Every Whole xs
+ascending_whole floor ceiling [] _ = tt
+ascending_whole floor ceiling (one ∷ rest) h = (h.3, ascending_whole (one.address + length one.cells) ceiling rest h.4)
+
+-- The address after the input's last region.
+abbrev pub last_address : Input → ℕ
+last_address input = input_start + span (pieces_of input)
+
+pub parts_ascend : (input : Input) → AscendsTo input_start (last_address input) (parts input)
+parts_ascend input = pieces_ascend (input_layout input) 0 input_start (pieces_of input) (omega)
+
+pub last_address_bound : (input : Input) → may_give input ≡ true → last_address input ≤ 2 ^ 34 + 2 ^ 32
+last_address_bound input given = let bound = span_bound input given in omega
+
+-- ---- Where each place's fields lie
+
+pub piece_end_le : (held : List Part) (n ceiling : ℕ) → Every (EndsBy ceiling) held → piece_end held n ≤ ceiling
+piece_end_le [] n ceiling _ = omega
+piece_end_le (one ∷ rest) n ceiling each =
+    let later = piece_end_le rest n ceiling each.1 in
+    cond_le (λ (x : ℕ). x) (eqb one.piece n && eqb (piece_end rest n) 0) (one.address + length one.cells)
+      (piece_end rest n) ceiling each.0 later
+
+-- A place's fields lie at most this far past where the input's statics end: an account's largest data, which the old
+-- layout's owner follows, and then the 80 bytes from an entry to past its data's size.
+abbrev pub field_reach : ℕ
+field_reach = most_data_bytes + 80
+
+abbrev pub Bounded : ℕ → AccountAddresses → Type 0
+Bounded bound fields =
+    (fields.entry_address ≤ bound) × (fields.key_address ≤ bound) × (fields.owner_address ≤ bound)
+    × (fields.lamports_address + 8 ≤ bound) × (fields.data_address ≤ bound) × (fields.original_data_bytes ≤ bound)
+
+offsets_small : (layout : InputLayout) (entry data_start data_bytes : ℕ) → entry ≤ data_start
+    → (key_offset layout ≤ 8) × (lamports_offset layout ≤ 72)
+      × (owner_address_of layout entry data_start data_bytes ≤ data_start + 40 + data_bytes)
+offsets_small aligned_layout entry data_start data_bytes le = (omega, omega, omega)
+offsets_small old_layout entry data_start data_bytes le = (omega, omega, omega)
+
+cond_same : {A : Type 0} (f : A → ℕ) (b : Bool) (x y : A) (n : ℕ) → f x ≡ n → f y ≡ n → f (cond b x y) ≡ n
+cond_same f true x y n hx _ = hx
+cond_same f false x y n _ hy = hy
+
+mod _ (input : Input) (held : List Part) where
+  -- What `addresses_from` makes of a place: a repeated place copies its first place's fields, and a place named first
+  -- adds its own.
+  abbrev copied : Progress → InstructionAccount → Progress
+  copied progress place = record progress {
+    position = suc progress.position;
+    found =
+        progress.found
+        ++ [ get_or progress.found (first_place input.instruction_accounts place.account_index) no_addresses ];
+  }
+
+  abbrev ranked : Progress → InstructionAccount → Progress
+  ranked progress place = record {
+    position = suc progress.position;
+    rank = suc progress.rank;
+    found = progress.found ++ [ addresses_at input held progress.rank place ];
+  }
+
+  addresses_length : (progress : Progress) (places : List InstructionAccount)
+      → length (addresses_from input held progress places) ≡ length progress.found + length places
+  addresses_length progress [] = omega
+  addresses_length progress (place ∷ rest) =
+      let copied_length = addresses_length (copied progress place) rest in
+      let ranked_length = addresses_length (ranked progress place) rest in
+      let copied_found : length (copied progress place).found ≡ length progress.found + 1 = omega lengths in
+      let ranked_found : length (ranked progress place).found ≡ length progress.found + 1 = omega lengths in
+      cond_same length (ltb (first_place input.instruction_accounts place.account_index) progress.position)
+        (addresses_from input held (copied progress place) rest)
+        (addresses_from input held (ranked progress place) rest)
+        (length progress.found + length (place ∷ rest)) (omega) (omega)
+
+-- Each place has its fields.
+pub addresses_count : (input : Input) (held : List Part)
+    → length (addresses_in input held) ≡ length input.instruction_accounts
+addresses_count input held =
+    let it : length (addresses_in input held) ≡ 0 + length input.instruction_accounts =
+      addresses_length input held (record { position = 0; rank = 0; found = [] }) input.instruction_accounts in
+    omega
+
+mod _ (input : Input) (held : List Part) (ceiling : ℕ) (ends : Every (EndsBy ceiling) held) where
+  at_bounded : (rank : ℕ) (place : InstructionAccount) → length (account_of input place).data_bytes ≤ most_data_bytes
+      → Bounded (ceiling + field_reach) (addresses_at input held rank place)
+  at_bounded rank place small =
+      let reach : field_reach ≡ most_data_bytes + 80 = refl in
+      let layout = input_layout input in
+      let data_start = piece_end held (2 * rank) in
+      let below = piece_end_le held (2 * rank) ceiling ends in
+      let entry = data_start - entry_length layout in
+      let data_bytes = length (account_of input place).data_bytes in
+      let offsets = offsets_small layout entry data_start data_bytes (omega) in
+      let key_small = offsets.0 in
+      let lamports_small = offsets.1 in
+      let owner_small = offsets.2 in
+      (omega, omega, omega, omega, omega, omega)
+
+  from_bounded : ((i : ℕ) → Small (get_or input.accounts i no_account)) → (progress : Progress)
+      (places : List InstructionAccount) → Every (Bounded (ceiling + field_reach)) progress.found
+      → Every (Bounded (ceiling + field_reach)) (addresses_from input held progress places)
+  from_bounded small progress [] found = found
+  from_bounded small progress (place ∷ rest) found =
+      let bound = ceiling + field_reach in
+      let reach : field_reach ≡ most_data_bytes + 80 = refl in
+      let nothing : Bounded bound no_addresses = (omega, omega, omega, omega, omega, omega) in
+      cond_every (Bounded bound) (ltb (first_place input.instruction_accounts place.account_index) progress.position)
+        (addresses_from input held (copied input held progress place) rest)
+        (addresses_from input held (ranked input held progress place) rest)
+        (λ _.
+          from_bounded small (copied input held progress place) rest
+            (every_joined (Bounded bound) progress.found _ found
+              (get_or_every (Bounded bound) progress.found
+                  (first_place input.instruction_accounts place.account_index) no_addresses found nothing,
+                tt)))
+        (λ _.
+          from_bounded small (ranked input held progress place) rest
+            (every_joined (Bounded bound) progress.found _ found
+              (at_bounded progress.rank place (small place.account_index).2, tt)))
+
+pub addresses_bounded : (input : Input) → Given input → (held : List Part) (ceiling : ℕ)
+    → Every (EndsBy ceiling) held → Every (Bounded (ceiling + field_reach)) (addresses_in input held)
+addresses_bounded input g held ceiling ends =
+    from_bounded input held ceiling ends (small_of input.accounts g.accounts_are)
+      (record { position = 0; rank = 0; found = [] }) input.instruction_accounts tt
