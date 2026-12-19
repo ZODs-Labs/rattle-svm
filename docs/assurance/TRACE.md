@@ -161,6 +161,7 @@ The Solana loader shall give a program its serialized accounts and instruction d
   - spec/solana/tests/src/Layouts.antt::aligned_addresses
   - spec/solana/tests/src/Layouts.antt::aligned_buffer
   - spec/solana/tests/src/Layouts.antt::aligned_regions
+  - spec/solana/tests/src/Layouts.antt::lists_what_a_reply_may_fill
   - spec/solana/tests/src/Layouts.antt::no_data
   - spec/solana/tests/src/Layouts.antt::old_addresses
   - spec/solana/tests/src/Layouts.antt::old_buffer
@@ -170,7 +171,9 @@ The Solana loader shall give a program its serialized accounts and instruction d
   - spec/solana/tests/src/Layouts.antt::pointer_addresses
   - spec/solana/tests/src/Layouts.antt::pointer_buffer
   - spec/solana/tests/src/Layouts.antt::pointer_regions
+  - spec/solana/tests/src/Layouts.antt::rows_read_the_addresses
   - spec/solana/tests/src/Layouts.antt::starts_the_input_at_2_to_the_34
+  - spec/solana/tests/src/Statics.antt::an_empty_static_starts_at_0
   - spec/solana/tests/src/Statics.antt::counts_at_255_accounts
   - spec/solana/tests/src/Statics.antt::cuts_the_regions
   - spec/solana/tests/src/Statics.antt::holds_the_data
@@ -178,6 +181,7 @@ The Solana loader shall give a program its serialized accounts and instruction d
   - spec/solana/tests/src/Statics.antt::points_to_the_fields
   - spec/solana/tests/src/Statics.antt::types_data_of_8_bytes_as_a_word
   - spec/solana/tests/src/Statics.antt::types_the_cuts
+  - spec/solana/tests/src/Statics.antt::writable_where_passed_writable
 - Commits:
   - 12e16f8534e7 docs(adr): give the input as one static for each region Agave maps
   - 7def30cc68ba spec(solana): lay out a program's input as Agave serializes it
@@ -186,6 +190,10 @@ The Solana loader shall give a program its serialized accounts and instruction d
   - 3ef64561b52a test(solana): show how the statics cut, type, point and lie
   - 937666da1b34 docs(adr): propose that invoke fills only statics of writable accounts
   - 219b3f4ccc34 docs(assurance): state what a proved program keeps and loses on invoke
+  - 22e4a92a0d79 spec(solana): define the layout's word positions in one place
+  - d4916f148bbf spec(solana): start a static of no bytes at 0 in the layout's lists
+  - b409438ce4c4 spec(solana): list the statics a reply may fill, and open them to Rattle
+  - b44137f9a477 docs(solana): describe the fillable list, invoke's list and signature
 - Nonconformances: —
 
 ### RQ-PLAT-005
@@ -227,9 +235,14 @@ The Solana system-call table shall describe a program's whole effect on Solana a
 - Parent: RQ-PLAT-001
 - Children: RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-017
 - Hazards: HZ-2, HZ-6
-- Tests and proofs: —
+- Tests and proofs:
+  - spec/solana/tests/src/Calls.antt::has_a_row_for_each_call
+  - spec/solana/tests/src/Calls.antt::has_no_other_rows
 - Commits:
   - 72dae4aa8af7 docs(assurance): state the return-data event and guard the call rows
+  - 7cf2bb95a606 spec(solana): state the call table and what a claim implies of finish
+  - 0846d05fd5dc test(solana): pin the other rows and refuse what no validator gives them
+  - 125dfbcb70ab docs(solana): describe each call's row and signature, and what is open
 - Nonconformances: —
 
 ### RQ-PLAT-008
@@ -239,8 +252,12 @@ A log event shall carry exactly the bytes that the program logged.
 - Parent: RQ-PLAT-007
 - Children: —
 - Hazards: HZ-2
-- Tests and proofs: —
-- Commits: —
+- Tests and proofs:
+  - spec/solana/tests/src/Calls.antt::log_answers_0
+  - spec/solana/tests/src/Calls.antt::logs_its_bytes
+- Commits:
+  - 7cf2bb95a606 spec(solana): state the call table and what a claim implies of finish
+  - 0846d05fd5dc test(solana): pin the other rows and refuse what no validator gives them
 - Nonconformances: —
 
 ### RQ-PLAT-009
@@ -250,10 +267,23 @@ An invoke event shall carry the program called, the accounts passed with their s
 - Parent: RQ-PLAT-007
 - Children: —
 - Hazards: HZ-2, HZ-6
-- Tests and proofs: —
+- Tests and proofs:
+  - spec/solana/tests/src/Invoking.antt::allows_a_payment
+  - spec/solana/tests/src/Invoking.antt::allows_a_place_named_twice
+  - spec/solana/tests/src/Invoking.antt::calls_the_program_at_its_place
+  - spec/solana/tests/src/Invoking.antt::fills_the_list
+  - spec/solana/tests/src/Invoking.antt::loads_its_list
+  - spec/solana/tests/src/Layouts.antt::lists_what_a_reply_may_fill
+  - spec/solana/tests/src/Layouts.antt::rows_read_the_addresses
 - Commits:
   - 937666da1b34 docs(adr): propose that invoke fills only statics of writable accounts
   - 219b3f4ccc34 docs(assurance): state what a proved program keeps and loses on invoke
+  - bd6e53fa9079 spec(solana): state what invoke sends, fills and may answer
+  - f4c5abe2f505 test(solana): pin invoke's row on a hand-built call, refuse its faults
+  - 22e4a92a0d79 spec(solana): define the layout's word positions in one place
+  - b409438ce4c4 spec(solana): list the statics a reply may fill, and open them to Rattle
+  - 2b332d543443 spec(solana): make invoke fill the list of what a reply may fill
+  - b44137f9a477 docs(solana): describe the fillable list, invoke's list and signature
 - Nonconformances: —
 
 ### RQ-PLAT-010
@@ -263,8 +293,12 @@ A finish event shall carry the final state of every account that the program was
 - Parent: RQ-PLAT-007
 - Children: —
 - Hazards: HZ-2
-- Tests and proofs: —
-- Commits: —
+- Tests and proofs:
+  - spec/solana/tests/src/Calls.antt::finish_answers_0
+  - spec/solana/tests/src/Calls.antt::finishes_with_its_list
+- Commits:
+  - 7cf2bb95a606 spec(solana): state the call table and what a claim implies of finish
+  - 0846d05fd5dc test(solana): pin the other rows and refuse what no validator gives them
 - Nonconformances: —
 
 ### RQ-PLAT-011
@@ -275,7 +309,8 @@ On the Solana platform, a run that succeeds shall end with exactly one finish ev
 - Children: —
 - Hazards: HZ-1, HZ-2
 - Tests and proofs: —
-- Commits: —
+- Commits:
+  - 7cf2bb95a606 spec(solana): state the call table and what a claim implies of finish
 - Nonconformances: —
 
 ### RQ-PLAT-012
@@ -285,8 +320,12 @@ The Solana system-call table shall have a row for `report`, the system call for 
 - Parent: RQ-PLAT-001
 - Children: —
 - Hazards: HZ-2
-- Tests and proofs: —
-- Commits: —
+- Tests and proofs:
+  - spec/solana/tests/src/Calls.antt::has_a_row_for_each_call
+  - spec/solana/tests/src/Calls.antt::report_answers_0
+- Commits:
+  - 7cf2bb95a606 spec(solana): state the call table and what a claim implies of finish
+  - 0846d05fd5dc test(solana): pin the other rows and refuse what no validator gives them
 - Nonconformances: —
 
 ### RQ-PLAT-013
@@ -330,9 +369,33 @@ Each row of the Solana system-call table shall refuse every reply in a kept set 
 - Parent: RQ-PLAT-013
 - Children: —
 - Hazards: HZ-2
-- Tests and proofs: —
+- Tests and proofs:
+  - spec/solana/tests/src/Calls.antt::finish_answers_0
+  - spec/solana/tests/src/Calls.antt::log_answers_0
+  - spec/solana/tests/src/Invoking.antt::allows_nothing_changed
+  - spec/solana/tests/src/Invoking.antt::allows_one_error
+  - spec/solana/tests/src/Invoking.antt::allows_spare_data_changed
+  - spec/solana/tests/src/Invoking.antt::bounds_a_seed
+  - spec/solana/tests/src/Invoking.antt::bounds_a_size_at_10_mib
+  - spec/solana/tests/src/Invoking.antt::bounds_the_growth
+  - spec/solana/tests/src/Invoking.antt::bounds_the_instruction_data
+  - spec/solana/tests/src/Invoking.antt::bounds_the_seeds
+  - spec/solana/tests/src/Invoking.antt::bounds_the_signers
+  - spec/solana/tests/src/Invoking.antt::refuses_a_read_only_account_changed
+  - spec/solana/tests/src/Invoking.antt::refuses_a_static_short
+  - spec/solana/tests/src/Invoking.antt::refuses_a_written_key
+  - spec/solana/tests/src/Invoking.antt::refuses_a_written_key_of_a_place_named_twice
+  - spec/solana/tests/src/Invoking.antt::refuses_success_to_a_bad_meta
+  - spec/solana/tests/src/Invoking.antt::refuses_success_to_a_flag_of_two
+  - spec/solana/tests/src/Returning.antt::reads_what_was_set
+  - spec/solana/tests/src/Returning.antt::sets_1024_bytes_at_most
+  - spec/solana/tests/src/Returning.antt::starts_with_none
 - Commits:
   - 72dae4aa8af7 docs(assurance): state the return-data event and guard the call rows
+  - f4c5abe2f505 test(solana): pin invoke's row on a hand-built call, refuse its faults
+  - 0846d05fd5dc test(solana): pin the other rows and refuse what no validator gives them
+  - 125dfbcb70ab docs(solana): describe each call's row and signature, and what is open
+  - 2b332d543443 spec(solana): make invoke fill the list of what a reply may fill
 - Nonconformances: —
 
 ### RQ-PLAT-017
@@ -342,11 +405,16 @@ Each system call that a crate may declare shall be proved to fit its row of the 
 - Parent: RQ-PLAT-007
 - Children: RQ-PLAT-027
 - Hazards: HZ-2
-- Tests and proofs: —
+- Tests and proofs:
+  - theory/fits/tests/src/Signatures.antt::every_signature_fits
 - Commits:
   - 72dae4aa8af7 docs(assurance): state the return-data event and guard the call rows
   - 6e2f413ec075 docs(adr): patch one copy of Rattle to give a crate Solana's platform
   - 937666da1b34 docs(adr): propose that invoke fills only statics of writable accounts
+  - 125dfbcb70ab docs(solana): describe each call's row and signature, and what is open
+  - 35b1740faf3b build(patches): add a signature shape that sends and fills a list
+  - d7463ab6ec2b proof(fits): prove each of Solana's signatures fits its row
+  - b44137f9a477 docs(solana): describe the fillable list, invoke's list and signature
 - Nonconformances: —
 
 ### RQ-PLAT-018
@@ -527,9 +595,16 @@ The patched generated logic shall give a crate the signature of each row of Sola
 - Tests and proofs:
   - spec/solana/signatures/tests/src/Calls.antt::exit_has_solanas_signature
   - spec/solana/signatures/tests/src/Calls.antt::exit_is_a_known_call
+  - spec/solana/signatures/tests/src/Calls.antt::finish_has_solanas_signature
+  - spec/solana/signatures/tests/src/Calls.antt::get_return_data_has_solanas_signature
+  - spec/solana/signatures/tests/src/Calls.antt::invoke_has_solanas_signature
+  - spec/solana/signatures/tests/src/Calls.antt::log_has_solanas_signature
+  - spec/solana/signatures/tests/src/Calls.antt::report_has_rattles_signature
+  - spec/solana/signatures/tests/src/Calls.antt::set_return_data_has_solanas_signature
   - spec/solana/signatures/tests/src/Calls.antt::write_has_no_signature
   - spec/solana/signatures/tests/src/Calls.antt::write_is_no_known_call
-  - spec/solana/signatures/tests/src/Library.antt::names_exit_alone
+  - spec/solana/signatures/tests/src/Library.antt::holds_these_signatures
+  - spec/solana/signatures/tests/src/Library.antt::names_every_row
 - Commits:
   - bcb69b3850ac docs(assurance): require the patched copy of Rattle from ADR-0012
   - 60919b79ce0f spec(solana): state the signature a crate on Solana assumes of exit
@@ -537,6 +612,11 @@ The patched generated logic shall give a crate the signature of each row of Sola
   - 566eab3104d2 test(solana): show that the patched logic gives Solana's signatures
   - 6295a86f5815 docs(toolchain): record the pinned patched copy and the runs on it
   - 937666da1b34 docs(adr): propose that invoke fills only statics of writable accounts
+  - 4b8309e88d75 spec(signatures): give a crate a signature for each row but invoke
+  - 125dfbcb70ab docs(solana): describe each call's row and signature, and what is open
+  - 35b1740faf3b build(patches): add a signature shape that sends and fills a list
+  - 38f465f459c8 spec(signatures): give invoke a signature, so every row has one
+  - b44137f9a477 docs(solana): describe the fillable list, invoke's list and signature
 - Nonconformances: —
 
 ### RQ-PLAT-028
