@@ -54,3 +54,10 @@ version = "0.0.0"
 dependencies = [
  "check",
 ]
+
+[[package]]
+name = "check-trusted"
+version = "0.0.0"
+dependencies = [
+ "check",
+]
