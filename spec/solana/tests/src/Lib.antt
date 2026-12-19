@@ -8,6 +8,7 @@ pub mod Rules
 pub mod Requests
 pub mod CallRules
 mod Target
+mod Limits
 mod Giving
 mod Compiling
 mod Layouts

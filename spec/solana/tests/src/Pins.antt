@@ -1,7 +1,8 @@
--- What each fact about the Solana target pins, stated once for any target, so that the facts state it of `solana`
--- and each broken twin in tests/broken states the same of its edited target.
+-- What each fact about the Solana target and limits pins, stated once for any target or limits, so that the facts
+-- state it of `solana` and `solana_limits`, and each broken twin in tests/broken states the same of its edited target.
 
 from Prim.Native.Nat use ℕ
+from RattleLanguage.Limits use CompilationConfig
 from RattleLanguage.Syntax use BinaryOp
 from RattleLanguage.Target use Target, bits64, int_align, little_endian
 from std.Bool use false, true
@@ -55,3 +56,7 @@ HasNoThreads target = target.has_threads ≡ false
 -- A program has no thread locals.
 abbrev pub HasNoThreadLocals : Target → Type 0
 HasNoThreadLocals target = target.has_thread_locals ≡ false
+
+-- Types may nest 128 deep.
+abbrev pub NestsTypes128Deep : CompilationConfig → Type 0
+NestsTypes128Deep limits = limits.max_type_depth ≡ 128
