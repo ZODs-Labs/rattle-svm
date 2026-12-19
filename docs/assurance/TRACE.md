@@ -516,9 +516,18 @@ The patched generated logic shall give a crate the signature of each row of Sola
 - Parent: RQ-PLAT-017
 - Children: —
 - Hazards: HZ-2
-- Tests and proofs: —
+- Tests and proofs:
+  - spec/solana/signatures/tests/src/Calls.antt::exit_has_solanas_signature
+  - spec/solana/signatures/tests/src/Calls.antt::exit_is_a_known_call
+  - spec/solana/signatures/tests/src/Calls.antt::write_has_no_signature
+  - spec/solana/signatures/tests/src/Calls.antt::write_is_no_known_call
+  - spec/solana/signatures/tests/src/Library.antt::names_exit_alone
 - Commits:
   - bcb69b3850ac docs(assurance): require the patched copy of Rattle from ADR-0012
+  - 60919b79ce0f spec(solana): state the signature a crate on Solana assumes of exit
+  - f5bb1c31f3af build(patches): make Rattle's generated logic read Solana's signatures
+  - 566eab3104d2 test(solana): show that the patched logic gives Solana's signatures
+  - 6295a86f5815 docs(toolchain): record the pinned patched copy and the runs on it
 - Nonconformances: —
 
 ### RQ-PLAT-028
@@ -1595,6 +1604,7 @@ The vector fetch shall refuse a checkout that holds a link, a special file, or a
   - tools/check/src/rattle/tests.rs::holds_no_path_outside_its_folders
   - tools/check/src/rattle/tests.rs::holds_no_path_that_climbs_with_two_dots
   - tools/check/src/rattle/tests.rs::names_each_part_as_a_row_writes_it
+  - tools/check/src/rattle/tests.rs::only_the_logic_holds_solanas_libraries_in_the_patched_copy
   - tools/check/src/rattle/tests.rs::the_bootstrap_backend_holds_itself_and_each_folder_its_project_mounts
   - tools/check/src/rattle/tests.rs::the_bootstrap_backend_holds_neither_its_proof_nor_the_x86_model_nor_the_generated_mounts
   - tools/check/src/rattle/tests.rs::the_bootstrap_backend_holds_no_library_nested_in_a_folder_it_holds
@@ -1608,6 +1618,7 @@ The vector fetch shall refuse a checkout that holds a link, a special file, or a
   - 21eea1834fb5 fix(check-layers): refuse an AnTT path that leads out of the repository
   - c93e55a8f3f0 docs(assurance): record that the checks read every path and all history
   - 3f386ba82ffb feat(check): name Rattle's bootstrap backend and proof on layer rows
+  - 5f29d3be90ad test(rattle): show that only Rattle logic holds Solana's libraries
 - Nonconformances: NC-008
 
 ### RQ-VER-051
@@ -1915,26 +1926,71 @@ The case writer shall write each case, its claims and its twins as seam S7 fixes
 
 ### RQ-VER-064
 
-The toolchain shall make the patched copy of Rattle from the commit that `toolchain/rattle.rev` pins, after `check-rattle` has verified the checkout, refuse a patch that does not apply exactly, run Rattle's `generate.sh` on the copy, and write a manifest of its inputs and its tree hash.
+The toolchain shall make the patched copy of Rattle from the commit that `toolchain/rattle.rev` pins, after `check-rattle` has verified the checkout, run Rattle's `generate.sh` on it, and write a manifest of its inputs and its tree hash. It shall make no copy, and leave none behind, when the archive's tree hash is not the pinned one, a patch does not apply exactly, a library of `spec/solana` has no place made for it or has its `src/` written by a patch, the project file a patch gives that library holds anything but a name, mounts below Rattle's logic or AnTT's library, and native extensions that `tools/allowed-native-extensions.txt` allows, `generate.sh` fails, or the copy's folder exists or lies inside a repository.
 
 - Parent: RQ-VER-012
 - Children: —
 - Hazards: HZ-7
-- Tests and proofs: —
+- Tests and proofs:
+  - toolchain/tests/copy-rattle.sh::a COPY inside this repository is refused
+  - toolchain/tests/copy-rattle.sh::a COPY that exists is refused
+  - toolchain/tests/copy-rattle.sh::a checkout that check-rattle refuses is refused
+  - toolchain/tests/copy-rattle.sh::a copy is made of the pinned tree, its patch, its library and generate.sh, with a manifest of each
+  - toolchain/tests/copy-rattle.sh::a generate.sh that fails fails the copy, and no copy is left
+  - toolchain/tests/copy-rattle.sh::a library with no source in spec/solana is refused, and no copy is left
+  - toolchain/tests/copy-rattle.sh::a patch that fills a library's src/ is refused, and no copy is left
+  - toolchain/tests/copy-rattle.sh::a patch whose context differs from the tree does not apply exactly, and no copy is left
+  - toolchain/tests/copy-rattle.sh::a place that enables an extension that tools/allowed-native-extensions.txt does not allow is refused
+  - toolchain/tests/copy-rattle.sh::a place that mounts a folder of Rattle outside its logic is refused
+  - toolchain/tests/copy-rattle.sh::a place that mounts a folder that is not there is refused
+  - toolchain/tests/copy-rattle.sh::a place that mounts the whole of Rattle's logic is refused
+  - toolchain/tests/copy-rattle.sh::a place whose mounts are not an object of paths is refused
+  - toolchain/tests/copy-rattle.sh::a place whose native extensions are not a list of names is refused
+  - toolchain/tests/copy-rattle.sh::a place whose project file declares axioms is refused
+  - toolchain/tests/copy-rattle.sh::a place whose project file is no JSON object is refused
+  - toolchain/tests/copy-rattle.sh::a place whose project file reads its source from elsewhere is refused
+  - toolchain/tests/copy-rattle.sh::a second copy of the same inputs is the pinned tree, and copy-rattle says so
+  - toolchain/tests/copy-rattle.sh::an archive of the commit whose files differ from the pinned tree hash is refused, and no copy is left
+  - toolchain/tests/copy-rattle.sh::copy-rattle prints the line that would pin the copy, and that the pin does not hold it
+  - toolchain/tests/copy-rattle.sh::generate.sh runs in the base image with no network, on the copy's tree
+  - toolchain/tests/copy-rattle.sh::no COPY is a usage error
+  - toolchain/tests/copy-rattle.sh::patches that make no place for a library of spec/solana are refused, and no copy is left
 - Commits:
   - bcb69b3850ac docs(assurance): require the patched copy of Rattle from ADR-0012
+  - e96216507e64 feat(toolchain): make the patched copy of Rattle and its manifest
+  - 2faa2c51d5a2 feat(toolchain): refuse a library project file outside Rattle's logic
+  - 6295a86f5815 docs(toolchain): record the pinned patched copy and the runs on it
+  - dc154560d903 docs(assurance): trust the patched copy by its pin, and the signatures
 - Nonconformances: —
 
 ### RQ-VER-065
 
-`toolchain/run-antt` shall refuse a copy of Rattle unless its manifest names the commit that `toolchain/rattle.rev` pins, the SHA-256 of each patch in `toolchain/patches/`, the tree hash of each folder of `spec/solana` copied into it, as they are when it runs, and the copy's own tree hash.
+`toolchain/run-antt` shall refuse a copy of Rattle whose tree hash is not the one that `toolchain/copy.sha256` pins for its platform, or whose manifest differs from the commit that `toolchain/rattle.rev` pins, the SHA-256 of each patch in `toolchain/patches/` and the tree hash of each folder of `spec/solana` copied into it, as they are when it runs.
 
 - Parent: RQ-VER-012
 - Children: —
 - Hazards: HZ-7
-- Tests and proofs: —
+- Tests and proofs:
+  - toolchain/tests/copy-rattle.sh::a RATTLE_COPY that is no folder is refused
+  - toolchain/tests/copy-rattle.sh::a RATTLE_COPY with no manifest is refused
+  - toolchain/tests/copy-rattle.sh::a copy made before a patch was added is refused where the new patch's line stands
+  - toolchain/tests/copy-rattle.sh::a copy made before its library's source changed is refused at its manifest's line 3
+  - toolchain/tests/copy-rattle.sh::a copy made before its patch changed is refused at its manifest's line 2
+  - toolchain/tests/copy-rattle.sh::a copy of another commit than the one pinned now is refused at its manifest's line 1
+  - toolchain/tests/copy-rattle.sh::a copy whose manifest holds is mounted read only at /rattle, with no checkout
+  - toolchain/tests/copy-rattle.sh::a copy whose tree changed after it was made is refused at its manifest's line 4
+  - toolchain/tests/copy-rattle.sh::a folder of the copy runs at its place under /rattle
+  - toolchain/tests/copy-rattle.sh::a forged copy, whose manifest matches its own tree, is refused for the pin
+  - toolchain/tests/copy-rattle.sh::a manifest edited to name other inputs is refused
+  - toolchain/tests/copy-rattle.sh::a manifest with a line added is refused
+  - toolchain/tests/copy-rattle.sh::a manifest with a line missing is refused
+  - toolchain/tests/copy-rattle.sh::a platform that toolchain/copy.sha256 pins no copy for is refused
+  - toolchain/tests/copy-rattle.sh::a toolchain/copy.sha256 that pins a platform twice is refused
+  - toolchain/tests/copy-rattle.sh::with --mount-repository, the copy is mounted at /rattle and this repository at /repo
 - Commits:
   - bcb69b3850ac docs(assurance): require the patched copy of Rattle from ADR-0012
+  - e186601596d0 feat(toolchain): run antt on a patched copy while its pin holds
+  - dc154560d903 docs(assurance): trust the patched copy by its pin, and the signatures
 - Nonconformances: —
 
 ## Hazards
