@@ -26,7 +26,7 @@ When two goals conflict, the one higher in this list wins:
 
 ## 2. Architecture
 
-`docs/ARCHITECTURE.md` shows the folders, the dependency table, the six seams and the patterns we use. What it
+`docs/ARCHITECTURE.md` shows the folders, the dependency table, the seven seams and the patterns we use. What it
 states binds like this standard, and changes the same way: by an ADR that the owner has accepted.
 
 ### The shape

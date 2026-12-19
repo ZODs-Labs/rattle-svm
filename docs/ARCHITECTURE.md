@@ -96,7 +96,7 @@ as `README.md`, need no row. A tracked file in a folder with no row is refused, 
 
 ## The seams
 
-Six interfaces let lanes work in parallel. Each is a document with examples, at `docs/seams/<name>.md`, before any
+Seven interfaces let lanes work in parallel. Each is a document with examples, at `docs/seams/<name>.md`, before any
 code relies on it. A seam's document path and State change with the lane that writes its document, and freezing a
 seam is the Tech Lead's call. Once frozen, a seam changes only by an ADR that the owner has accepted, and every lane
 that uses it is told first.
@@ -109,6 +109,7 @@ that uses it is told first.
 | S4 Runtime routine ABI | `compiler/select` and `compiler/runtime` | `docs/seams/runtime-routines.md` | not yet written; ours (ADR-0004) |
 | S5 Trace format, one JSON object per line | built programs, the simulator, the reference run | `docs/seams/trace.md` | frozen |
 | S6 Program package | `programs/*` and every tool that reads them | `docs/seams/program-package.md` | not yet written |
+| S7 Case format, one conformance vector as AnTT data with claims about the model | `verify/vectors` and `theory/conformance` | `docs/seams/cases.md` | not yet written; ours (ADR-0010) |
 
 ## Patterns we use, and where
 

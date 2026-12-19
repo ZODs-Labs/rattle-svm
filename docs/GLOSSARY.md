@@ -20,6 +20,7 @@ and NASA, keep their usual meaning and are not listed.
 | Cache | The results of earlier AnTT checks, kept for reuse. `antt check` trusts it; a check with `--no-cache` uses none [5] |
 | Call table | The system-call table of a platform: for each system call's name, a row that says what memory it touches and which replies it may give |
 | Call to another program | A request by one program that the runtime run another. Solana's documents call it a cross-program invocation [2]. In our model it is the invoke event |
+| Case | One conformance vector written as AnTT data, with claims about our model on it, each decided by evaluation. Written afresh for each run and never kept, since it copies the vector's data. Seam S7 is their format |
 | Checker | The reviewer of a branch, who did not write it and reads it against the standard. This is peer review, not independent verification and validation |
 | Claim | A statement that something about a program, a proof or the compiler is true. Every public claim names its tier and is listed with its evidence |
 | Commit | A git commit. Its message follows the Commits section of the standard. Only git's word: the event at the end of a successful run is the finish event |
@@ -76,7 +77,7 @@ and NASA, keep their usual meaning and are not listed.
 | `Runner` | The port behind which `verify/` runs a built program |
 | Runtime routine | A small routine that compiled code calls for what one instruction can't do, such as 128-bit arithmetic or a call to another program. Seam S4 is their ABI |
 | sBPF | Solana's bytecode, which Solana's VM crate runs; that crate grew from a virtual machine for eBPF [7]. We target version 3 of the versions that `doc/bytecode.md` describes [7] |
-| Seam | One of six written interfaces that let lanes work in parallel. It changes only by ADR once frozen |
+| Seam | One of seven written interfaces that let lanes work in parallel. It changes only by ADR once frozen |
 | SIMD | A Solana Improvement Document: the form in which improvements to Solana are proposed and recorded, numbered as in SIMD-0001 [4]. Never short for vector instructions here |
 | Simulator | The program in `verify/` that runs a built `.so` on given accounts and prints its trace |
 | `.so` | The ELF file of a built program: a shared library, in the words of sBPF's documents [7] |
