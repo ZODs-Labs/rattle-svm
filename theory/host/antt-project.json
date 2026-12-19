@@ -14,7 +14,6 @@
     "RattleSpecs": "/rattle/rattle/logic/specs",
     "RattleStatements": "/rattle/rattle/logic/statements",
     "Solana": "../../spec/solana",
-    "SolanaTests": "../../spec/solana/tests",
     "native": "/rattle/antt/lib/native",
     "std": "/rattle/antt/lib"
   },

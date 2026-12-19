@@ -22,14 +22,13 @@ from Solana.Input use
     most_instruction_bytes, most_places, names_an_account, no_account, repeats_agree, same_bytes
 from Solana.Loader use
     Part, Places, PlacesAsSolana, Shape, bytes_shape, buffer_role, cut, data_role, first_input_id, in_piece,
-    input_statics, into_piece, kept, part_at, parts, parts_from, placed_at, placed_from, pointers_role, pointers_shape,
+    input_statics, into_piece, kept, part_at, parts, parts_from, placed_from, pointers_role, pointers_shape,
     shape_if_fits, statics_from, type_of, words_shape
 from Solana.Serialization use
     InputLayout, Pending, Piece, after_data, aligned_layout, buffer_length, buffer_piece, can_change, close_last,
     data_piece, ending, entry_bytes, gap_after_data, has_pointers, input_layout, input_start, le8, le_bytes, old_layout,
     pieces_of, repeat_bytes, skipped_after_data, to_eight, walk, walked, zeros
 from Solana.Target use solana
-from SolanaTests.Inputs use given
 from native.Bool use eqb, eqb-eq-true_iff, leb, leb-eq-true_iff, ltb
 from native.List use drop, get_or, length, length-append, lengths, take
 from std.Bool use Bool, cond, false, false≢true, true, ◌&&◌, ◌||◌
@@ -533,7 +532,6 @@ places_each declarations depth placement input held id floor ceiling (one ∷ re
 
 -- For every input that the loader may give, declarations on Solana in which types nest, placement as Agave's and memory
 -- whose blocks end by 2^34, as the program's own statics may, add_static's step places each static of the input.
--- Verifies RQ-PLAT-026.
 pub admits : (declarations : Declarations) (depth : ℕ) (input : Input) → may_give input ≡ true
     → (placement : Placement solana) → PlacesAsSolana input placement
     → (memory : Memory) → all (ends_by input_start) memory ≡ true
@@ -544,28 +542,3 @@ admits declarations depth input given placement at memory below =
     places_each declarations depth placement input (parts input) first_input_id input_start
       (input_start + span (pieces_of input)) (parts input) memory (omega) below
       (pieces_ascend (input_layout input) 0 input_start (pieces_of input) (omega)) at
-
--- ---- A witness
-
--- The address of the static `id` among `placed`, and 0 if it is none of them.
-abbrev lookup_place : List (StaticId × ℕ) → StaticId → ℕ
-lookup_place [] _ = 0
-lookup_place (here ∷ rest) id = cond (eqb here.0 id) here.1 (lookup_place rest id)
-
--- A placement that puts each static of the input where Agave does.
-abbrev placement_for : Input → Placement solana
-placement_for input = record {
-  of_static = lookup_place (placed_at input);
-  of_nans = λ _. 0;
-  of_function = λ _ _. (1, omega);
-  of_table = λ _ _. (1, omega);
-}
-
--- The assumptions can all hold: an input that the loader gives, a placement as Agave's, and no memory before it.
--- Verifies RQ-PLAT-026.
-places_a_given_input : PlacesAsSolana given (placement_for given)
-places_a_given_input = grind_qf
-
--- Verifies RQ-PLAT-026.
-no_memory_ends_by_2_to_the_34 : all (ends_by input_start) [] ≡ true
-no_memory_ends_by_2_to_the_34 = refl

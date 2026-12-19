@@ -9,7 +9,9 @@
     "RattleGuarantees": "/rattle/rattle/logic/guarantees",
     "RattleIntegers": "/rattle/rattle/logic/semantics/integers",
     "RattleLanguage": "/rattle/rattle/logic/semantics/language",
+    "RattleMachine": "/rattle/rattle/logic/semantics/machine",
     "RattleMachineTests": "/rattle/rattle/logic/semantics/machine/tests",
+    "RattleMemory": "/rattle/rattle/logic/semantics/memory",
     "RattleOwnership": "/rattle/rattle/logic/ownership",
     "RattleSep": "/rattle/rattle/logic/sep",
     "RattleSolanaSignatures": "/rattle/rattle/logic/solana/signatures",
@@ -19,6 +21,7 @@
     "RattleTypes": "/rattle/rattle/logic/types",
     "Solana": "../../../spec/solana",
     "SolanaHost": "..",
+    "SolanaTests": "../../../spec/solana/tests",
     "native": "/rattle/antt/lib/native",
     "std": "/rattle/antt/lib"
   },

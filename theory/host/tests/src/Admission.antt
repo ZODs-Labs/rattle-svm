@@ -1,0 +1,52 @@
+-- The admission proof, and that its assumptions can all hold: an input that the loader gives, a placement that puts
+-- each static of the input where Agave does, and no memory before them.
+
+from Prim.Native.Nat use ℕ
+from RattleLanguage.Options use all
+from RattleLanguage.Syntax use StaticId
+from RattleLanguage.Types use Declarations
+from RattleMachine.Statics use Placement
+from RattleMemory.Memory use Memory
+from RattleMemory.Result use done
+from Solana.Input use Input, may_give
+from Solana.Loader use PlacesAsSolana, input_statics, placed_at
+from Solana.Serialization use input_start
+from Solana.Target use solana
+from SolanaHost.Admission use admits, ends_by, on_solana, place_statics
+from SolanaTests.Inputs use given
+from native.Bool use eqb
+from std.Bool use cond, true
+from std.List use List, [], ◌∷◌
+from std.Path use refl, ◌≡◌
+
+-- The address of the static `id` among `placed`, and 0 if it is none of them.
+abbrev lookup_place : List (StaticId × ℕ) → StaticId → ℕ
+lookup_place [] _ = 0
+lookup_place (here ∷ rest) id = cond (eqb here.0 id) here.1 (lookup_place rest id)
+
+-- A placement that puts each static of the input where Agave does.
+abbrev placement_for : Input → Placement solana
+placement_for input = record {
+  of_static = lookup_place (placed_at input);
+  of_nans = λ _. 0;
+  of_function = λ _ _. (1, omega);
+  of_table = λ _ _. (1, omega);
+}
+
+-- Verifies RQ-PLAT-026.
+places_a_given_input : PlacesAsSolana given (placement_for given)
+places_a_given_input = grind_qf
+
+-- Verifies RQ-PLAT-026.
+no_memory_ends_by_2_to_the_34 : all (ends_by input_start) [] ≡ true
+no_memory_ends_by_2_to_the_34 = refl
+
+-- For every input that the loader may give, declarations on Solana in which types nest, placement as Agave's and memory
+-- whose blocks end by 2^34, add_static's step places each static of the input, as `admits` proves.
+-- Verifies RQ-PLAT-026.
+admits_each_input : (declarations : Declarations) (depth : ℕ) (input : Input) → may_give input ≡ true
+    → (placement : Placement solana) → PlacesAsSolana input placement
+    → (memory : Memory) → all (ends_by input_start) memory ≡ true
+    → (after : Memory)
+      × (place_statics (on_solana declarations depth) placement (input_statics input) memory ≡ done after)
+admits_each_input = admits
