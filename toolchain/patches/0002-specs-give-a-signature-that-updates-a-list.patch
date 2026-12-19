@@ -1,0 +1,157 @@
+Rattle's specs give each system call a signature from a closed set, and none sends and fills a list of buffers after
+other parameters, as Solana's invoke does: it sends the metas, the instruction data, the seeds and the layout, then
+sends and fills each static that a reply may fill (ADR-0014). This patch adds that shape, updates_list, to
+CallSignature in logic/specs/src/SystemCalls.antt: its parameters; passes, false, since its LoadsList clause gives its
+footprint; list_tail, the list's start and length after the parameters' operands; with_list, the parameters' footprint
+with each buffer of the list sent and filled, after their count and sizes; its LoadsList clause, in which the row loads
+the list that those two operands give, of at most 1,024 buffers apart from it; its IsAnswer clauses, as returns_number
+of its parameters' buffers, below the limit if one is given; and is_an_exit. Each function that matches on every
+shape gains its clause: loads_nothing in logic/sep/src/Operations/SystemCalls.antt, where the shape always fills, so
+it never passes, and with_test in logic/linux/host/src/Proofs.antt.
+
+Changed by rattle-svm (ADR-0014), under the Apache License 2.0. What rattle-svm distributes is this patch,
+and this header states the change, which meets section 4(b) for it. The patched tree that toolchain/copy-rattle
+makes, and anything built from it, are not distributed; a copy that ever is must carry, in each file that a
+patch changes, a notice that says it was changed.
+---
+diff --git a/rattle/logic/specs/src/SystemCalls.antt b/rattle/logic/specs/src/SystemCalls.antt
+--- a/rattle/logic/specs/src/SystemCalls.antt
++++ b/rattle/logic/specs/src/SystemCalls.antt
+@@ -77,6 +77,9 @@
+   takes_attribute : (fills : Bool) → CallSignature
+   -- It takes a status and stops the program.
+   stops_program : CallSignature
++  -- It takes its parameters' operands, then a list of buffers and its length, and sends and fills each buffer of the
++  -- list. It answers as `returns_number` does, of its parameters' buffers.
++  updates_list : List Parameter → (may_pass : (argument : ℕ → ℕ) → Bool) (limit : Option ℕ) → CallSignature
+ 
+ abbrev pub returns_count : List Parameter → CallSignature
+ returns_count parameters = returns_number parameters (λ _. true) none
+@@ -124,6 +127,7 @@
+ parameters_of (takes_header _ _) = []
+ parameters_of (takes_attribute _) = [ sends_string, sends_string ]  -- only for `HasForms`
+ parameters_of stops_program = [ takes_u8 ]
++parameters_of (updates_list parameters _ _) = parameters
+ 
+ -- A platform may check even an empty buffer's address, so that has to be 1. Only `sending` and
+ -- `filling` may be empty. One that may be null is passed as `sending_none`, `filling_none` or
+@@ -275,6 +279,7 @@
+ passes (takes_header _ _) _ = false
+ passes (takes_attribute _) _ = false
+ passes stops_program _ = true
++passes (updates_list _ _ _) _ = false  -- `LoadsList` gives its footprint instead
+ 
+ abbrev pub is_a_size : Parameter → Bool
+ is_a_size (updates_size _) = true
+@@ -480,6 +485,18 @@
+ }
+ 
+ -- ---- What a call loads
++
++-- The list's start and its length, after the parameters' operands.
++abbrev pub list_tail : Target → (start : Pointer) (count : ℕ) → List Value
++list_tail target start count = [ ptr start, size_operand target count ]
++
++-- The parameters' footprint, with each of the list's buffers sent and filled, after their count and sizes.
++abbrev pub with_list : Footprint → List Buffer → Footprint
++with_list it buffers = record it {
++  arguments = it.arguments ++ (length buffers ∷ map (λ (b : Buffer). b.size) buffers);
++  sent = it.sent ++ buffers;
++  filled = it.filled ++ buffers;
++}
+ 
+ -- Only the `RWF_` flags that Linux 6.18 has. A write at an offset of -1 needs some flag.
+ abbrev pub AreOptions : (fills : Bool) → Position → (offset flags : ℕ) → Type 0
+@@ -530,6 +547,21 @@
+       (row.header operands ≡ record { start = start; size = word_bytes target + 8 })
+       × ((row.list header operands).size ≡ 0)
+       × ((list : Bytes) → row.footprint header list operands ≡ some (attribute_footprint fills it))
++LoadsList target row (updates_list parameters may_pass _) =
++    (arguments : List Argument) (start : Pointer) (buffers : List Buffer)
++    → map parameter_of arguments ≡ parameters
++    → MayLend arguments
++    → may_pass (λ index. get_or (footprint_of arguments).arguments index 0) ≡ true
++    → let operands = operands_of target arguments ++ list_tail target start (length buffers) in
++      let list = list_at target start (length buffers) in
++      ((row.header operands).size ≡ 0)
++      × ((header : Bytes)
++          → (row.list header operands ≡ list)
++            × ((bytes : Bytes)
++                → IsList target buffers bytes
++                → length buffers ≤ 1024
++                → AreApart list buffers
++                → row.footprint header bytes operands ≡ some (with_list (footprint_of arguments) buffers)))
+ LoadsList _ row _ =
+     (header : Bytes) (operands : List Value)
+     → ((row.header operands).size ≡ 0) × ((row.list header operands).size ≡ 0)
+@@ -613,6 +645,10 @@
+     count ≤ cond fills (length (get_or call.received 0 [])) 0
+ IsAnswer (takes_attribute _) _ (negsuc error) = error < 4095
+ IsAnswer stops_program _ _ = Unit {0}
++IsAnswer (updates_list parameters _ none) call (pos count) = FitsBuffers call count parameters
++IsAnswer (updates_list parameters _ (some limit)) call (pos count) =
++    count < limit × FitsBuffers call count parameters
++IsAnswer (updates_list _ _ _) _ (negsuc error) = error < 4095
+ 
+ abbrev pub is_an_exit : CallSignature → Bool
+ is_an_exit (returns_number _ _ _) = false
+@@ -621,6 +657,7 @@
+ is_an_exit (takes_header _ _) = false
+ is_an_exit (takes_attribute _) = false
+ is_an_exit stops_program = true
++is_an_exit (updates_list _ _ _) = false
+ 
+ pub record HasCallAs (reports : Bool) (target : Target) (table : String → Option SystemCall)
+     (name : String) (signature : CallSignature) : Type 0 where
+diff --git a/rattle/logic/sep/src/Operations/SystemCalls.antt b/rattle/logic/sep/src/Operations/SystemCalls.antt
+--- a/rattle/logic/sep/src/Operations/SystemCalls.antt
++++ b/rattle/logic/sep/src/Operations/SystemCalls.antt
+@@ -44,8 +44,8 @@
+ from RattleSpecs.Proofs.SepTriple {𝓁} use strengthen, weaken
+ from RattleSpecs.SystemCalls use
+     Argument, CallSignature, HasCallAs, LoadsList, MayLend, footprint_of, is_defined, operands_of,
+-    parameter_of, parameters_of, stops_program, takes_attribute, takes_buffers, takes_header,
+-    with_u8
++    keeps_apart, parameter_of, parameters_of, stops_program, takes_attribute, takes_buffers,
++    takes_header, updates_list, with_u8
+ from RattleTrees.Tree use trigger, ◌⊕◌
+ from RattleTriples.Fold use Allows, Fold, counts_as, may_deadlock
+ from RattleTriples.Memory {𝓁} use Granted, Machine, Protocol, obligations, trace
+@@ -55,7 +55,7 @@
+ from RattleTriples.State {𝓁} use machine_state
+ from RattleTriples.State.Trace {𝓁} use log_state, trace_state
+ from RattleTriples.Triple {𝓁} use Triple
+-from std.Bool use Bool, cond, false, not, true
++from std.Bool use Bool, and-false, cond, false, false≢true, not, true
+ from std.List use List, [], map, ◌++◌, ◌∷◌
+ from std.Logic use inl
+ from std.Option use Option, none, some
+@@ -84,6 +84,8 @@
+ loads_nothing _ _ (takes_buffers _ _) _ passed _ = absurd (cc only passed)
+ loads_nothing _ _ (takes_header _ _) _ passed _ = absurd (cc only passed)
+ loads_nothing _ _ (takes_attribute _) _ passed _ = absurd (cc only passed)
++loads_nothing _ _ (updates_list parameters _ _) it passed _ =
++    absurd (false≢true (sym (and-false (keeps_apart parameters it.filled)) ∙ passed))
+ loads_nothing _ _ _ _ _ loads = loads
+ 
+ -- Why a function may make a call.
+diff --git a/rattle/logic/linux/host/src/Proofs.antt b/rattle/logic/linux/host/src/Proofs.antt
+--- a/rattle/logic/linux/host/src/Proofs.antt
++++ b/rattle/logic/linux/host/src/Proofs.antt
+@@ -50,7 +50,7 @@
+     operands_of, parameter_of, past_first, previous_u32, returns_count, returns_number,
+     returns_word, sending, sending_items, sending_none, sending_queued, sending_string, sends_bytes,
+     sends_items, sends_queued, sends_string, starting_as, starts_as, stops_program, takes_attribute,
+-    takes_buffers, takes_header, takes_u8, updates_entries, updates_room, updates_size,
++    takes_buffers, takes_header, takes_u8, updates_entries, updates_list, updates_room, updates_size,
+     updates_struct, updating_entries, updating_none, updating_room, updating_size, updating_struct,
+     with_flags, with_u32, with_u8, with_usize
+ from RattleSpecs.ThisTarget use targeting
+@@ -713,6 +713,7 @@
+ with_test (takes_header fills _) test = takes_header fills test
+ with_test (takes_attribute fills) _ = takes_attribute fills
+ with_test stops_program _ = stops_program
++with_test (updates_list parameters _ limit) test = updates_list parameters test limit
+ 
+ abbrev shapes_of : List Entry → List Shaped
+ shapes_of [] = []
