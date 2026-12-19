@@ -31,8 +31,8 @@ pub struct Entry {
 /// A serialization vector that the reader read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Vector {
-    stem: String,
-    case: Case,
+    pub(crate) stem: String,
+    pub(crate) case: Case,
 }
 
 impl Vector {
