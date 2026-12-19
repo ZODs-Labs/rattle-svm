@@ -5,7 +5,7 @@
 # Solana programs you can prove
 
 <p>
-  <img alt="Status: design stage" src="https://img.shields.io/badge/status-design_stage-34d399?style=flat-square&labelColor=060d14">
+  <img alt="Status: building the Solana model" src="https://img.shields.io/badge/status-building_the_Solana_model-34d399?style=flat-square&labelColor=060d14">
   <img alt="Source language: Rattle" src="https://img.shields.io/badge/language-Rattle-42c8ff?style=flat-square&labelColor=060d14">
   <img alt="Target: Solana sBPF v3" src="https://img.shields.io/badge/target-Solana_sBPF_v3-42c8ff?style=flat-square&labelColor=060d14">
   <a href="https://www.zods.pro"><img alt="By ZODs Labs" src="https://img.shields.io/badge/by-ZODs_Labs-42c8ff?style=flat-square&labelColor=060d14"></a>
@@ -16,9 +16,10 @@ Rust-like language, to Solana programs. You write the program and state what it 
 build passes only when that is proved.
 
 > [!IMPORTANT]
-> **There is nothing to install yet.** The project is at the design stage. This page describes what we
-> are building, and the [roadmap](#roadmap) shows where it stands. Star or watch the repository to
-> follow along.
+> **There is nothing to install yet.** There is no compiler. The project is building its model of
+> Solana in Rattle's proof language, and testing that model against what real validators do.
+> [Where it stands](#where-it-stands) says what exists today, and the [roadmap](#roadmap) what comes
+> next. Star or watch the repository to follow along.
 
 ## Why
 
@@ -94,13 +95,34 @@ Some mistakes shouldn't need a proof at all. Using an account after another prog
 without reading it again, is meant to be a compile error.
 
 **What a proof can't do:** stop a price from falling, stop one person from using many wallets, or protect
-you from a program whose owner can still replace its code.
+you from a program whose owner can still replace its code. Nor does it promise that a program never fails
+on Solana: a run can still use up its compute budget, and a write to account data the program doesn't own
+fails there, which the account library is meant never to make.
+
+## Where it stands
+
+Milestone 0 set up the repository: its rules, its checks, and a simulator to run programs in. Milestone 1
+is under way. It states Solana as a Rattle platform and tests that statement against real validators.
+*Tested* below means checked on concrete cases. *Proved* means a machine-checked proof against our model
+of Solana, not yet against the deployed bytes.
+
+| Part | Today | How far it is shown |
+|---|---|---|
+| Solana's target: 64-bit, little-endian, no threads, 128-bit integers aligned to 8 | Written in AnTT, each value with its source in Agave, sBPF or Solana's Rust | Tested |
+| The loader: which inputs a validator may give a program, and how Agave lays them out | Checked against all 1,000 serialization cases of [Firedancer's conformance suite](https://github.com/firedancer-io/test-vectors), at a pinned commit. Every input is allowed, and every buffer hash, memory region, field address and account's data matches | Tested |
+| Where each part of the input lies in memory | Rattle accepts the placement that Agave uses, for every input the loader allows | Proved |
+| The system calls: log, invoke, return data, finish, exit and report | Each is a row of Rattle's table of system calls, with its source. Each signature a program declares fits its row | Proved that the signatures fit. The rows are not yet tested against validators |
+| Solana's system calls inside Rattle | Two small numbered patches, applied to a pinned copy of Rattle and checked by hash | Tested |
+| The compiler, the account library and example programs | Not started. A first proved program, a counter, is in progress | Not yet |
+
+Every statement here has its evidence listed in [docs/assurance/CLAIMS.md](docs/assurance/CLAIMS.md).
 
 ## Roadmap
 
 - [x] Study Rattle and the existing work on Solana
-- [x] Design
-- [ ] Solana as a Rattle platform: accounts, system calls, results
+- [x] Design the platform model and how it is checked
+- [ ] Solana as a Rattle platform: accounts, system calls, results. In progress: the target, the loader
+      and the system calls are written, and the loader matches all 1,000 recorded serialization cases
 - [ ] First programs running in a local simulator
 - [ ] Account library, 128-bit math and token transfers
 - [ ] A token pool with its rules proved
@@ -110,7 +132,7 @@ you from a program whose owner can still replace its code.
 
 ## Start here
 
-Until there is code to run, these are the best places to learn the ideas:
+Until there is a compiler to run, these are the best places to learn the ideas:
 
 | Read | For |
 |---|---|
@@ -118,6 +140,8 @@ Until there is code to run, these are the best places to learn the ideas:
 | [AnTT's primer](https://github.com/anthropics/rattle/blob/main/antt/docs/primer.md) | The language that contracts are written in |
 | [Rattle's threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md) | What a Rattle proof does and doesn't promise |
 | [Solana's program docs](https://solana.com/docs/core/programs) | Accounts, instructions and calls between programs |
+| [Our architecture](docs/ARCHITECTURE.md) and [decisions](docs/adr/) | How rattle-svm is built, and why |
+| [Our standard](docs/STANDARD.md) and [claims](docs/assurance/CLAIMS.md) | How every claim here is tiered and backed by evidence |
 
 Ideas and questions are welcome in [issues](https://github.com/ZODs-Labs/rattle-svm/issues).
 
@@ -140,8 +164,9 @@ It was also designed with AI models helping to write proofs, and the checker doe
 
 Built by [ZODs Labs](https://www.zods.pro) on the work of others: Anthropic's
 [Rattle](https://github.com/anthropics/rattle), Anatoly Yakovenko's
-[lean-svm](https://github.com/aeyakovenko/lean-svm), and the Solana developers behind
-[sBPF](https://github.com/anza-xyz/sbpf).
+[lean-svm](https://github.com/aeyakovenko/lean-svm), the Solana developers behind
+[sBPF](https://github.com/anza-xyz/sbpf), and the Firedancer team's
+[conformance test vectors](https://github.com/firedancer-io/test-vectors).
 
 This is an independent project. It is not affiliated with or endorsed by Anthropic or the Solana
 Foundation.
