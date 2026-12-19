@@ -7,7 +7,8 @@ from RattleDescriptions.Use {𝓁} use of_the_host
 from RattleGenerated.Linking {𝓁} use system_call_uses
 from RattleGenerated.Prelude.CallNames use IsKnownCall
 from RattleSolanaSignatures.Signatures use
-    exit_signature, finish_signature, get_return_signature, log_signature, report_signature, set_return_signature
+    exit_signature, finish_signature, get_return_signature, invoke_signature, log_signature, report_signature,
+    set_return_signature
 from std.List use [], ◌∷◌
 from std.Path use refl, ◌≡◌
 
@@ -49,10 +50,10 @@ report_has_rattles_signature = refl
 exit_is_a_known_call : IsKnownCall "exit"
 exit_is_a_known_call = tt
 
--- `invoke` has a row and no signature, so a function that calls it assumes nothing, and has no proof.
 -- Verifies RQ-PLAT-027.
-invoke_has_no_signature : system_call_uses "invoke" ≡ []
-invoke_has_no_signature = refl
+invoke_has_solanas_signature : system_call_uses "invoke"
+    ≡ [ makes_system_call "invoke" invoke_signature, of_the_host 6 SupportsSystemCalls ]
+invoke_has_solanas_signature = refl
 
 -- Linux's `write` has no signature on Solana, so a function that calls it assumes nothing, and has no proof.
 -- Verifies RQ-PLAT-027.

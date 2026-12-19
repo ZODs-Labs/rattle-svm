@@ -1,6 +1,6 @@
 -- The signature a crate on Solana assumes of each system call it may make, by name: one for each row of Solana's table
--- in spec/solana but `invoke`, which no signature of Rattle's fits (spec/solana/README.md, The signatures). A name with
--- none is no call a crate can make here. Each must fit its row, as Rattle's `HasCallAs` states it.
+-- in spec/solana, `invoke`'s in the shape that patch 0002 adds (ADR-0014). A name with none is no call a crate can make
+-- here. Each must fit its row, as Rattle's `HasCallAs` states it; theory/fits proves that each does.
 
 -- `look_up` is a copy of two lines of Rattle's rattle/logic/linux/signatures/src/Signatures.antt, lines 203 and 204:
 -- the generated logic imports it from here, and importing Linux's would make this library mount Linux's.
@@ -11,7 +11,7 @@ from RattleGuarantees.Calls use is_named
 from RattleLanguage.Options use bind, find
 from RattleSpecs.SystemCalls use
     CallSignature, at_cursor, fills_bytes, fills_struct, returns_count, returns_number, returns_word, sends_bytes,
-    starts_as, stops_program, takes_buffers
+    starts_as, stops_program, takes_buffers, takes_u32, updates_list
 from native.Bool use leb
 from native.List use get_or, length
 from std.Bool use Bool, false, true
@@ -59,11 +59,18 @@ get_return_signature = returns_word [ fills_bytes, fills_struct 32 ] (λ _. true
 abbrev pub exit_signature : CallSignature
 exit_signature = stops_program
 
+-- The callee's place, then the metas, the instruction data, the seeds and the layout, sent; then the layout's list of
+-- the statics that a reply may fill, each sent and filled. The answer is below 1. The row accepts every request, and
+-- allows no success to one that Agave refuses, so the signature has no test of what is sent.
+abbrev pub invoke_signature : CallSignature
+invoke_signature =
+    updates_list [ takes_u32, sends_bytes, sends_bytes, sends_bytes, sends_bytes ] (λ _. true) (some 1)
+
 abbrev pub signatures : List (String × CallSignature)
 signatures =
     [ ("report", report_signature), ("log", log_signature), ("finish", finish_signature),
       ("set_return_data", set_return_signature), ("get_return_data", get_return_signature),
-      ("exit", exit_signature) ]
+      ("invoke", invoke_signature), ("exit", exit_signature) ]
 
 abbrev pub signature_of : (name : String) → Option CallSignature
 signature_of name = look_up signatures name
