@@ -32,6 +32,7 @@ spec/            TRUSTED   AnTT. What we believe, and nothing else
   solana/                  target, loader, events, call table, the vocabulary of guarantees
   machine/                 sBPF v3: the instruction table as data, decoding, one step of execution
 theory/          CHECKED   AnTT. Lemmas about spec/, witnesses, the theorem that a rule holds across transactions
+  conformance/             the harness that judges the model on each case of seam S7 (ADR-0010)
 compiler/
   words/                   MIR to words: Rattle's bootstrap backend, changed as little as possible
   isa/                     encode and print, read from the table in spec/machine

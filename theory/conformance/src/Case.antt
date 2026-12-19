@@ -1,0 +1,56 @@
+-- What a case of seam S7 holds (docs/seams/cases.md, The harness's types): one serialization vector's input and what
+-- it records, field for field as the seam fixes them.
+
+from Prim.Native.Nat use ℕ
+from std.Bool use Bool
+from std.List use List
+
+-- An account of the transaction: its key, balance, whether it holds a program, its owner's key and its data.
+pub record Account : Type 0 where
+  pub address : List ℕ
+  pub lamports : ℕ
+  pub is_executable : Bool
+  pub owner : List ℕ
+  pub data_bytes : List ℕ
+
+-- A place of the instruction: the account it names, counted from 0, and the flags that the instruction gives it.
+pub record InstructionAccount : Type 0 where
+  pub account_index : ℕ
+  pub is_signer : Bool
+  pub is_writable : Bool
+
+-- An input region that a vector records: where it starts in the VM, its length, and whether the program may write it.
+pub record Region : Type 0 where
+  pub vm_address : ℕ
+  pub size_bytes : ℕ
+  pub is_writable : Bool
+
+-- Where a vector records a place's fields in the VM, and the data's length when it was serialized.
+pub record AccountAddresses : Type 0 where
+  pub key_address : ℕ
+  pub owner_address : ℕ
+  pub lamports_address : ℕ
+  pub data_address : ℕ
+  pub original_data_bytes : ℕ
+
+-- What a serialized input looks like: the XXH64 of its buffer, its regions, each place's field addresses, and for
+-- each place the bytes that its data region must hold.
+pub record Layout : Type 0 where
+  pub buffer_xxh64 : ℕ
+  pub regions : List Region
+  pub account_addresses : List AccountAddresses
+  pub data_region_bytes : List (List ℕ)
+
+-- What the vector expects: that serialization fails, or the layout that it records.
+pub data Expected : Type 0 where
+  fails : Expected
+  serialized : Layout → Expected
+
+-- One vector: the instruction's input, as the vector holds it, and what it expects.
+pub record Case : Type 0 where
+  pub program_id : List ℕ
+  pub accounts : List Account
+  pub instruction_accounts : List InstructionAccount
+  pub instruction_data : List ℕ
+  pub has_account_pointers : Bool
+  pub expected : Expected

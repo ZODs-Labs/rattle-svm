@@ -1,0 +1,10 @@
+{
+  "name": "Conformance",
+  "mounts": {
+    "RattleTypeCheck": "/rattle/rattle/logic/guarantees/typecheck",
+    "Solana": "../../spec/solana",
+    "native": "/rattle/antt/lib/native",
+    "std": "/rattle/antt/lib"
+  },
+  "native-extensions": ["nat", "char", "string"]
+}

@@ -42,3 +42,6 @@ spec/solana/signatures/tests/antt-project.json string
 spec/solana/signatures/src/Lib.antt nat
 spec/solana/signatures/src/Lib.antt char
 spec/solana/signatures/src/Lib.antt string
+theory/conformance/antt-project.json nat
+theory/conformance/antt-project.json char
+theory/conformance/antt-project.json string
