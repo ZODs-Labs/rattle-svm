@@ -1,0 +1,12 @@
+-- What Rattle's `IsVerified` takes as the limits of a build for Solana, in the form of Rattle's `CompilationConfig`
+-- (rattle/logic/semantics/language/src/Limits.antt). Its value's source is in spec/solana/README.md.
+
+from RattleLanguage.Limits use CompilationConfig
+
+-- The limits that `IsVerified` takes for a program on Solana.
+abbrev pub solana_limits : CompilationConfig
+solana_limits = record {
+  -- No fact of Solana's fixes how deeply types nest. This is the default of Rattle's compiler, which every crate of a
+  -- program shares, and a guarantee holds for it and any larger depth (rattle/docs/REFERENCE.md, line 448).
+  max_type_depth = 128;
+}
