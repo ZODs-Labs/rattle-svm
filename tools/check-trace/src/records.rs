@@ -1,9 +1,8 @@
 //! The four assurance records, each read from its table into typed rows.
 
 use check::ids::{Id, IdKind, ListError, parse_list};
+use check::tables::{Row, read_rows};
 use check::{Finding, LineNumber, Location};
-
-use crate::tables::{Row, read_rows};
 
 /// Where each record lives, from the repository's root.
 pub const REQUIREMENTS_PATH: &str = "docs/assurance/REQUIREMENTS.md";

@@ -14,7 +14,6 @@ mod citations;
 mod crates;
 mod judge;
 mod records;
-mod tables;
 mod trace;
 
 use check::{CannotRun, Finding, Location};

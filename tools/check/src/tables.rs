@@ -1,6 +1,6 @@
 //! The Markdown tables of the assurance records, read row by row with their line numbers.
 
-use check::{Finding, LineNumber, Location};
+use crate::{Finding, LineNumber, Location};
 
 /// A row of a table: its line in the file and its cells, trimmed.
 #[derive(Clone, Debug, PartialEq, Eq)]
