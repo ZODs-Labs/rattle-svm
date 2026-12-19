@@ -117,7 +117,7 @@ The backend shall compile every program so that a run that reaches sBPF's frame 
 `spec/solana/` shall give Rattle's `IsVerified` a target, limits, a system-call table and a loader for Solana, and AnTT shall check them with no axiom and no hole.
 
 - Parent: —
-- Children: RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-007, RQ-PLAT-012, RQ-PLAT-014, RQ-PLAT-019, RQ-PLAT-020, RQ-PLAT-021, RQ-PLAT-022, RQ-PLAT-031, RQ-PLAT-036
+- Children: RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-007, RQ-PLAT-012, RQ-PLAT-014, RQ-PLAT-019, RQ-PLAT-020, RQ-PLAT-021, RQ-PLAT-022, RQ-PLAT-031, RQ-PLAT-036, RQ-PLAT-038, RQ-PLAT-039
 - Hazards: HZ-2
 - Tests and proofs:
   - spec/solana/tests/src/Statics.antt::loads_the_layout
@@ -131,7 +131,7 @@ The backend shall compile every program so that a run that reaches sBPF's frame 
   - 59ea4c1d88c5 spec(solana): give IsVerified Solana's limits
   - 6e4e7e56a465 test(solana): pin the depth that Solana's limits let types nest
   - c1bf0892e933 docs(solana): source the limits and name what IsVerified leaves out
-  - aa6f051ab460 theory(host): give Rattle's statements route a host for Solana
+  - 4c34e27421d8 theory(host): give Rattle's statements route a host for Solana
 - Nonconformances: —
 
 ### RQ-PLAT-002
@@ -454,8 +454,8 @@ Each system call that a crate may declare shall be proved to fit its row of the 
   - 3a6c5f07e680 build(patches): add a signature shape that sends and fills a list
   - 5ae80b478966 proof(fits): prove each of Solana's signatures fits its row
   - 73ff0dd967a9 docs(solana): describe the fillable list, invoke's list and signature
-  - aa6f051ab460 theory(host): give Rattle's statements route a host for Solana
-  - 4b4f9871e1db test(host): verify two programs on Solana through the host
+  - 4c34e27421d8 theory(host): give Rattle's statements route a host for Solana
+  - fdb8b1173b54 test(host): verify two programs on Solana through the host
 - Nonconformances: —
 
 ### RQ-PLAT-018
@@ -548,9 +548,9 @@ The Solana target shall meet every condition that Rattle's logic asks of a targe
   - theory/host/tests/src/Facts.antt::gives_these_facts
 - Commits:
   - d698f29679e1 docs(assurance): require each value of the Solana target
-  - 36822538814c spec(solana): prove once what Rattle's logic asks of Solana's target
-  - aa6f051ab460 theory(host): give Rattle's statements route a host for Solana
-  - 4b4f9871e1db test(host): verify two programs on Solana through the host
+  - 8f6dea9af787 spec(solana): prove once what Rattle's logic asks of Solana's target
+  - 4c34e27421d8 theory(host): give Rattle's statements route a host for Solana
+  - fdb8b1173b54 test(host): verify two programs on Solana through the host
 - Nonconformances: —
 
 ### RQ-PLAT-023
@@ -682,7 +682,7 @@ The Solana loader shall allow an input at each bound that Agave v4.5.0 checks: 1
 
 ### RQ-PLAT-029
 
-It shall be proved that Rattle's initial memory starts for every input that the Solana loader allows: the rest of `add_static`'s checks, the program's own statics ending by 2^34, the layout static's place, and the registers at entry.
+It shall be proved that Rattle's initial memory starts for every input that the Solana loader allows: the rest of `add_static`'s checks, the program's own statics ending by 2^34, the layout static's place, and the registers at entry. This includes `InputsLoad`, which every guarantee through `theory/host` takes as a premise: that some input the loader allows starts any program that fits, and that every input that starts it loads wherever its statics are placed.
 
 - Parent: RQ-PLAT-026
 - Children: —
@@ -690,6 +690,7 @@ It shall be proved that Rattle's initial memory starts for every input that the 
 - Tests and proofs: —
 - Commits:
   - 1f743e3d1ac4 docs(assurance): require the loader's bounds, flags and placement
+  - dfdb3f7188bf docs(assurance): require the host, and state what it still assumes
 - Nonconformances: —
 
 ### RQ-PLAT-030
@@ -842,6 +843,39 @@ The Solana loader's layout shall hold the program's own key and the start and si
   - spec/solana/tests/src/Layouts.antt::reaches_the_instruction_data
 - Commits:
   - 2b68a0158eaa docs(assurance): require the layout to give the program its key and data
+- Nonconformances: —
+
+### RQ-PLAT-038
+
+`theory/host` shall give Rattle's statements route a known host for Solana's target, limits, system-call table and loader, whose call facts are the fits of `theory/fits`, which assumes nothing beyond `InputsLoad`, and which admits exactly the programs with 8-byte words, no static whose id is among the input's, and room beside the smallest input.
+
+- Parent: RQ-PLAT-001
+- Children: —
+- Hazards: HZ-2, HZ-3
+- Tests and proofs:
+  - theory/host/tests/src/Facts.antt::fits_only_8_byte_words
+  - theory/host/tests/src/Facts.antt::fits_only_ids_apart
+  - theory/host/tests/src/Facts.antt::fits_only_with_room
+  - theory/host/tests/src/Facts.antt::launches_with_the_model
+  - theory/host/tests/src/Witness.antt::exits_is_verified
+  - theory/host/tests/src/Witness.antt::reads_is_verified
+- Commits:
+  - dfdb3f7188bf docs(assurance): require the host, and state what it still assumes
+- Nonconformances: —
+
+### RQ-PLAT-039
+
+`spec/solana` shall give the model of an input that `main`'s claim reads, from which the input reads back whole.
+
+- Parent: RQ-PLAT-001
+- Children: —
+- Hazards: HZ-2, HZ-6
+- Tests and proofs:
+  - spec/solana/tests/src/Model.antt::reads_back_a_bare_input
+  - spec/solana/tests/src/Model.antt::reads_back_a_given_input
+  - theory/host/tests/src/Facts.antt::reads_the_smallest_back
+- Commits:
+  - dfdb3f7188bf docs(assurance): require the host, and state what it still assumes
 - Nonconformances: —
 
 ### RQ-VER-001
@@ -2335,13 +2369,13 @@ Compiled code does something its source does not, and funds move
 
 A guarantee is true of our model and false of Solana
 
-- Requirements: RQ-COMP-008, RQ-COMP-009, RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-PLAT-026, RQ-PLAT-027, RQ-PLAT-028, RQ-PLAT-030, RQ-PLAT-031, RQ-PLAT-032, RQ-PLAT-033, RQ-PLAT-036, RQ-PLAT-037, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-058, RQ-VER-060, RQ-VER-063
+- Requirements: RQ-COMP-008, RQ-COMP-009, RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-PLAT-026, RQ-PLAT-027, RQ-PLAT-028, RQ-PLAT-030, RQ-PLAT-031, RQ-PLAT-032, RQ-PLAT-033, RQ-PLAT-036, RQ-PLAT-037, RQ-PLAT-038, RQ-PLAT-039, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-058, RQ-VER-060, RQ-VER-063
 
 ### HZ-3
 
 A guarantee is true only because its assumptions can never hold
 
-- Requirements: RQ-PLAT-006, RQ-PLAT-014, RQ-PLAT-015, RQ-PLAT-026, RQ-PLAT-029, RQ-PLAT-034, RQ-PLAT-035, RQ-VER-048
+- Requirements: RQ-PLAT-006, RQ-PLAT-014, RQ-PLAT-015, RQ-PLAT-026, RQ-PLAT-029, RQ-PLAT-034, RQ-PLAT-035, RQ-PLAT-038, RQ-VER-048
 
 ### HZ-4
 
@@ -2359,7 +2393,7 @@ The proof checker accepts a false proof
 
 A reader understands a guarantee to say more than it does
 
-- Requirements: RQ-PLAT-007, RQ-PLAT-009, RQ-VER-001, RQ-VER-005, RQ-VER-006, RQ-VER-008, RQ-VER-010, RQ-VER-049, RQ-VER-053, RQ-VER-058, RQ-VER-059
+- Requirements: RQ-PLAT-007, RQ-PLAT-009, RQ-PLAT-039, RQ-VER-001, RQ-VER-005, RQ-VER-006, RQ-VER-008, RQ-VER-010, RQ-VER-049, RQ-VER-053, RQ-VER-058, RQ-VER-059
 
 ### HZ-7
 
