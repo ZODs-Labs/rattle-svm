@@ -147,10 +147,11 @@ Every value of the Solana target, and every rule of its loader and system-call t
 The Solana loader shall give a program its serialized accounts and instruction data as statics in the byte layout in which a validator passes them to the program, read-only wherever a validator maps them read-only.
 
 - Parent: RQ-PLAT-001
-- Children: RQ-PLAT-006, RQ-PLAT-023
+- Children: RQ-PLAT-006, RQ-PLAT-023, RQ-PLAT-026
 - Hazards: HZ-2
 - Tests and proofs: —
-- Commits: —
+- Commits:
+  - 12e16f8534e7 docs(adr): give the input as one static for each region Agave maps
 - Nonconformances: —
 
 ### RQ-PLAT-005
@@ -390,6 +391,7 @@ The Solana loader's statics shall give every serialized input in the conformance
 - Commits:
   - 065a2a15424e docs(assurance): require the conformance run that ADR-0010 decides
   - ebbf84424168 docs(seams): define the case format
+  - 12e16f8534e7 docs(adr): give the input as one static for each region Agave maps
 - Nonconformances: —
 
 ### RQ-PLAT-024
@@ -415,6 +417,18 @@ For every conformance vector that we use, the Solana loader shall refuse each lo
 - Commits:
   - 065a2a15424e docs(assurance): require the conformance run that ADR-0010 decides
   - ebbf84424168 docs(seams): define the case format
+- Nonconformances: —
+
+### RQ-PLAT-026
+
+`spec/solana` shall state, for each input that the loader allows, the VM address at which Agave v4.5.0 places each of the loader's statics, and it shall be proved that Rattle's `allocate` admits each static at that address.
+
+- Parent: RQ-PLAT-004
+- Children: —
+- Hazards: HZ-2, HZ-3
+- Tests and proofs: —
+- Commits:
+  - d06366ecab5d docs(assurance): require the input's placement to be one Rattle admits
 - Nonconformances: —
 
 ### RQ-VER-001
@@ -1687,13 +1701,13 @@ Compiled code does something its source does not, and funds move
 
 A guarantee is true of our model and false of Solana
 
-- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-058, RQ-VER-060
+- Requirements: RQ-PLAT-001, RQ-PLAT-002, RQ-PLAT-003, RQ-PLAT-004, RQ-PLAT-005, RQ-PLAT-006, RQ-PLAT-007, RQ-PLAT-008, RQ-PLAT-009, RQ-PLAT-010, RQ-PLAT-011, RQ-PLAT-012, RQ-PLAT-013, RQ-PLAT-016, RQ-PLAT-017, RQ-PLAT-018, RQ-PLAT-019, RQ-PLAT-021, RQ-PLAT-023, RQ-PLAT-024, RQ-PLAT-025, RQ-PLAT-026, RQ-VER-018, RQ-VER-023, RQ-VER-025, RQ-VER-041, RQ-VER-042, RQ-VER-054, RQ-VER-058, RQ-VER-060
 
 ### HZ-3
 
 A guarantee is true only because its assumptions can never hold
 
-- Requirements: RQ-PLAT-006, RQ-PLAT-014, RQ-PLAT-015, RQ-VER-048
+- Requirements: RQ-PLAT-006, RQ-PLAT-014, RQ-PLAT-015, RQ-PLAT-026, RQ-VER-048
 
 ### HZ-4
 
