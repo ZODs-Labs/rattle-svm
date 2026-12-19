@@ -67,7 +67,8 @@ and NASA, keep their usual meaning and are not listed.
 | Nonconformance | A fault that was found, with its cause, where it should have been caught and the guard added. Numbered in the form `NC-NNN`, from 001 |
 | NPR | NASA Procedural Requirements. NPR 7150.2D holds NASA's software engineering requirements |
 | Owner | The person who decides for the project: what is published, what is spent, and when a milestone starts or passes |
-| Patch | A numbered change to Rattle, one concern each, with its reason at the top, kept in `toolchain/` |
+| Patch | A numbered change to Rattle, one concern each, with its reason at the top, kept in `toolchain/patches/` |
+| Patched copy | The pinned Rattle tree with every patch applied, Solana's libraries from `spec/solana` copied in and Rattle's `generate.sh` run, made outside every repository. Its manifest names what it was made from and its own tree hash, and a check runs on it only while the manifest holds (ADR-0012) |
 | Pin | To fix a dependency at one exact commit, version or hash, and check it before use |
 | Placement | Where each static lies in memory. Rattle lets a run pick any placement that its allocation admits, and a guarantee holds for every one [11]. Solana's is where Agave puts the statics of a program's input (ADR-0011) |
 | Platform | What Rattle's logic needs to know about where a program runs: a target, limits and a call table [8], and a loader. Linux is the one Rattle ships [8]. We add Solana |
