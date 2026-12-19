@@ -21,7 +21,7 @@ page is tier T1 (tested): it rests on a command below and on its recorded output
 | `run-antt FOLDER PROGRAM [ARGUMENT...]` | Runs the built `antt` or `antt-core` in `FOLDER`, in the image |
 | `check-cases FOLDER` | Checks the AnTT project in `FOLDER`, its `src` and `tests/src`, and each case below it, by `run-antt`: see Cases |
 | `copy-rattle COPY` | Makes the patched copy of Rattle and its manifest in the new folder `COPY`: see The patched copy |
-| `copy.sh` | Sourced by `copy-rattle`: the libraries of `spec/solana` that the copy holds, the order of the patches, and a copy's manifest as its inputs give it |
+| `copy.sh` | Sourced by `copy-rattle`: the libraries of `spec/solana` that the copy holds, the order of the patches, the check of the project file that a patch gives a library, and a copy's manifest as its inputs give it |
 | `tests/` | A test for each script above, and the false proofs that the checker must refuse |
 
 ## The pin
@@ -140,7 +140,7 @@ are of one run each, with build 5 of the table under Measured.
 
 A crate on Solana is stated with Rattle's logic as numbered patches change it, applied to one copy of the pinned tree
 (ADR-0012). `copy-rattle COPY` makes that copy in `COPY`, a new folder outside every repository, with `RATTLE_DIR` set
-as for `build-antt`. In order, it:
+as for `build-antt`, and `jq` to read JSON. In order, it:
 
 1. verifies the checkout with `check-rattle`;
 2. unpacks `git archive` of the pinned commit into `COPY/tree`, and refuses it unless its tree hash is the one that
@@ -149,7 +149,11 @@ as for `build-antt`. In order, it:
    locale, and refuses a patch that does not apply exactly, with git's words;
 4. for each library of `spec/solana` that `copy.sh` names, so far `signatures`, refuses unless a patch has given
    `rattle/logic/solana/NAME/antt-project.json` and none has written its `src/`, and copies `spec/solana/NAME/src`,
-   which must exist, there, `src/` alone;
+   which must exist, there, `src/` alone. It refuses that project file, which no other check of ours reads, unless
+   it is a JSON object with a name, mounts and native extensions alone (so no axioms, and no `src` elsewhere), each
+   mount resolves, as the file system resolves it, to a folder below `rattle/logic/` or AnTT's library in the copy,
+   which is what the row of `spec/solana/` in `docs/ARCHITECTURE.md` allows, and `tools/allowed-native-extensions.txt`
+   allows each native extension for `spec/solana/NAME/src/Lib.antt`;
 5. runs Rattle's `rattle/bootstrap/mounts/generate.sh` in the copy, which writes `rattle/build/` into the tree it runs
    in, in the base image that `Dockerfile` names, with no network and `host.sh`'s limits, under `measure`;
 6. writes `COPY/manifest`, and prints it.
@@ -359,5 +363,5 @@ them answered by native code, and no axiom.
 - `generate.sh` and what it writes are trusted, as ADR-0004 says: nothing checks them, and the tree hash only records
   them.
 - The patches' BUILD edits are read, not built: no Bazel and no Rattle compiler runs here. No check of ours reads what
-  a patch changes, beyond `check-comments` reading its header, nor the project file that it gives a library of
-  `spec/solana`.
+  a patch changes, beyond `check-comments` reading its header and `copy-rattle` the project file that it gives a
+  library of `spec/solana`.

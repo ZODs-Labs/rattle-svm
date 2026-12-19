@@ -23,30 +23,43 @@ commit_all() {
   git -C "$1" -c user.name=test -c user.email=test@example.invalid commit --quiet -m stand-in
 }
 
-# A stand-in Rattle: the generated logic's project file, which the patch changes, and a generate.sh.
+# A stand-in Rattle: the generated logic's project file, which the patch changes, a generate.sh, a library of the
+# logic, AnTT's library, and the link to it that Rattle's own projects mount.
 rattle=$work/rattle
-mkdir -p "$rattle/rattle/logic/generated" "$rattle/rattle/bootstrap/mounts" "$rattle/antt/lib"
+mkdir -p "$rattle/rattle/logic/generated" "$rattle/rattle/logic/guarantees" "$rattle/rattle/bootstrap/mounts" \
+  "$rattle/rattle/antt" "$rattle/antt/lib"
 printf '{\n  "name": "RattleGenerated",\n  "mounts": {\n    "RattleLinuxSignatures": "../linux/signatures"\n  }\n}\n' \
   >"$rattle/rattle/logic/generated/antt-project.json"
+printf '{"name": "RattleGuarantees", "mounts": {}}\n' >"$rattle/rattle/logic/guarantees/antt-project.json"
 printf '#!/bin/bash\n' >"$rattle/rattle/bootstrap/mounts/generate.sh"
 chmod +x "$rattle/rattle/bootstrap/mounts/generate.sh"
 printf '%s\n' '-- stand-in' >"$rattle/antt/lib/Lib.antt"
+ln -s ../../antt/lib "$rattle/rattle/antt/lib"
 git init --quiet -b main "$rattle"
 commit_all "$rattle"
 commit=$(git -C "$rattle" rev-parse HEAD)
 
-# The patches, from an edited clone: the first gives Solana's place, the second also fills its src/.
-edit=$work/edit
-git clone --quiet "$rattle" "$edit"
-sed 's|"RattleLinuxSignatures": "../linux/signatures"|"RattleSolanaSignatures": "../solana/signatures"|' \
-  "$rattle/rattle/logic/generated/antt-project.json" >"$edit/rattle/logic/generated/antt-project.json"
-mkdir -p "$edit/rattle/logic/solana/signatures"
-printf '{"name": "RattleSolanaSignatures", "mounts": {}}\n' >"$edit/rattle/logic/solana/signatures/antt-project.json"
-git -C "$edit" add -A && git -C "$edit" diff --cached --no-color --no-ext-diff >"$work/place.patch"
-commit_all "$edit"
-mkdir "$edit/rattle/logic/solana/signatures/src"
-printf '%s\n' '-- from a patch' >"$edit/rattle/logic/solana/signatures/src/Lib.antt"
-git -C "$edit" add -A && git -C "$edit" diff --cached --no-color --no-ext-diff >"$work/source.patch"
+# patch_giving NAME PROJECT: at $work/NAME.patch, a patch that makes the generated logic mount Solana's place and gives
+# that place the project file PROJECT, made in an edited clone at $work/edit-NAME.
+patch_giving() {
+  git clone --quiet "$rattle" "$work/edit-$1"
+  sed 's|"RattleLinuxSignatures": "../linux/signatures"|"RattleSolanaSignatures": "../solana/signatures"|' \
+    "$rattle/rattle/logic/generated/antt-project.json" >"$work/edit-$1/rattle/logic/generated/antt-project.json"
+  mkdir -p "$work/edit-$1/rattle/logic/solana/signatures"
+  printf '%s\n' "$2" >"$work/edit-$1/rattle/logic/solana/signatures/antt-project.json"
+  git -C "$work/edit-$1" add -A
+  git -C "$work/edit-$1" diff --cached --no-color --no-ext-diff >"$work/$1.patch"
+}
+
+# The patches: the first gives Solana's place a project file that mounts the logic and AnTT's library through its link
+# and enables one allowed extension; the second, made on top of it, also fills the place's src/.
+patch_giving place '{"name": "RattleSolanaSignatures", "mounts": {"RattleGuarantees": "../../guarantees",
+  "std": "../../../antt/lib"}, "native-extensions": ["nat"]}'
+commit_all "$work/edit-place"
+mkdir "$work/edit-place/rattle/logic/solana/signatures/src"
+printf '%s\n' '-- from a patch' >"$work/edit-place/rattle/logic/solana/signatures/src/Lib.antt"
+git -C "$work/edit-place" add -A
+git -C "$work/edit-place" diff --cached --no-color --no-ext-diff >"$work/source.patch"
 
 # This repository as the commands see it: this folder with stubs, the stand-in's pin, one patch, and a library.
 repo=$work/repo
@@ -61,6 +74,8 @@ printf 'commit %s\ntree-sha256 %s\n' "$commit" "$("$tree_hash" "$rattle")" >"$re
 rm -rf "$repo/toolchain/patches" && mkdir "$repo/toolchain/patches"
 cp "$work/place.patch" "$repo/toolchain/patches/0001-stand-in.patch"
 printf '%s\n' '-- the library' >"$repo/spec/solana/signatures/src/Lib.antt"
+mkdir "$repo/tools"
+printf 'spec/solana/signatures/src/Lib.antt nat\n' >"$repo/tools/allowed-native-extensions.txt"
 
 # This docker names linux/testing as its platform. Its run keeps its arguments, one a line, in DOCKER_ARGUMENTS, and,
 # given a tree mounted writable at /rattle, plays generate.sh there and exits with GENERATE_STATUS.
@@ -129,6 +144,15 @@ generates_in_the_copy_with_no_network() {
     [ "$(tail -2 "$arguments" | head -1)" = bash ] && [ "$(tail -1 "$arguments")" = bootstrap/mounts/generate.sh ]
 }
 
+# project_refused NAME TEXT PROJECT: a patch that gives Solana's place the project file PROJECT makes no copy: it is
+# refused saying TEXT, and leaves nothing.
+project_refused() {
+  variant "$1"
+  patch_giving "$1" "$3"
+  cp "$work/$1.patch" "$work/$1/toolchain/patches/0001-stand-in.patch"
+  refuses_and_leaves_nothing "$2" "$work/copies/$1" "$work/$1/toolchain/copy-rattle" "$work/copies/$1"
+}
+
 copy_rattle=$repo/toolchain/copy-rattle
 # Verifies RQ-VER-064.
 check "a copy is made of the pinned tree, its patch, its library and generate.sh, with a manifest of each" \
@@ -174,6 +198,35 @@ cp "$work/source.patch" "$work/source-patch/toolchain/patches/0002-stand-in.patc
 check "a patch that fills a library's src/ is refused, and no copy is left" \
   refuses_and_leaves_nothing "a patch writes rattle/logic/solana/signatures/src" "$work/copies/source-patch" \
   "$work/source-patch/toolchain/copy-rattle" "$work/copies/source-patch"
+
+# Verifies RQ-VER-064.
+check "a place whose project file declares axioms is refused" \
+  project_refused axioms 'holds "axioms"' '{"name": "S", "mounts": {}, "axioms": ["probe.chosen"]}'
+# Verifies RQ-VER-064.
+check "a place whose project file reads its source from elsewhere is refused" \
+  project_refused other-source 'holds "src"' '{"name": "S", "src": "../../linux/signatures/src", "mounts": {}}'
+# Verifies RQ-VER-064.
+check "a place that enables an extension that tools/allowed-native-extensions.txt does not allow is refused" \
+  project_refused native "enables string, which tools/allowed-native-extensions.txt does not allow" \
+  '{"name": "S", "mounts": {}, "native-extensions": ["nat", "string"]}'
+# Verifies RQ-VER-064.
+check "a place whose native extensions are not a list of names is refused" project_refused natives-not-a-list \
+  "native extensions that are not a list of names" '{"name": "S", "mounts": {}, "native-extensions": "nat"}'
+# Verifies RQ-VER-064.
+check "a place that mounts a folder of Rattle outside its logic is refused" project_refused outside-the-logic \
+  "mounts ../../../bootstrap, which lies outside" '{"name": "S", "mounts": {"B": "../../../bootstrap"}}'
+# Verifies RQ-VER-064.
+check "a place that mounts the whole of Rattle's logic is refused" \
+  project_refused the-whole-logic "mounts ../.., which lies outside" '{"name": "S", "mounts": {"L": "../.."}}'
+# Verifies RQ-VER-064.
+check "a place that mounts a folder that is not there is refused" \
+  project_refused absent-mount "mounts ../absent, which is no folder" '{"name": "S", "mounts": {"A": "../absent"}}'
+# Verifies RQ-VER-064.
+check "a place whose mounts are not an object of paths is refused" project_refused mounts-not-an-object \
+  "mounts that are not an object of paths" '{"name": "S", "mounts": ["../../guarantees"]}'
+# Verifies RQ-VER-064.
+check "a place whose project file is no JSON object is refused" \
+  project_refused not-an-object "is no JSON object" '["name", "mounts"]'
 
 variant no-source
 rm -r "$work/no-source/spec/solana/signatures/src"

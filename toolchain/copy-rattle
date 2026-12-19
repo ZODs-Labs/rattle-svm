@@ -50,6 +50,7 @@ for name in $copied_libraries; do
   place=$tree/rattle/logic/solana/$name
   [ -f "$place/antt-project.json" ] ||
     refuse "no patch makes a place for spec/solana/$name: the patched tree has no rattle/logic/solana/$name/antt-project.json."
+  check_library_project "$name" "$tree"
   [ ! -e "$place/src" ] ||
     refuse "a patch writes rattle/logic/solana/$name/src, which only spec/solana/$name/src may fill."
   library=$(library_source "$name") || exit 1

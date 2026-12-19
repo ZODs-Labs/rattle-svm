@@ -1,6 +1,8 @@
 # Native extensions that check-proofs allows: one per line, the path of a tracked antt-project.json,
 # a space, and an entry of its "native-extensions". The toolchain's false proofs need some, and so
 # does each project of ours that imports Rattle's logic, which is written on nat, char and string.
+# A library of spec/solana whose project file a patch gives is named by its src/Lib.antt, and
+# toolchain/copy-rattle refuses a copy whose project file for it enables anything else.
 toolchain/tests/false-proofs/native-not-allowed/twin/antt-project.json nat
 toolchain/tests/false-proofs/native-wraparound/refused/antt-project.json nat
 toolchain/tests/false-proofs/native-wraparound/twin/antt-project.json nat
@@ -34,3 +36,6 @@ spec/solana/tests/broken/repeats-not-merged/refused/antt-project.json string
 spec/solana/tests/broken/repeats-not-merged/twin/antt-project.json nat
 spec/solana/tests/broken/repeats-not-merged/twin/antt-project.json char
 spec/solana/tests/broken/repeats-not-merged/twin/antt-project.json string
+spec/solana/signatures/src/Lib.antt nat
+spec/solana/signatures/src/Lib.antt char
+spec/solana/signatures/src/Lib.antt string
