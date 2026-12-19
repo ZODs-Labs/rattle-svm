@@ -4,6 +4,8 @@
     "RattleDenotation": "/rattle/rattle/logic/semantics/denotation",
     "RattleDescriptions": "/rattle/rattle/logic/descriptions",
     "RattleLanguage": "/rattle/rattle/logic/semantics/language",
+    "RattleMachine": "/rattle/rattle/logic/semantics/machine",
+    "RattleMemory": "/rattle/rattle/logic/semantics/memory",
     "RattleOwnership": "/rattle/rattle/logic/ownership",
     "Solana": "..",
     "native": "/rattle/antt/lib/native",

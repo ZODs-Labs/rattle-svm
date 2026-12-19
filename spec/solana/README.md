@@ -147,6 +147,38 @@ statics and a layout of 3,321 words, 26,568 bytes, as `tests/src/Statics.antt` s
 the backend's. `tests/src/Statics.antt` shows on hand-built inputs how the regions are cut and typed, where each static
 lies, and what the layout points to.
 
+## Rattle admits the placement
+
+A guarantee holds for every placement that Rattle's `allocate` admits: not at 0, aligned to the static's type, below
+2^64 and clear of the blocks before it ([5] `rattle/logic/semantics/machine/src/Machine.antt`, lines 180 to 184;
+`rattle/logic/guarantees/src/Guarantee.antt`, lines 116 to 125; `rattle/logic/semantics/memory/src/Memory.antt`,
+lines 82 to 91). `IsVerified` asks only that some placement starts (`Verified.antt`, lines 37 to 40), so that Agave's
+is one of them has to be shown, or a guarantee would say nothing of the real run (HZ-3).
+
+`admits`, in `tests/src/Admission.antt`, proves it of add_static's own step (T2). For every input that `may_give`
+allows, any declarations on the Solana target in which types may nest, any placement for which `PlacesAsSolana`
+holds, and any memory whose blocks all end by 2^34, it places each static of the input, one after another, as
+`add_static` does (`rattle/logic/semantics/machine/src/Statics.antt`, lines 72 to 94): it instantiates the static's
+terms, lays out its type by Rattle's `type_layout`, and allocates a block at `placement.of_static` of its id with that
+layout's size and alignment. Its parts:
+
+- Rattle's layout of each static's type, `part_laid_out`: on the Solana target an array of n `u8`s has size n and
+  alignment 1, and an array of n `u64`s or n raw pointers size 8n and alignment 8, for any n below 2^62.
+- The statics ascend: each piece starts after the gap that follows the one before it and is cut into statics that
+  tile it, and a static typed as words or pointers starts at a multiple of 8, since the cut types it so only there.
+- The whole input spans at most 2^32 addresses, which `may_give`'s bounds on keys, data, places and instruction data
+  give, so it fits the VM's input region and ends below 2^64.
+
+A guarantee for a program on Solana still needs, beyond this:
+
+- the rest of `add_static`: its check that no block holds the static's id yet, and that each first value encodes at
+  its layout;
+- that the program's own statics, which `loaded` adds before the input's (`Verified.antt`, lines 30 to 35), and every
+  other block allocated before them end by 2^34;
+- the layout's place, which the backend chooses, clear of the input's statics;
+- the whole initial memory as the VM sets it, the stack, the heap and the program's code among it; and
+- the registers at entry, through which the backend finds the input and builds the layout.
+
 ## What the conformance harness reads
 
 The harness in `theory/conformance` builds an `Input` from a case of `docs/seams/cases.md` field by field, and takes it
