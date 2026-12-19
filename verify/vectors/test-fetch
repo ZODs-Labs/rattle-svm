@@ -1,6 +1,7 @@
 #!/bin/sh
-# Tests fetch against throwaway local repositories, so it needs no network. The expected tree
-# hashes are computed from git's objects, not from the files fetch reads.
+# Tests verify/vectors/fetch, and the verify/fetch it calls, against throwaway local repositories,
+# so it needs no network. The expected tree hashes are computed from git's objects, not from the
+# files fetch reads.
 set -eu
 
 here=$(cd -P -- "$(dirname -- "$0")" && pwd -P)
@@ -51,20 +52,21 @@ object_tree_hash() {
 new_bin() {
   bin=$root/bins/$1
   shift
-  mkdir -p -- "$bin"
-  cp -- "$here/fetch" "$bin/fetch"
-  : >"$bin/pins"
-  for line in "$@"; do printf '%s\n' "$line" >>"$bin/pins"; done
+  mkdir -p -- "$bin/vectors"
+  cp -- "$here/fetch" "$bin/vectors/fetch"
+  cp -- "$here/../fetch" "$bin/fetch"
+  : >"$bin/vectors/pins"
+  for line in "$@"; do printf '%s\n' "$line" >>"$bin/vectors/pins"; done
 }
 
 run_fetch() {
-  if RATTLE_SVM_VECTORS=$1 "$bin/fetch" >"$root/out" 2>"$root/err"; then status=0; else status=$?; fi
+  if RATTLE_SVM_VECTORS=$1 "$bin/vectors/fetch" >"$root/out" 2>"$root/err"; then status=0; else status=$?; fi
 }
 
 run_fetch_without_isolation() {
   vectors=$1
   shift
-  if (unset GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM && env "$@" RATTLE_SVM_VECTORS="$vectors" "$bin/fetch") \
+  if (unset GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM && env "$@" RATTLE_SVM_VECTORS="$vectors" "$bin/vectors/fetch") \
     >"$root/out" 2>"$root/err"; then status=0; else status=$?; fi
 }
 
@@ -213,7 +215,7 @@ expect refuses_a_link_that_leads_into_a_repository 1 "inside the git repository 
 
 run_fetch ''
 expect refuses_an_empty_destination 1 "RATTLE_SVM_VECTORS is not set"
-if (unset RATTLE_SVM_VECTORS && "$bin/fetch") >"$root/out" 2>"$root/err"; then status=0; else status=$?; fi
+if (unset RATTLE_SVM_VECTORS && "$bin/vectors/fetch") >"$root/out" 2>"$root/err"; then status=0; else status=$?; fi
 expect refuses_an_unset_destination 1 "RATTLE_SVM_VECTORS is not set"
 run_fetch relative/vectors
 expect refuses_a_relative_destination 1 "must be an absolute path, not relative/vectors"
@@ -222,7 +224,7 @@ expect refuses_a_destination_with_dot_dot 1 "must not contain . or .. as a folde
 : >"$root/plain-file"
 run_fetch "$root/plain-file"
 expect refuses_a_destination_that_is_a_file 1 "$root/plain-file exists and is not a folder"
-if "$bin/fetch" extra >"$root/out" 2>"$root/err"; then status=0; else status=$?; fi
+if "$bin/vectors/fetch" extra >"$root/out" 2>"$root/err"; then status=0; else status=$?; fi
 expect refuses_arguments 1 "takes no arguments"
 
 new_bin empty
