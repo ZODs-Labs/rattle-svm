@@ -1,6 +1,6 @@
 # ADR-0011: The loader gives the input as one static for each region that Agave maps
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 
