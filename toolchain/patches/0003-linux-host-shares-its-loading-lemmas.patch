@@ -1,0 +1,82 @@
+Rattle's Linux host proves that its inputs load with lemmas that it keeps private. In logic/linux/host/src/
+Loading.antt, done_in and assumed_in take a step of a result apart, is_other_both and both_added join what two lists
+of statics need to be added, and loads_if_started gives Loads of a program from a run that started; in Statics.antt,
+encoded gives the bytes of a typed value, and byte_fits and byte_constant the value of a byte's constant. rattle-svm's
+host for Solana proves the same of Solana's input by the same steps, so this patch makes these eight lemmas public and
+changes nothing else. linux/host is in Bazel's linux_logic, not stated_logic, so a compiler built from the patched
+tree is the same.
+
+Changed by rattle-svm (ADR-0012), under the Apache License 2.0. What rattle-svm distributes is this patch,
+and this header states the change, which meets section 4(b) for it. The patched tree that toolchain/copy-rattle
+makes, and anything built from it, are not distributed; a copy that ever is must carry, in each file that a
+patch changes, a notice that says it was changed.
+---
+diff --git a/rattle/logic/linux/host/src/Loading.antt b/rattle/logic/linux/host/src/Loading.antt
+--- a/rattle/logic/linux/host/src/Loading.antt
++++ b/rattle/logic/linux/host/src/Loading.antt
+@@ -82,19 +82,19 @@ no_inputs = record { arguments = []; environment = [] }
+ 
+ -- ---- Loading
+ 
+-done_in : {A B : Type 0} (r : Result A) {next : A → Result B} {b : B}
++pub done_in : {A B : Type 0} (r : Result A) {next : A → Result B} {b : B}
+     → and_then r next ≡ done b
+     → (a : A) × (r ≡ done a) × (next a ≡ done b)
+ done_in (done a) e = (a, refl, e)
+ done_in _ e = absurd (cc only e)
+ 
+-assumed_in : {B : Type 0} (test : Bool) (next : Unit {0} → Result B) {b : B}
++pub assumed_in : {B : Type 0} (test : Bool) (next : Unit {0} → Result B) {b : B}
+     → and_then (assume test) next ≡ done b
+     → (test ≡ true) × (next tt ≡ done b)
+ assumed_in true _ e = (refl, e)
+ assumed_in false _ e = absurd (cc only e)
+ 
+-is_other_both : (id : ℕ) (a b : List Static)
++pub is_other_both : (id : ℕ) (a b : List Static)
+     → is_other id a ≡ true
+     → is_other id b ≡ true
+     → is_other id (a ++ b) ≡ true
+@@ -126,7 +126,7 @@ own_ids_with inputs (one ∷ rest) ids not_bytes not_pointers not_bounds =
+ 
+ mod _ (P : Program) (placement : Placement P.declarations.target) where
+   mod _ (contents : Static → Context → Layout → Option Bytes) where
+-    both_added : (a b : List Static)
++    pub both_added : (a b : List Static)
+         → HaveOwnIds (a ++ b)
+         → can_add P placement contents a ≡ true
+         → can_add P placement contents b ≡ true
+@@ -192,7 +192,7 @@ mod _ (P : Program) (placement : Placement P.declarations.target) where
+         grind only (high.0, has_size))
+ 
+ -- A run that has started has placed everything somewhere.
+-loads_if_started : (P : Program) (main : Invocation) (state : State)
++pub loads_if_started : (P : Program) (main : Invocation) (state : State)
+     → ((placement : Placement P.declarations.target) → ¬ (initial_memory P placement ≡ undefined))
+     → Starts P main state
+     → Loads P
+diff --git a/rattle/logic/linux/host/src/Statics.antt b/rattle/logic/linux/host/src/Statics.antt
+--- a/rattle/logic/linux/host/src/Statics.antt
++++ b/rattle/logic/linux/host/src/Statics.antt
+@@ -254,7 +254,7 @@ mod _ (P : Program) (placement : Placement P.declarations.target) where
+     each_constant (_ ∷ rest) each =
+         λ i. bind (each.0 i) λ a. bind (each_constant rest each.1 i) λ b. some (next_value a b)
+ 
+-  encoded : {c : Concrete} {v : Value} (nans : ℕ)
++  pub encoded : {c : Concrete} {v : Value} (nans : ℕ)
+       → HasType ⦃D = P.declarations⦄ c v
+       → is_some (bind (layout_of P.declarations c) λ l. bind (l.encode nans v) some) ≡ true
+   encoded {v} nans typed =
+@@ -263,10 +263,10 @@ mod _ (P : Program) (placement : Placement P.declarations.target) where
+       ∙ ap (λ (o : Option Bytes). is_some (bind o some))
+           (stored_with ⦃D = P.declarations⦄ nans typed).encodes
+ 
+-  byte_fits : (n : ℕ) → n < 256 → fits u8 (pos n) ≡ true
++  pub byte_fits : (n : ℕ) → n < 256 → fits u8 (pos n) ≡ true
+   byte_fits n small = grind_qf
+ 
+-  byte_constant : (n : ℕ) → n < 256 → scalar_value no_generics (Ty.int u8) n ≡ some (byte_value n)
++  pub byte_constant : (n : ℕ) → n < 256 → scalar_value no_generics (Ty.int u8) n ≡ some (byte_value n)
+   byte_constant n small =
+       let is_small : ltb n 256 ≡ true = grind only small in
+       let is_itself : from_bits u8 n ≡ pos n = grind_qf in

@@ -1,4 +1,4 @@
 # The tree hash that toolchain/tree-hash gives for the patched copy that toolchain/copy-rattle makes from rattle.rev,
 # the patches and the libraries of spec/solana, for each platform. Change it with any of them, after copy-rattle has
 # made the copy anew, with the line that it prints.
-linux/arm64  526feeb01f7a011cf7b46465a770d38b947411689ccf7f329d6b934f96d4bdb1
+linux/arm64  975e1eab6ca38a0422c8fbd60ecab9fa19f3dc2b68eb0c1ed3441db67f8678b1
