@@ -26,12 +26,14 @@ there, and prints `verified <name> <commit> <folder>`. It refuses, and exits 1 (
 A fetch that fails leaves nothing in the destination. A checkout that no longer matches its pin is never deleted:
 the message says to remove it and run the fetch again. Submodules are not fetched.
 
-The fetch runs git without the caller's global and system configuration, attributes files, templates or hooks.
-The tests show three hostile setups leaving a fetch unchanged: a `~/.gitconfig` that forbids `file://` URLs, turns
-on `core.autocrlf` and names a hooks folder with a `post-checkout` hook; a `$XDG_CONFIG_HOME/git/attributes` of
-`* text eol=crlf`; and a `GIT_TEMPLATE_DIR` with a `post-checkout` hook and `core.autocrlf`. The system-wide
-attributes file is skipped too (`GIT_ATTR_NOSYSTEM`), and hooks are pointed at `/dev/null`, but no test plants
-either, since the other settings already shut those doors.
+The fetch runs git without the caller's global and system configuration, attributes files, templates or hooks, and
+without a graft file: `GIT_GRAFT_FILE` is `/dev/null`, since with it unset git reads a checkout's `.git/info/grafts`,
+which can give a commit other parents than it holds. The tests show four hostile setups leaving a fetch unchanged: a
+`~/.gitconfig` that forbids `file://` URLs, turns on `core.autocrlf` and names a hooks folder with a `post-checkout`
+hook; a `$XDG_CONFIG_HOME/git/attributes` of `* text eol=crlf`; a `GIT_TEMPLATE_DIR` with a `post-checkout` hook and
+`core.autocrlf`; and a checkout being reused whose `.git/info/grafts` holds a line that git cannot parse, of which
+git then prints nothing. The system-wide attributes file is skipped too (`GIT_ATTR_NOSYSTEM`), and hooks are pointed
+at `/dev/null`, but no test plants either, since the other settings already shut those doors.
 
 **The tree hash** is the SHA-256 of a list with one line per regular file and per folder below the checkout, `.git`
 excluded, sorted bytewise by path, each line ended by a newline. A file's line is `100755` if its owner may execute

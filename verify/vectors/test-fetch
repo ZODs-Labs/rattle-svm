@@ -184,6 +184,15 @@ expect ignores_the_callers_git_attributes 0 "verified alpha $alpha"
 run_fetch_without_isolation "$root/hostile-template" HOME="$hostile/plain-home" GIT_TEMPLATE_DIR="$hostile/template"
 expect ignores_the_callers_git_template 0 "verified alpha $alpha"
 
+new_bin reused "$pin_alpha"
+run_fetch "$root/reused"
+mkdir -p -- "$root/reused/alpha/.git/info"
+# Git prints an error for each line of a graft file that it cannot parse, so its silence shows it read none.
+printf 'not a graft\n' >"$root/reused/alpha/.git/info/grafts"
+run_fetch "$root/reused"
+[ ! -s "$root/err" ] || status=97
+expect ignores_a_graft_file_in_a_checkout 0 "verified alpha $alpha"
+
 mkdir -p -- "$root/plain/alpha"
 run_fetch "$root/plain"
 expect refuses_a_folder_that_fetch_did_not_make 1 "$root/plain/alpha is not a checkout made by fetch"
