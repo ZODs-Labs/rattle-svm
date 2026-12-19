@@ -28,7 +28,7 @@ sized size = [ with_word 80 size entries, writable_data, kept_data ]
 
 -- It loads the layout's list of the statics that a reply may fill: 3 of them, 48 bytes.
 -- Verifies RQ-PLAT-009.
-loads_its_list : invoke_row.list (as_bytes []) invoke_operands ≡ record { start = at 8256; size = 48 }
+loads_its_list : invoke_row.list (as_bytes []) invoke_operands ≡ record { start = at 8304; size = 48 }
 loads_its_list = refl
 
 -- Its request shows the program's place, each size, and the list's length and sizes; it sends the metas, instruction

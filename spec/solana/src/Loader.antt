@@ -13,8 +13,8 @@ from Solana.Layout use
     PlaceField, data_field, entry_field, key_field, lamports_field, layout_of, original_size_field, owner_field,
     size_field
 from Solana.Serialization use
-    InputLayout, Piece, aligned_layout, buffer_piece, data_piece, entry_length, input_layout, input_start, le8,
-    old_layout, pieces_of, to_eight, zeros
+    InputLayout, Piece, aligned_layout, buffer_length, buffer_piece, data_piece, entry_length, has_pointers,
+    input_layout, input_start, le8, old_layout, pieces_of, to_eight, walked, zeros
 from Solana.Target use solana
 from native.Bool use eqb, leb, ltb
 from native.List use drop, get_or, length, take
@@ -318,12 +318,30 @@ place_value held fields size_field = pointer_to first_input_id held (fields.lamp
 place_value held fields data_field = pointer_to_data first_input_id held fields.data_address
 place_value _ fields original_size_field = scalar_constant Ty.raw_pointer fields.original_data_bytes
 
--- The layout's words, in the order that `Layout` gives.
+-- Where the instruction data starts. The buffer ends with it and the program's key, and then, with account pointers,
+-- with the zeros that align them and a word for each place (ADR-0017).
+abbrev pub instruction_address : Input → (held : List Part) → ℕ
+instruction_address input held =
+    let pointers = 8 * length input.instruction_accounts in
+    let after = cond (has_pointers input) (to_eight (buffer_length (walked input)) + pointers) 0 in
+    piece_end held (length (pieces_of input) - 1) - after - 32 - length input.instruction_data
+
+-- The instruction data's start and size: a pointer into the static that holds it, which in the aligned layout is the
+-- last region's words, since the key follows it, or 0 if it has no bytes, as for a static (ADR-0017).
+abbrev pub instruction_entry : Input → (held : List Part) → Constant × Constant
+instruction_entry input held =
+    let size = length input.instruction_data in
+    (cond (ltb 0 size) (pointer_to first_input_id held (instruction_address input held))
+        (scalar_constant Ty.raw_pointer 0),
+      scalar_constant Ty.raw_pointer size)
+
+-- The layout's words, in the order that `Layout` gives. The key's are 8 of its bytes each, least significant first.
 abbrev pub layout_words : Input → List Constant
 layout_words input =
     let held = parts input in
     layout_of (scalar_constant Ty.raw_pointer) (static_entries first_input_id held)
-      (map (place_value held) (addresses_in input held)) (fillable_entries first_input_id held)
+      (map (place_value held) (addresses_in input held)) (in_words (scalar_constant Ty.raw_pointer) input.program_id)
+      (instruction_entry input held) (fillable_entries first_input_id held)
 
 -- The read-only layout, which the backend builds at entry and the program names (ADR-0011).
 abbrev pub layout_static : Input → Static

@@ -57,14 +57,15 @@ abbrev pub kept_data : List ℕ
 kept_data = [ 20, 21, 22, 23 ]
 
 -- The layout: 4 statics, 3 places, each static's start and size, each place's entry, key, owner, lamports, data's size,
--- data and first size, then the 3 statics that a reply may fill: the entries, and the data of places 0 and 1. The
--- program's data, passed read-only, is not among them.
+-- data and first size, the program's key, 3 in every byte, no instruction data, then the 3 statics that a reply may
+-- fill: the entries, and the data of places 0 and 1. The program's data, passed read-only, is not among them.
 abbrev pub layout : List ℕ
 layout = words
     [ 4, 3, 1000, 264, 2000, 4, 3000, 4, 4000, 2,
       1000, 1008, 1040, 1072, 1080, 2000, 4,
       1088, 1096, 1128, 1160, 1168, 3000, 4,
       1176, 1184, 1216, 1248, 1256, 4000, 2,
+      217020518514230019, 217020518514230019, 217020518514230019, 217020518514230019, 0, 0,
       3, 1000, 264, 2000, 4, 3000, 4 ]
 
 -- The layout with place 0's data size when the instruction began set to `original`, a word at byte 128.
@@ -78,11 +79,11 @@ statics = [ entries, writable_data, kept_data ]
 -- ---- `invoke`
 
 -- The program's place, 2; a pointer and a size for each of the metas, the instruction data, the seeds and the layout,
--- at 8000; then the layout's list of fillable statics, 256 bytes into it, and its length.
+-- at 8000; then the layout's list of fillable statics, 304 bytes into it, and its length.
 abbrev pub invoke_operands : List Value
 invoke_operands =
     [ int u32 (pos 2), ptr (at 5000), int u64 (pos 8), ptr (at 6000), int u64 (pos 1), ptr (at 7000),
-      int u64 (pos 1), ptr (at 8000), int u64 (pos 304), ptr (at 8256), int u64 (pos 3) ]
+      int u64 (pos 1), ptr (at 8000), int u64 (pos 352), ptr (at 8304), int u64 (pos 3) ]
 
 -- The list as memory holds it, and the buffers it names.
 abbrev pub statics_in_memory : Bytes
@@ -107,7 +108,7 @@ sent_with named instruction seeds = named ∷ instruction ∷ seeds ∷ layout �
 abbrev pub invoke_request : SystemRequest
 invoke_request = record {
   name = "invoke";
-  arguments = [ 2, 8, 1, 1, 304, 3, 264, 4, 4 ];
+  arguments = [ 2, 8, 1, 1, 352, 3, 264, 4, 4 ];
   sent = sent_with metas [ 9 ] no_seeds;
 }
 

@@ -122,10 +122,10 @@ widest = record {
   has_account_pointers = false;
 }
 
--- ADR-0011's details, section 7: 1 + 3 × 255 + 1 statics, and a layout of 16 + 16 × 767 + 56 × 255 = 26,568 bytes,
--- with ADR-0014's list of the 512 buffer statics that a reply may fill after it, 8 + 16 × 512 bytes more: 4,346 words.
+-- ADR-0011's details, section 7: 1 + 3 × 255 + 1 statics and 16 + 16 × 767 + 56 × 255 = 26,568 bytes of layout, then
+-- ADR-0017's 48 bytes and ADR-0014's list of the 512 buffer statics, 8 + 16 × 512 more: 4,352 words.
 -- Verifies RQ-PLAT-004.
-counts_at_255_accounts : (length (input_statics widest) ≡ 767) × (length (layout_words widest) ≡ 4346)
+counts_at_255_accounts : (length (input_statics widest) ≡ 767) × (length (layout_words widest) ≡ 4352)
 counts_at_255_accounts = (refl, refl)
 
 -- Declarations with no types of their own, on the Solana target.

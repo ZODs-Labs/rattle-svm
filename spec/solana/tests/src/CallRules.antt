@@ -25,10 +25,10 @@ AllowsAPayment allows = allows (invoked (pos 0) paid) ≡ true
 abbrev pub FillsTheList : (Bytes → List Value → Option Footprint) → Type 0
 FillsTheList footprint = footprint statics_in_memory invoke_operands
     ≡ some (record {
-        arguments = [ 2, 8, 1, 1, 304, 3, 264, 4, 4 ];
+        arguments = [ 2, 8, 1, 1, 352, 3, 264, 4, 4 ];
         sent =
             [ record { start = at 5000; size = 8 }, record { start = at 6000; size = 1 },
-              record { start = at 7000; size = 1 }, record { start = at 8000; size = 304 } ]
+              record { start = at 7000; size = 1 }, record { start = at 8000; size = 352 } ]
             ++ statics_buffers;
         filled = statics_buffers;
       })

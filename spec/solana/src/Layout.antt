@@ -1,6 +1,6 @@
--- The layout's 64-bit words (ADR-0011, details section 5, as ADR-0014 extends it): the counts of statics and places, a
--- start and size for each static, seven words for each place, then the statics that a reply may fill. The loader writes
--- it through `layout_of` and the rows read it at these word indexes; a fact on the loader's inputs ties the two.
+-- The layout's 64-bit words (ADR-0011, details section 5, as ADR-0014 and ADR-0017 extend it), which the loader
+-- writes through `layout_of` and the rows read at these indexes: counts, statics, places, the program's key, the
+-- instruction data and the statics that a reply may fill. A fact on the loader's inputs ties the two.
 
 from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌
 from native.List use length
@@ -43,8 +43,20 @@ static_word k = 2 + 2 * k
 abbrev pub place_word : (statics position : ℕ) → PlaceField → ℕ
 place_word statics position field = 2 + 2 * statics + place_words * position + field_index field
 
+-- The program's key, in 4 words.
+abbrev pub key_words : ℕ
+key_words = 4
+
+-- The `k`-th word of the program's key.
+abbrev pub key_word : (statics places k : ℕ) → ℕ
+key_word statics places k = 2 + 2 * statics + place_words * places + k
+
+-- Where the instruction data starts; its size is the word after.
+abbrev pub instruction_word : (statics places : ℕ) → ℕ
+instruction_word statics places = key_word statics places key_words
+
 abbrev pub fillable_count_word : (statics places : ℕ) → ℕ
-fillable_count_word statics places = 2 + 2 * statics + place_words * places
+fillable_count_word statics places = instruction_word statics places + 2
 
 -- The start of the `k`-th static that a reply may fill; its size is the word after.
 abbrev pub fillable_word : (statics places k : ℕ) → ℕ
@@ -60,10 +72,12 @@ abbrev pub fields_of : {A : Type 0} → List (PlaceField → A) → List A
 fields_of [] = []
 fields_of (place ∷ rest) = map place place_fields ++ fields_of rest
 
--- The layout of the input's statics, its places and the statics that a reply may fill, each static a start and a size,
--- with `number` writing a count.
+-- The layout of the input's statics, its places, the program's key, the instruction data and the statics that a reply
+-- may fill, each static and the instruction data a start and a size, with `number` writing a count.
 abbrev pub layout_of : {A : Type 0} (number : ℕ → A)
-    → (statics : List (A × A)) (places : List (PlaceField → A)) (fillable : List (A × A)) → List A
-layout_of number statics places fillable =
+    → (statics : List (A × A)) (places : List (PlaceField → A)) (key : List A) (instruction : A × A)
+    → (fillable : List (A × A)) → List A
+layout_of number statics places key instruction fillable =
     number (length statics) ∷ number (length places)
-      ∷ (pairs statics ++ (fields_of places ++ (number (length fillable) ∷ pairs fillable)))
+      ∷ (pairs statics ++ (fields_of places ++ (key ++ (instruction.0 ∷ instruction.1
+          ∷ (number (length fillable) ∷ pairs fillable)))))
