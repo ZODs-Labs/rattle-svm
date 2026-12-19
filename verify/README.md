@@ -7,7 +7,7 @@ code from the rest of the repository.
 |---|---|
 | `runner` | The Runner port and the trace format (`docs/seams/trace.md`): what a run is given, what it returns, and how both are written and read |
 | `litesvm-runner` | The first adapter of the port: runs programs in LiteSVM, as ADR-0006 decides, and the `simulate` command |
-| `vectors` | The port through which `verify/` reads the conformance vectors of the `vm_serialization` harness, decoded by hand as ADR-0007 decides, and the `read-vectors` command. `vectors/fetch` fetches the vectors (`docs/vectors.md`) |
+| `vectors` | The port through which `verify/` reads the conformance vectors of the `vm_serialization` harness, decoded by hand as ADR-0007 decides; the `read-vectors` and `write-cases` commands. `vectors/fetch` fetches the vectors (`docs/vectors.md`) |
 
 ## The `simulate` command
 
@@ -71,4 +71,18 @@ the two needs `RATTLE_SVM_VECTORS`, so it is marked ignored and runs with `cargo
 `read-vectors --declarations <folder>` prints instead, for each vector that it reads, a line: the name of its case
 module, how many declarations seam S7 (`docs/seams/cases.md`) fixes for that module, and the names of its claims,
 separated by spaces, all worked out from the case and not from the text of the module.
+
+## The `write-cases` command
+
+```
+cargo run --locked -p vectors --bin write-cases -- <folder of serialization vectors> <new folder>
+```
+
+It reads the folder as `read-vectors` does, and writes each vector that it reads as a case, in the AnTT text of seam
+S7, into the new folder: the project file, `src/Lib.antt` and one module for each case. A case copies its vector's
+data, so it refuses a folder that exists already, a path with `.` or `..`, and a folder inside a git repository, which
+it judges by a `.git` in the folder above it or any folder further up, and then makes nothing. It prints why each
+vector that it refused was refused, then how many vectors it found, how many cases it wrote and how many it refused.
+It exits with status 1, having made nothing, when it cannot list the folder of vectors or makes no folder, and removes
+the folder when a later write fails. `toolchain/check-vectors` runs it into a folder of its own and removes that.
 

@@ -10,6 +10,10 @@ publish.workspace = true
 name = "read-vectors"
 path = "src/main.rs"
 
+[[bin]]
+name = "write-cases"
+path = "src/bin/write-cases.rs"
+
 [dependencies]
 solana-address.workspace = true
 solana-sdk-ids.workspace = true
