@@ -617,17 +617,21 @@ For every conformance vector that we use, the Solana loader shall refuse each lo
 - Children: RQ-PLAT-029, RQ-PLAT-034
 - Hazards: HZ-2, HZ-3
 - Tests and proofs:
-  - spec/solana/tests/src/Admission.antt::admits
-  - spec/solana/tests/src/Admission.antt::no_memory_ends_by_2_to_the_34
-  - spec/solana/tests/src/Admission.antt::places_a_given_input
   - spec/solana/tests/src/Statics.antt::cuts_the_regions
   - spec/solana/tests/src/Statics.antt::laid_out_as_cut
+  - theory/host/tests/src/Admission.antt::admits_each_input
+  - theory/host/tests/src/Admission.antt::no_memory_ends_by_2_to_the_34
+  - theory/host/tests/src/Admission.antt::places_a_given_input
 - Commits:
   - d06366ecab5d docs(assurance): require the input's placement to be one Rattle admits
   - 6fd4b88a8ff2 spec(solana): give the input as statics, and what a vector records
   - 3ef64561b52a test(solana): show how the statics cut, type, point and lie
   - 6dfdb54a6270 proof(solana): prove that add_static places the input as Agave does
   - 1f743e3d1ac4 docs(assurance): require the loader's bounds, flags and placement
+  - 002196fdfc2c refactor(host): move the admission proof to theory/host
+  - fad9eccd156b refactor(host): state part_laid_out for any target with 8-byte words
+  - 312ac569c5b6 test(host): keep the admission proof's witness in the host's tests
+  - d9a2fdf2a6c0 docs(assurance): record that every input the loader allows loads
 - Nonconformances: —
 
 ### RQ-PLAT-027
@@ -682,15 +686,20 @@ The Solana loader shall allow an input at each bound that Agave v4.5.0 checks: 1
 
 ### RQ-PLAT-029
 
-It shall be proved that Rattle's initial memory starts for every input that the Solana loader allows: the rest of `add_static`'s checks, the program's own statics ending by 2^34, the layout static's place, and the registers at entry. This includes `InputsLoad`, which every guarantee through `theory/host` takes as a premise: that some input the loader allows starts any program that fits, and that every input that starts it loads wherever its statics are placed.
+It shall be proved that Rattle's initial memory starts for every input that the Solana loader allows: the rest of `add_static`'s checks, the program's own statics ending by 2^34, the layout static's place, and the registers at entry. This includes `InputsLoad`, which the link asks of a loader: that some input the loader allows starts any program that fits, and that every input that starts it loads wherever its statics are placed.
 
 - Parent: RQ-PLAT-026
 - Children: —
 - Hazards: HZ-3
-- Tests and proofs: —
+- Tests and proofs:
+  - theory/host/tests/src/Loading.antt::inputs_load_holds
 - Commits:
   - 1f743e3d1ac4 docs(assurance): require the loader's bounds, flags and placement
   - dfdb3f7188bf docs(assurance): require the host, and state what it still assumes
+  - bb23a6f41336 theory(host): state what the statics of an allowed input are like
+  - ef80fd6cb61a build(patches): share the Linux host's loading lemmas, in patch 0003
+  - a29a5e351983 theory(host): prove that every input the loader allows loads
+  - d9a2fdf2a6c0 docs(assurance): record that every input the loader allows loads
 - Nonconformances: —
 
 ### RQ-PLAT-030
@@ -847,7 +856,7 @@ The Solana loader's layout shall hold the program's own key and the start and si
 
 ### RQ-PLAT-038
 
-`theory/host` shall give Rattle's statements route a known host for Solana's target, limits, system-call table and loader, whose call facts are the fits of `theory/fits`, which assumes nothing beyond `InputsLoad`, and which admits exactly the programs with 8-byte words, no static whose id is among the input's, and room beside the smallest input.
+`theory/host` shall give Rattle's statements route a known host for Solana's target, limits, system-call table and loader, whose call facts are the fits of `theory/fits`, which assumes nothing, and which admits exactly the programs with 8-byte words, no static whose id is among the input's, and room beside the smallest input.
 
 - Parent: RQ-PLAT-001
 - Children: —
@@ -861,6 +870,8 @@ The Solana loader's layout shall hold the program's own key and the start and si
   - theory/host/tests/src/Witness.antt::reads_is_verified
 - Commits:
   - dfdb3f7188bf docs(assurance): require the host, and state what it still assumes
+  - a29a5e351983 theory(host): prove that every input the loader allows loads
+  - d9a2fdf2a6c0 docs(assurance): record that every input the loader allows loads
 - Nonconformances: —
 
 ### RQ-PLAT-039
