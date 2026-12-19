@@ -1,5 +1,8 @@
--- Facts about the conformance harness, on our own data and never a vector's.
+-- Facts about the conformance harness, on our own data and never a vector's: XXH64 at xxHash's published values, the
+-- two examples of seam S7 as case modules, a case with account pointers, and for each comparator cases it refuses.
 
 mod Hashes
 pub mod Case_0123456789abcdef0123456789abcdef01234567_7
 pub mod Case_fedcba9876543210fedcba9876543210fedcba98_8
+pub mod Pointered
+mod Judging

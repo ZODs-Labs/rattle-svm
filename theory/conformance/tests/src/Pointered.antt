@@ -1,0 +1,48 @@
+-- A case with account pointers on: the first example's accounts, the program first, and its one place naming the
+-- other. Its layout is worked out by hand from Agave v4.5.0's aligned layout, as the third vector of docs/vectors.md
+-- shows it, and its hash is that of its 168 bytes by an XXH64 apart from the harness's.
+
+from Conformance.Case use Case, serialized
+from Conformance.Comparators use
+    gives_data_region_bytes, gives_recorded_addresses, gives_recorded_hash, gives_recorded_regions, may_give_input
+from ConformanceTests.Case_0123456789abcdef0123456789abcdef01234567_7 use account_0, account_1, case, layout
+from std.Bool use true
+from std.List use [], ◌∷◌
+from std.Path use refl, ◌≡◌
+
+-- The buffer ends with 6 zeros, to a multiple of 8, and the address of the place's entry, 8 bytes past the input's
+-- start; so its last region, after the 3 zeros that no region maps, holds 69 bytes.
+abbrev pub pointered : Case
+pointered = record case {
+    accounts = [ account_1, account_0 ];
+    instruction_accounts = [ record { account_index = 1; is_signer = true; is_writable = true } ];
+    has_account_pointers = true;
+    expected = serialized (record layout {
+      buffer_xxh64 = 18170598642685323164;
+      regions = [
+        record { vm_address = 17179869184; size_bytes = 96; is_writable = true },
+        record { vm_address = 17179869280; size_bytes = 3; is_writable = true },
+        record { vm_address = 17179879523; size_bytes = 69; is_writable = true } ];
+    }) }
+
+-- Verifies RQ-PLAT-030.
+gives_the_pointered_input : may_give_input pointered ≡ true
+gives_the_pointered_input = refl
+
+-- The account pointers' word is in the hashed buffer, as its entry's address.
+-- Verifies RQ-PLAT-030.
+gives_the_pointered_hash : gives_recorded_hash pointered ≡ true
+gives_the_pointered_hash = refl
+
+-- The last region holds the zeros and the account pointers' word.
+-- Verifies RQ-PLAT-030.
+gives_the_pointered_regions : gives_recorded_regions pointered ≡ true
+gives_the_pointered_regions = refl
+
+-- Verifies RQ-PLAT-030.
+gives_the_pointered_addresses : gives_recorded_addresses pointered ≡ true
+gives_the_pointered_addresses = refl
+
+-- Verifies RQ-PLAT-030.
+gives_the_pointered_data : gives_data_region_bytes pointered ≡ true
+gives_the_pointered_data = refl

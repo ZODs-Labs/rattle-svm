@@ -1,0 +1,227 @@
+-- For each comparator, cases that it refuses beside seam S7's first example, which all five accept: each records one
+-- value that the comparator reads otherwise than the model gives it, where no twin does. And `input_of`'s fields.
+
+from Conformance.Case use AccountAddresses, Case, InstructionAccount, Layout, Region, serialized
+from Conformance.Comparators use
+    gives_data_region_bytes, gives_recorded_addresses, gives_recorded_hash, gives_recorded_regions, may_give_input
+from Conformance.LoaderInput use input_of
+from ConformanceTests.Case_0123456789abcdef0123456789abcdef01234567_7 use
+    account_0, account_1, account_data_0, account_data_1, case, layout
+from ConformanceTests.Case_fedcba9876543210fedcba9876543210fedcba98_8 use case as failing
+from ConformanceTests.Pointered use pointered
+from Prim.Native.Nat use ℕ
+from Solana.Input use InstructionAccount as LoaderPlace
+from std.Bool use Bool, false, true
+from std.List use [], ◌∷◌
+from std.Path use refl, ◌≡◌
+
+-- The first example, recording another layout.
+abbrev recording : Layout → Case
+recording other = record case { expected = serialized other }
+
+abbrev region : (address size : ℕ) → Bool → Region
+region address size is_writable = record { vm_address = address; size_bytes = size; is_writable = is_writable }
+
+abbrev addresses : (key owner lamports data_at original : ℕ) → AccountAddresses
+addresses key owner lamports data_at original = record {
+  key_address = key;
+  owner_address = owner;
+  lamports_address = lamports;
+  data_address = data_at;
+  original_data_bytes = original;
+}
+
+-- ---- gives_recorded_hash
+
+-- The seam's made-up hash, which is not the hash of the example's buffer.
+-- Verifies RQ-PLAT-030.
+refuses_a_hash_that_is_not_the_buffers : gives_recorded_hash (recording (record layout {
+      buffer_xxh64 = 1234567890123456789;
+    }))
+    ≡ false
+refuses_a_hash_that_is_not_the_buffers = refl
+
+-- ---- gives_recorded_regions
+
+-- The data region recorded read-only, where the program may write the account that it owns.
+-- Verifies RQ-PLAT-030.
+refuses_a_writable_region_recorded_read_only : gives_recorded_regions (recording (record layout {
+      regions = [ region 17179869184 96 true, region 17179869280 3 false, region 17179879523 55 true ];
+    }))
+    ≡ false
+refuses_a_writable_region_recorded_read_only = refl
+
+-- The second region recorded one address later.
+-- Verifies RQ-PLAT-030.
+refuses_a_later_region : gives_recorded_regions (recording (record layout {
+      regions = [ region 17179869184 96 true, region 17179869281 3 true, region 17179879523 55 true ];
+    }))
+    ≡ false
+refuses_a_later_region = refl
+
+-- The last region left out.
+-- Verifies RQ-PLAT-030.
+refuses_a_region_left_out : gives_recorded_regions (recording (record layout {
+      regions = [ region 17179869184 96 true, region 17179869280 3 true ];
+    }))
+    ≡ false
+refuses_a_region_left_out = refl
+
+-- A region more than the model gives, of no bytes, after the last.
+-- Verifies RQ-PLAT-030.
+refuses_a_region_more : gives_recorded_regions (recording (record layout {
+      regions = [
+        region 17179869184 96 true, region 17179869280 3 true, region 17179879523 55 true,
+        region 17179879578 0 true ];
+    }))
+    ≡ false
+refuses_a_region_more = refl
+
+-- ---- gives_recorded_addresses
+
+-- The owner recorded one address later.
+-- Verifies RQ-PLAT-030.
+refuses_a_later_owner : gives_recorded_addresses (recording (record layout {
+      account_addresses = [ addresses 17179869200 17179869233 17179869264 17179869280 3 ];
+    }))
+    ≡ false
+refuses_a_later_owner = refl
+
+-- The lamports recorded one address later.
+-- Verifies RQ-PLAT-030.
+refuses_later_lamports : gives_recorded_addresses (recording (record layout {
+      account_addresses = [ addresses 17179869200 17179869232 17179869265 17179869280 3 ];
+    }))
+    ≡ false
+refuses_later_lamports = refl
+
+-- The data recorded one address later.
+-- Verifies RQ-PLAT-030.
+refuses_later_data : gives_recorded_addresses (recording (record layout {
+      account_addresses = [ addresses 17179869200 17179869232 17179869264 17179869281 3 ];
+    }))
+    ≡ false
+refuses_later_data = refl
+
+-- An original data length of 4 bytes, where the account has 3.
+-- Verifies RQ-PLAT-030.
+refuses_another_original_length : gives_recorded_addresses (recording (record layout {
+      account_addresses = [ addresses 17179869200 17179869232 17179869264 17179869280 4 ];
+    }))
+    ≡ false
+refuses_another_original_length = refl
+
+-- No place's fields, where the instruction has one place.
+-- Verifies RQ-PLAT-030.
+refuses_a_place_left_out : gives_recorded_addresses (recording (record layout { account_addresses = []; })) ≡ false
+refuses_a_place_left_out = refl
+
+-- A place more than the instruction has, recorded as a repeat of the first.
+-- Verifies RQ-PLAT-030.
+refuses_a_place_more : gives_recorded_addresses (recording (record layout {
+      account_addresses = [
+        addresses 17179869200 17179869232 17179869264 17179869280 3,
+        addresses 17179869200 17179869232 17179869264 17179869280 3 ];
+    }))
+    ≡ false
+refuses_a_place_more = refl
+
+-- ---- gives_data_region_bytes
+
+-- The data of the program's account, where the place names the first account.
+-- Verifies RQ-PLAT-030.
+refuses_another_accounts_bytes : gives_data_region_bytes (recording (record layout {
+      data_region_bytes = [ account_data_1 ];
+    }))
+    ≡ false
+refuses_another_accounts_bytes = refl
+
+-- The account's data less its last byte.
+-- Verifies RQ-PLAT-030.
+refuses_a_byte_left_out : gives_data_region_bytes (recording (record layout {
+      data_region_bytes = [ [ 7, 0 ] ];
+    }))
+    ≡ false
+refuses_a_byte_left_out = refl
+
+-- No data listed, where the instruction's one place names an account with data.
+-- Verifies RQ-PLAT-030.
+refuses_data_left_out : gives_data_region_bytes (recording (record layout { data_region_bytes = []; })) ≡ false
+refuses_data_left_out = refl
+
+-- The account's data listed for a place more than the instruction has.
+-- Verifies RQ-PLAT-030.
+refuses_data_for_a_place_more : gives_data_region_bytes (recording (record layout {
+      data_region_bytes = [ account_data_0, account_data_0 ];
+    }))
+    ≡ false
+refuses_data_for_a_place_more = refl
+
+-- ---- A case that fails has no layout to compare
+
+-- Verifies RQ-PLAT-030.
+gives_no_hash_for_a_case_that_fails : gives_recorded_hash failing ≡ false
+gives_no_hash_for_a_case_that_fails = refl
+
+-- Verifies RQ-PLAT-030.
+gives_no_regions_for_a_case_that_fails : gives_recorded_regions failing ≡ false
+gives_no_regions_for_a_case_that_fails = refl
+
+-- Verifies RQ-PLAT-030.
+gives_no_addresses_for_a_case_that_fails : gives_recorded_addresses failing ≡ false
+gives_no_addresses_for_a_case_that_fails = refl
+
+-- Verifies RQ-PLAT-030.
+gives_no_data_for_a_case_that_fails : gives_data_region_bytes failing ≡ false
+gives_no_data_for_a_case_that_fails = refl
+
+-- ---- input_of
+
+abbrev place : (index : ℕ) (is_signer is_writable : Bool) → InstructionAccount
+place index is_signer is_writable = record { account_index = index; is_signer = is_signer; is_writable = is_writable }
+
+abbrev given_place : (index : ℕ) (is_signer is_writable : Bool) → LoaderPlace
+given_place index is_signer is_writable =
+    record { account_index = index; is_signer = is_signer; is_writable = is_writable }
+
+-- The first example's input as the vectors record it before Agave merges flags: its first account passed twice with
+-- other flags, and the program's own account passed writable, with no upgradeable loader in the message.
+abbrev uncompiled : Case
+uncompiled = record case { instruction_accounts = [ place 0 false true, place 0 true false, place 1 false true ] }
+
+-- The model is judged on the input that a validator gives, whose places the instruction's compiling has merged.
+-- Verifies RQ-PLAT-030.
+gives_places_before_they_are_compiled : may_give_input uncompiled ≡ true
+gives_places_before_they_are_compiled = refl
+
+-- Each place of the first account takes the OR of its places' flags, and the program's own account is read-only.
+-- Verifies RQ-PLAT-030.
+compiles_places_as_the_vectors_harnesses_do : (input_of uncompiled).instruction_accounts
+    ≡ [ given_place 0 true true, given_place 0 true true, given_place 1 false false ]
+compiles_places_as_the_vectors_harnesses_do = refl
+
+-- Each field of the pointered case reaches its field of the loader's input. Every field holds a value other than its
+-- default in some account or place: pointers on, an index of 1, both flags set, and an executable account.
+-- Verifies RQ-PLAT-030.
+copies_each_field_of_the_case : input_of pointered ≡ record {
+      program_id = account_1.address;
+      accounts = [
+        record {
+          address = account_1.address;
+          lamports = 1;
+          is_executable = true;
+          owner = account_1.owner;
+          data_bytes = account_data_1;
+        },
+        record {
+          address = account_0.address;
+          lamports = 1000000;
+          is_executable = false;
+          owner = account_0.owner;
+          data_bytes = account_data_0;
+        } ];
+      instruction_accounts = [ given_place 1 true true ];
+      instruction_data = [ 1, 2 ];
+      has_account_pointers = true;
+    }
+copies_each_field_of_the_case = refl
