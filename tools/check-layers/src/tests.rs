@@ -506,6 +506,66 @@ fn refuses_an_antt_path_that_leads_out_of_the_repository() {
     );
 }
 
+const BOOTSTRAP_TABLE: &str = "## The dependency rule\n\n| Folder | Layer | May import |\n|---|---|---|\n| `compiler/` | compiler | Rattle MIR, Rattle bootstrap backend, Rattle AnTT library |\n| `compiler/proof/` | compiler proof | `compiler/`, Rattle logic, Rattle bootstrap proof, Rattle AnTT library |\n| `programs/` | programs | Rattle AnTT library |\n| `docs/` | documents | nothing |\n";
+
+/// Verifies RQ-VER-050.
+#[test]
+fn passes_the_bootstrap_folders_on_the_rows_that_name_their_part() {
+    let files = projects(
+        BOOTSTRAP_TABLE,
+        &[
+            (
+                "compiler/words/antt-project.json",
+                "{\"mounts\": {\"RattleMini\": \"/rattle/rattle/bootstrap/backend\", \"RattleLinux\": \"/rattle/rattle/logic/linux/calls\"}}",
+            ),
+            (
+                "compiler/proof/antt-project.json",
+                "{\"mounts\": {\"RattleMiniProof\": \"/rattle/rattle/bootstrap/proof\", \"X86\": \"/rattle/rattle/compiler/backend/refinement/model/source/x86\", \"RattleThreads\": \"/rattle/rattle/compiler/backend/refinement/threads\"}}",
+            ),
+            (
+                "programs/p/antt-project.json",
+                "{\"mounts\": {\"std\": \"/rattle/antt/lib\"}}",
+            ),
+        ],
+    );
+    assert_eq!(rendered(&files), Vec::<String>::new());
+}
+
+/// Verifies RQ-VER-050.
+#[test]
+fn refuses_bootstrap_folders_that_no_part_on_the_row_holds() {
+    let files = projects(
+        BOOTSTRAP_TABLE,
+        &[
+            (
+                "compiler/link/antt-project.json",
+                "{\"mounts\": {\"T\": \"/rattle/rattle/compiler/backend/refinement/behavior/tests\"}}",
+            ),
+            (
+                "compiler/words/antt-project.json",
+                "{\"mounts\": {\"X86\": \"/rattle/rattle/compiler/backend/refinement/model/source/x86\"}}",
+            ),
+            (
+                "compiler/proof/antt-project.json",
+                "{\"mounts\": {\"Rattle.x86_processor\": \"/rattle/rattle/build/mounts/x86_processor\"}}",
+            ),
+            (
+                "programs/p/antt-project.json",
+                "{\"mounts\": {\"RattleMini\": \"/rattle/rattle/bootstrap/backend\"}}",
+            ),
+        ],
+    );
+    assert_eq!(
+        rendered(&files),
+        [
+            "compiler/link/antt-project.json:1: check-layers: compiler/ may import no part of Rattle that holds the path /rattle/rattle/compiler/backend/refinement/behavior/tests. Import only what the row of compiler/ lists under May import.",
+            "compiler/proof/antt-project.json:1: check-layers: compiler/proof/ may import no part of Rattle that holds the path /rattle/rattle/build/mounts/x86_processor. Import only what the row of compiler/proof/ lists under May import.",
+            "compiler/words/antt-project.json:1: check-layers: compiler/ may import no part of Rattle that holds the path /rattle/rattle/compiler/backend/refinement/model/source/x86. Import only what the row of compiler/ lists under May import.",
+            "programs/p/antt-project.json:1: check-layers: programs/ may import no part of Rattle that holds the path /rattle/rattle/bootstrap/backend. Import only what the row of programs/ lists under May import.",
+        ]
+    );
+}
+
 /// Verifies RQ-VER-004.
 #[test]
 fn judges_an_antt_file_by_the_nearest_project_above_it() {

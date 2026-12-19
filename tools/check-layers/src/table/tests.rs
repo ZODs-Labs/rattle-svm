@@ -164,7 +164,7 @@ fn cannot_read_a_part_of_rattle_it_does_not_know() {
         problem(&with_row("| `theory/` | checked | `spec/`, Rattle std |")),
         (
             11,
-            "`Rattle std` names no part of Rattle; the parts are Rattle logic, Rattle MIR, Rattle core, Rattle AnTT library".to_owned()
+            "`Rattle std` names no part of Rattle; the parts are Rattle logic, Rattle MIR, Rattle core, Rattle AnTT library, Rattle bootstrap backend, Rattle bootstrap proof".to_owned()
         )
     );
 }

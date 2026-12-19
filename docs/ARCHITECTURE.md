@@ -60,10 +60,10 @@ assets/                    images for the README
 | spec/solana/ | specification | spec/, spec/machine/, Rattle logic |
 | spec/machine/ | specification | spec/, spec/solana/, Rattle logic |
 | theory/ | theory | spec/, spec/solana/, spec/machine/, Rattle logic |
-| compiler/ | compiler | spec/, spec/solana/, spec/machine/, Rattle MIR |
-| compiler/proof/ | compiler proof | spec/, spec/solana/, spec/machine/, theory/, compiler/ |
+| compiler/ | compiler | spec/, spec/solana/, spec/machine/, Rattle MIR, Rattle bootstrap backend, Rattle AnTT library |
+| compiler/proof/ | compiler proof | spec/, spec/solana/, spec/machine/, theory/, compiler/, Rattle logic, Rattle bootstrap proof, Rattle AnTT library |
 | library/svm/ | library | spec/solana/, Rattle core |
-| programs/ | programs | library/svm/, spec/solana/, theory/ |
+| programs/ | programs | library/svm/, spec/solana/, theory/, Rattle AnTT library |
 | verify/ | verification | nothing |
 | toolchain/ | toolchain | Rattle AnTT library |
 | tools/ | tools | nothing |
@@ -72,16 +72,25 @@ assets/                    images for the README
 
 A file's layer is the row with the longest folder that contains it. A file may import a file whose layer is its own or
 is named on its row, and nothing else. So a file in `compiler/words/`, whose layer is `compiler/`, may not import one in
-`compiler/proof/`, which has a row of its own. Parts of Rattle are named `Rattle logic`, `Rattle MIR`, `Rattle core` and
-`Rattle AnTT library`. An AnTT project file names a file of Rattle by its path below `/rattle/`, where the toolchain's
-container mounts the pinned checkout, and only where its row names a part that holds the path; its other paths stay
-inside the repository. `Rattle logic` holds `rattle/logic/`, `Rattle MIR` holds `rattle/logic/semantics/` and
-`rattle/compiler/mir/`, `Rattle core` holds `rattle/library/core/`, and each of the three also holds AnTT's library,
-`antt/lib/`, which they are written on; `Rattle AnTT library` holds that library alone. `tools/check/src/rattle.rs`
-keeps this map. The standard's `spec/` is one layer, so its three rows name each other, and a row that may import
-`spec/` names all three. Files at the root, such as `README.md`, need no row. A tracked file in a folder with no row is
-refused, so a new folder gets its row first. `tools/check-layers` enforces this table (RQ-VER-002, RQ-VER-003,
-RQ-VER-004, RQ-VER-050).
+`compiler/proof/`, which has a row of its own. Parts of Rattle are named `Rattle logic`, `Rattle MIR`, `Rattle core`,
+`Rattle AnTT library`, `Rattle bootstrap backend` and `Rattle bootstrap proof`. An AnTT project file names a file of
+Rattle by its path below `/rattle/`, where the toolchain's container mounts the pinned checkout, and only where its row
+names a part that holds the path; its other paths stay inside the repository. `Rattle logic` holds `rattle/logic/`,
+`Rattle MIR` holds `rattle/logic/semantics/` and `rattle/compiler/mir/`, `Rattle core` holds `rattle/library/core/`, and
+each of the three also holds AnTT's library, `antt/lib/`, which they are written on, so the rows of `spec/` and
+`theory/` need not name `Rattle AnTT library`, which holds that library alone. `Rattle bootstrap backend` holds
+`rattle/bootstrap/backend/` and the library folders that its project file mounts, and `Rattle bootstrap proof` holds
+`rattle/bootstrap/proof/` and the library folders that its project file mounts: the backend, the x86 model, Linux's
+platform model (`rattle/logic/linux/calls/` and `rattle/logic/linux/inputs/`) and the threads proof among them
+(ADR-0008). The two hold those folders exactly and nothing below them, where other libraries lie, such as
+`rattle/logic/guarantees/tests/`. Both files also mount `rattle/build/mounts/`, through which the proof reaches the
+Linux, x86 and runtime-theory proofs that `rattle/bootstrap/mounts/sources` lists, and the x86 model and Linux's call
+table are read from `rattle/build/` too, all written by `rattle/bootstrap/mounts/generate.sh`. No part holds
+`rattle/build/`: the pinned checkout never has it, and no tool here yet makes the copy that the generator runs on
+(ADR-0004) or mounts that copy in the container. `tools/check/src/rattle.rs` keeps this map. The standard's `spec/` is
+one layer, so its three rows name each other, and a row that may import `spec/` names all three. Files at the root, such
+as `README.md`, need no row. A tracked file in a folder with no row is refused, so a new folder gets its row first.
+`tools/check-layers` enforces this table (RQ-VER-002, RQ-VER-003, RQ-VER-004, RQ-VER-050).
 
 `verify/` and `tools/` import nothing of ours: a judge shares no code with what it judges (ADR-0003).
 
