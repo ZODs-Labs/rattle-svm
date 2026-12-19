@@ -1,0 +1,67 @@
+-- What `set_return_data` and `get_return_data` send, fill and may answer (ADR-0005). spec/solana/README.md, The calls,
+-- names each rule's source.
+
+from Prim.Native.Nat use min, ℕ
+from RattleDenotation.Platform use Event, Exchange, Footprint, replied
+from RattleGuarantees.Calls use is_named
+from RattleIntegers.Integer use negsuc, pos
+from RattleLanguage.Syntax use u64
+from RattleLanguage.Value use Value, int, ptr
+from Solana.Input use key_bytes, same_bytes
+from native.Bool use eqb, leb
+from native.List use get_or, length, take
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+
+-- `MAX_RETURN_DATA`: the most bytes of return data that a program may set.
+abbrev pub most_return_bytes : ℕ
+most_return_bytes = 1024
+
+-- A program may set at most 1,024 bytes; past that, Agave fails the instruction.
+abbrev pub is_short_return : (sent : List (List ℕ)) → Bool
+is_short_return sent = leb (length (get_or sent 0 [])) most_return_bytes
+
+-- The return data as the trace fixes it, from `some []` at the instruction's start: a `set_return_data` makes it
+-- `some` of what was sent, and an invoke's reply makes it `none`, unknown, since the callee may set it.
+abbrev pub return_data_after : (known : Option (List ℕ)) → List Event → Option (List ℕ)
+return_data_after known [] = known
+return_data_after known (replied _ call ∷ rest) =
+    return_data_after
+      (cond (is_named "set_return_data" call.request.name) (some (get_or call.request.sent 0 []))
+        (cond (is_named "invoke" call.request.name) none known))
+      rest
+return_data_after known (_ ∷ rest) = return_data_after known rest
+
+-- A pointer and a size for the room, then a pointer to 32 bytes for the id of the program that set the data.
+abbrev pub return_footprint : List Value → Option Footprint
+return_footprint [ ptr room_start, int u64 (pos room), ptr id_start ] =
+    some (record {
+      arguments = [ room ];
+      sent = [];
+      filled = [ record { start = room_start; size = room }, record { start = id_start; size = key_bytes } ];
+    })
+return_footprint _ = none
+
+-- Agave copies the first `room` bytes at most, and writes the id only if it copied some.
+abbrev pub copies_some : (room size : ℕ) (received : List (List ℕ)) → Bool
+copies_some room size [ copied, id ] =
+    eqb (length copied) (min room size)
+    && cond (eqb (min room size) 0) (eqb (length id) 0) (eqb (length id) key_bytes)
+copies_some _ _ _ = false
+
+-- The answer is the whole size of the return data, which may exceed what was copied. An answer of 0 that fills nothing
+-- is the reply that every row has to allow.
+abbrev pub get_return_allows : List Event → Exchange → Bool
+get_return_allows trace call =
+    let room = get_or call.request.arguments 0 0 in
+    elim call.result [
+      | pos size ↦
+          (eqb size 0 && eqb (length call.received) 0)
+          || (leb size most_return_bytes && copies_some room size call.received
+              && elim (return_data_after (some []) trace) [
+                | some held ↦ eqb size (length held) && same_bytes (get_or call.received 0 []) (take room held)
+                | none ↦ true
+              ])
+      | negsuc _ ↦ false
+    ]

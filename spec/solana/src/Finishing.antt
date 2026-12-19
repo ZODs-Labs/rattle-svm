@@ -1,0 +1,39 @@
+-- What every program's claim on Solana has to imply of its `finish` events (ADR-0005, details section 2.4): a success
+-- ends with one, a failure has none, and nothing is asked after one.
+
+from Prim.Native.Nat use suc, ℕ
+from RattleDenotation.Platform use Event, Exchange, replied, requested
+from RattleGuarantees.Calls use calls_of, is_named
+from RattleGuarantees.Guarantee use Claim
+from RattleLanguage.Options use any
+from std.Bool use Bool, cond, false, not, true
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌
+
+abbrev pub is_finish : Exchange → Bool
+is_finish call = is_named "finish" call.request.name
+
+abbrev pub is_request : Event → Bool
+is_request (requested _ _) = true
+is_request _ = false
+
+-- Once a finish has replied, the program asks nothing more.
+abbrev pub asks_nothing_after_finish : List Event → Bool
+asks_nothing_after_finish [] = true
+asks_nothing_after_finish (replied _ call ∷ rest) =
+    cond (is_finish call) (not (any is_request rest)) (asks_nothing_after_finish rest)
+asks_nothing_after_finish (_ ∷ rest) = asks_nothing_after_finish rest
+
+abbrev pub last_is_finish : List Exchange → Bool
+last_is_finish [] = false
+last_is_finish (call ∷ []) = is_finish call
+last_is_finish (_ ∷ rest) = last_is_finish rest
+
+-- Whatever the program's contract allows, it asks nothing once a finish has replied; if it ends with status 0, its
+-- last completed call is a finish; and if it ends with any other status, it made no finish, since Agave then fails the
+-- instruction and keeps none of its accounts.
+pub record EndsByFinish {κ μ} (claim : Claim {κ, μ}) : Type (κ ⊔ μ) where
+  pub always : (events : List Event) → claim.always events → asks_nothing_after_finish events ≡ true
+  pub succeeds : (events : List Event) → claim.ensures 0 events → last_is_finish (calls_of events) ≡ true
+  pub fails : (status : ℕ) (events : List Event)
+      → claim.ensures (suc status) events → any is_finish (calls_of events) ≡ false

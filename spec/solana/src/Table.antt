@@ -1,0 +1,93 @@
+-- Solana's system-call table, the one that `IsVerified` takes (rattle/logic/guarantees/src/Verified.antt, line 51):
+-- a row for each call that a program on Solana may make (ADR-0005, as ADR-0011 amends it), and Rattle's `report`.
+-- spec/solana/README.md, The calls, names each row's source and says how far each is from Agave.
+
+from Prim.Native.String use String
+from RattleDenotation.Platform use Footprint, SystemCall
+from RattleGuarantees.Calls use is_named
+from RattleIntegers.Integer use negsuc, pos
+from RattleLanguage.Syntax use u8
+from RattleLanguage.Target use is_report
+from RattleLanguage.Value use Value, int
+from RattleStatements.Linking.Bare {0} use is_zero, no_buffer, silent_report
+from Solana.Invoke use accepts_invoke, invoke_allows, invoke_footprint, layout_counts, statics_list
+from Solana.Lists use sent_list, sent_list_footprint
+from Solana.ReturnData use get_return_allows, is_short_return, return_footprint
+from std.Bool use cond, false, true
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use refl
+
+-- Rattle's `report`, the text of a panic: it sends the text and answers 0, as on a platform with no system calls.
+abbrev pub report_row : SystemCall
+report_row = silent_report
+
+-- `log` sends the bytes of a message, as Agave's `sol_log_`, and answers 0.
+abbrev pub log_row : SystemCall
+log_row = silent_report
+
+-- `set_return_data` sends the bytes to return, at most 1,024 of them, and answers 0.
+abbrev pub set_return_row : SystemCall
+set_return_row = record silent_report { accepts = is_short_return }
+
+abbrev pub get_return_row : SystemCall
+get_return_row = record {
+  header = λ _. no_buffer;
+  list = λ _ _. no_buffer;
+  footprint = λ _ _. return_footprint;
+  accepts = λ _. true;
+  exits = false;
+  allows = get_return_allows;
+  can_answer = λ _ _. (pos 0, refl, refl);
+}
+
+abbrev pub invoke_row : SystemCall
+invoke_row = record {
+  header = layout_counts;
+  list = statics_list;
+  footprint = invoke_footprint;
+  accepts = accepts_invoke;
+  exits = false;
+  allows = λ _ call. invoke_allows call;
+  can_answer = λ _ _. (negsuc 0, refl, refl);
+}
+
+-- `finish` sends the list of statics that it is given, the input's, and answers 0. It compiles to no instruction
+-- (ADR-0005), so the row describes the input that Agave reads back once the program returns.
+abbrev pub finish_row : SystemCall
+finish_row = record {
+  header = λ _. no_buffer;
+  list = sent_list;
+  footprint = λ _. sent_list_footprint;
+  accepts = λ _. true;
+  exits = false;
+  allows = λ _ call. is_zero call.result;
+  can_answer = λ _ _. (pos 0, refl, refl);
+}
+
+abbrev pub exit_footprint : List Value → Option Footprint
+exit_footprint [ int u8 (pos status) ] = some (record { arguments = [ status ]; sent = []; filled = [] })
+exit_footprint _ = none
+
+-- `exit` ends the program with a status of one byte. The backend compiles it, with a status not 0, to Agave's `abort`,
+-- which fails the instruction (ADR-0005).
+abbrev pub exit_row : SystemCall
+exit_row = record {
+  header = λ _. no_buffer;
+  list = λ _ _. no_buffer;
+  footprint = λ _ _. exit_footprint;
+  accepts = λ _. true;
+  exits = true;
+  allows = λ _ _. true;
+  can_answer = λ _ _. (pos 0, refl, refl);
+}
+
+abbrev pub solana_calls : (name : String) → Option SystemCall
+solana_calls name =
+    cond (is_report name) (some report_row)
+      (cond (is_named "log" name) (some log_row)
+        (cond (is_named "invoke" name) (some invoke_row)
+          (cond (is_named "set_return_data" name) (some set_return_row)
+            (cond (is_named "get_return_data" name) (some get_return_row)
+              (cond (is_named "finish" name) (some finish_row)
+                (cond (is_named "exit" name) (some exit_row) none))))))
