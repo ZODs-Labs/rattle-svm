@@ -1,6 +1,6 @@
 #!/bin/sh
-# Shows that copy-rattle makes the patched copy only from the pinned tree and patches that apply exactly, with its
-# manifest. It runs a copy of this folder, with stubs for check-rattle and docker, on a stand-in Rattle under TMPDIR.
+# Shows that copy-rattle makes the patched copy only from the pinned tree and patches that apply exactly, and that
+# run-antt mounts one only while its manifest holds. Its check-rattle and docker are stubs, on a stand-in Rattle.
 # shellcheck source-path=SCRIPTDIR
 set -eu
 set -o pipefail
@@ -76,9 +76,17 @@ cp "$work/place.patch" "$repo/toolchain/patches/0001-stand-in.patch"
 printf '%s\n' '-- the library' >"$repo/spec/solana/signatures/src/Lib.antt"
 mkdir "$repo/tools"
 printf 'spec/solana/signatures/src/Lib.antt nat\n' >"$repo/tools/allowed-native-extensions.txt"
+printf '# No copy is pinned until the first is made.\n' >"$repo/toolchain/copy.sha256"
+
+# A build whose programs the stand-in's antt.sha256 pins for the platform that the docker below names.
+mkdir -p "$work/out/bin" "$work/project"
+printf 'antt\n' >"$work/out/bin/antt" && printf 'antt-core\n' >"$work/out/bin/antt-core"
+cp "$repo/toolchain/rattle.rev" "$work/out/rattle.rev"
+(cd "$work/out/bin" && sha256sum antt antt-core) | sed 's/^/linux\/testing  /' >"$repo/toolchain/antt.sha256"
 
 # This docker names linux/testing as its platform. Its run keeps its arguments, one a line, in DOCKER_ARGUMENTS, and,
-# given a tree mounted writable at /rattle, plays generate.sh there and exits with GENERATE_STATUS.
+# given a tree mounted writable at /rattle as copy-rattle gives one, plays generate.sh there and exits with
+# GENERATE_STATUS.
 mkdir "$work/bin"
 cat >"$work/bin/docker" <<'EOF'
 #!/bin/sh
@@ -97,18 +105,29 @@ case $1 in
           ;;
       esac
     done
+    echo 'measure: exit 0, wall 0.0 s' >&2
     ;;
 esac
 EOF
 chmod +x "$work/bin/docker"
 PATH=$work/bin:$PATH
 RATTLE_DIR=$rattle
-export PATH RATTLE_DIR
+TOOLCHAIN_OUT=$work/out
+export PATH RATTLE_DIR TOOLCHAIN_OUT
+unset RATTLE_COPY RATTLE_CHECKED
 mkdir "$work/copies"
 
 # variant NAME: a copy of the repository above at $work/NAME, to change one input in.
 variant() {
   cp -R "$repo" "$work/$1"
+}
+
+# copy_of NAME CHANGE...: a copy of the good copy at $work/copies/NAME, in which CHANGE runs.
+copy_of() {
+  name=$1
+  shift
+  cp -R "$work/copies/good" "$work/copies/$name"
+  (cd "$work/copies/$name" && "$@")
 }
 
 # refuses_and_leaves_nothing TEXT COPY COMMAND...: COMMAND is refused saying TEXT, and leaves no folder at COPY.
@@ -123,7 +142,7 @@ refuses_and_leaves_nothing() {
 # its manifest names the commit, the patch, the library's source and the tree, as they are.
 makes_the_copy_and_its_manifest() {
   good=$work/copies/good
-  DOCKER_ARGUMENTS=$work/generate-arguments "$repo/toolchain/copy-rattle" "$good" >/dev/null || return 1
+  DOCKER_ARGUMENTS=$work/generate-arguments "$repo/toolchain/copy-rattle" "$good" >"$work/good-output" || return 1
   grep -q RattleSolanaSignatures "$good/tree/rattle/logic/generated/antt-project.json" &&
     cmp -s "$repo/spec/solana/signatures/src/Lib.antt" "$good/tree/rattle/logic/solana/signatures/src/Lib.antt" &&
     [ -f "$good/tree/rattle/build/mounts/generated" ] || return 1
@@ -144,6 +163,20 @@ generates_in_the_copy_with_no_network() {
     [ "$(tail -2 "$arguments" | head -1)" = bash ] && [ "$(tail -1 "$arguments")" = bootstrap/mounts/generate.sh ]
 }
 
+# prints_the_line_to_pin: copy-rattle printed the line that pins the good copy, and that no pin holds it yet.
+prints_the_line_to_pin() {
+  sed 's/^/     /' "$work/good-output" | tail -1
+  grep -q -x -F "toolchain/copy.sha256 does not pin this copy, so run-antt refuses it until it holds this line: \
+linux/testing  $("$tree_hash" "$work/copies/good/tree")" "$work/good-output"
+}
+
+# says_when_the_pin_holds_it: a second copy of the same inputs is the tree that the pin holds, and copy-rattle says so.
+says_when_the_pin_holds_it() {
+  "$repo/toolchain/copy-rattle" "$work/copies/good-again" >"$work/good-again-output" || return 1
+  grep -q -x -F "toolchain/copy.sha256 pins this copy: linux/testing  $("$tree_hash" "$work/copies/good/tree")" \
+    "$work/good-again-output"
+}
+
 # project_refused NAME TEXT PROJECT: a patch that gives Solana's place the project file PROJECT makes no copy: it is
 # refused saying TEXT, and leaves nothing.
 project_refused() {
@@ -153,12 +186,43 @@ project_refused() {
   refuses_and_leaves_nothing "$2" "$work/copies/$1" "$work/$1/toolchain/copy-rattle" "$work/copies/$1"
 }
 
+# runs_on CHANGE...: run-antt checks the project on the good copy, and CHANGE holds of the container's arguments.
+runs_on() {
+  DOCKER_ARGUMENTS=$work/run-arguments RATTLE_COPY=$work/copies/good env -u RATTLE_DIR \
+    "$repo/toolchain/run-antt" "$work/project" antt check src 2>/dev/null || return 1
+  "$@" "$work/run-arguments"
+}
+
+mounts_the_copy_read_only() {
+  grep -q -x -F "type=bind,src=$work/copies/good/tree,dst=/rattle,readonly" "$1"
+}
+
+# mounts_the_copy_and_this_repository: with --mount-repository too, the container has both, each read only.
+mounts_the_copy_and_this_repository() {
+  DOCKER_ARGUMENTS=$work/both-arguments RATTLE_COPY=$work/copies/good "$repo/toolchain/run-antt" --mount-repository \
+    "$work/project" antt check src 2>/dev/null || return 1
+  mounts_the_copy_read_only "$work/both-arguments" &&
+    grep -q -x -F "type=bind,src=$repo,dst=/repo,readonly" "$work/both-arguments"
+}
+
+# runs_at_its_place_in_the_copy: a folder of the copy's tree runs at its own place under /rattle.
+runs_at_its_place_in_the_copy() {
+  DOCKER_ARGUMENTS=$work/place-arguments RATTLE_COPY=$work/copies/good "$repo/toolchain/run-antt" \
+    "$work/copies/good/tree/rattle/logic/solana/signatures" antt check src 2>/dev/null || return 1
+  [ "$(grep -A1 -x -e --workdir "$work/place-arguments" | tail -1)" = /rattle/rattle/logic/solana/signatures ]
+}
+
 copy_rattle=$repo/toolchain/copy-rattle
 # Verifies RQ-VER-064.
 check "a copy is made of the pinned tree, its patch, its library and generate.sh, with a manifest of each" \
   makes_the_copy_and_its_manifest
 # Verifies RQ-VER-064.
 check "generate.sh runs in the base image with no network, on the copy's tree" generates_in_the_copy_with_no_network
+# Verifies RQ-VER-064.
+check "copy-rattle prints the line that would pin the copy, and that the pin does not hold it" prints_the_line_to_pin
+printf 'linux/testing  %s\n' "$("$tree_hash" "$work/copies/good/tree")" >>"$repo/toolchain/copy.sha256"
+# Verifies RQ-VER-064.
+check "a second copy of the same inputs is the pinned tree, and copy-rattle says so" says_when_the_pin_holds_it
 # Verifies RQ-VER-064.
 check "no COPY is a usage error" refuses "usage: copy-rattle COPY" "$copy_rattle"
 # Verifies RQ-VER-064.
@@ -239,4 +303,91 @@ check "a library with no source in spec/solana is refused, and no copy is left" 
 check "a generate.sh that fails fails the copy, and no copy is left" \
   refuses_and_leaves_nothing "generate.sh failed in the copy with status 2" "$work/copies/not-generated" \
   env GENERATE_STATUS=2 "$copy_rattle" "$work/copies/not-generated"
+
+# Verifies RQ-VER-065.
+check "a copy whose manifest holds is mounted read only at /rattle, with no checkout" runs_on mounts_the_copy_read_only
+# Verifies RQ-VER-065.
+check "a folder of the copy runs at its place under /rattle" runs_at_its_place_in_the_copy
+# Verifies RQ-VER-065.
+check "with --mount-repository, the copy is mounted at /rattle and this repository at /repo" \
+  mounts_the_copy_and_this_repository
+
+# refused_copy TEXT REPOSITORY COPY: run-antt of REPOSITORY refuses COPY saying TEXT.
+refused_copy() {
+  refuses "$1" env RATTLE_COPY="$3" "$2/toolchain/run-antt" "$work/project" antt check src
+}
+
+variant other-commit
+sed 's/^commit .*/commit 0000000000000000000000000000000000000000/' "$repo/toolchain/rattle.rev" \
+  >"$work/other-commit/toolchain/rattle.rev"
+# Verifies RQ-VER-065.
+check "a copy of another commit than the one pinned now is refused at its manifest's line 1" \
+  refused_copy "line 1 of its manifest reads \"commit $commit\"" "$work/other-commit" "$work/copies/good"
+
+variant changed-patch
+printf 'A header changed since.\n' | cat - "$work/place.patch" >"$work/changed-patch/toolchain/patches/0001-stand-in.patch"
+# Verifies RQ-VER-065.
+check "a copy made before its patch changed is refused at its manifest's line 2" \
+  refused_copy "line 2 of its manifest reads \"patch" "$work/changed-patch" "$work/copies/good"
+
+variant added-patch
+cp "$work/source.patch" "$work/added-patch/toolchain/patches/0002-stand-in.patch"
+# Verifies RQ-VER-065.
+check "a copy made before a patch was added is refused where the new patch's line stands" \
+  refused_copy "line 3 of its manifest reads \"signatures" "$work/added-patch" "$work/copies/good"
+
+variant changed-source
+printf '%s\n' '-- changed since' >>"$work/changed-source/spec/solana/signatures/src/Lib.antt"
+# Verifies RQ-VER-065.
+check "a copy made before its library's source changed is refused at its manifest's line 3" \
+  refused_copy "where the inputs and the tree as they are now give \"signatures $("$tree_hash" \
+    "$work/changed-source/spec/solana/signatures/src")\"" "$work/changed-source" "$work/copies/good"
+
+copy_of changed-tree touch tree/rattle/logic/added.antt
+# Verifies RQ-VER-065.
+check "a copy whose tree changed after it was made is refused at its manifest's line 4" \
+  refused_copy "line 4 of its manifest reads \"after-generate" "$repo" "$work/copies/changed-tree"
+
+copy_of forged sh -c \
+  'touch tree/rattle/logic/forged.antt && sed "4s/.*/after-generate $("$0" tree)/" manifest >m && mv m manifest' \
+  "$tree_hash"
+# Verifies RQ-VER-065.
+check "a forged copy, whose manifest matches its own tree, is refused for the pin" refused_copy \
+  "pins $("$tree_hash" "$work/copies/good/tree"): its manifest names the inputs as they are" "$repo" \
+  "$work/copies/forged"
+
+variant no-pin
+printf '# No copy is pinned.\n' >"$work/no-pin/toolchain/copy.sha256"
+# Verifies RQ-VER-065.
+check "a platform that toolchain/copy.sha256 pins no copy for is refused" \
+  refused_copy "pins no copy for linux/testing" "$work/no-pin" "$work/copies/good"
+
+variant two-pins
+printf 'linux/testing  %064d\n' 0 >>"$work/two-pins/toolchain/copy.sha256"
+# Verifies RQ-VER-065.
+check "a toolchain/copy.sha256 that pins a platform twice is refused" \
+  refused_copy "by one SHA-256 of 64 hex digits" "$work/two-pins" "$work/copies/good"
+
+copy_of edited-manifest sh -c 'sed "2s/^patch [0-9a-f]*/patch 0000/" manifest >edited && mv edited manifest'
+# Verifies RQ-VER-065.
+check "a manifest edited to name other inputs is refused" \
+  refused_copy "line 2 of its manifest reads \"patch 0000 0001-stand-in.patch\"" "$repo" "$work/copies/edited-manifest"
+
+copy_of short-manifest sh -c 'sed "\$d" manifest >short && mv short manifest'
+# Verifies RQ-VER-065.
+check "a manifest with a line missing is refused" \
+  refused_copy "line 4 of its manifest is missing" "$repo" "$work/copies/short-manifest"
+
+copy_of long-manifest sh -c 'echo "patch 1 0002-extra.patch" >>manifest'
+# Verifies RQ-VER-065.
+check "a manifest with a line added is refused" refused_copy \
+  "line 5 of its manifest reads \"patch 1 0002-extra.patch\", where the inputs and the tree as they are now give no" \
+  "$repo" "$work/copies/long-manifest"
+
+copy_of no-manifest rm manifest
+# Verifies RQ-VER-065.
+check "a RATTLE_COPY with no manifest is refused" \
+  refused_copy "holds no manifest and tree" "$repo" "$work/copies/no-manifest"
+# Verifies RQ-VER-065.
+check "a RATTLE_COPY that is no folder is refused" refused_copy "is not a folder" "$repo" "$work/copies/absent"
 finish

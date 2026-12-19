@@ -15,6 +15,8 @@ out=$(cd "${TOOLCHAIN_OUT:?set TOOLCHAIN_OUT to a folder that build-antt filled}
 rattle=$("$tests/../check-rattle")
 RATTLE_CHECKED=$rattle
 export RATTLE_CHECKED
+# These checks are of runs on the checkout, so a caller's patched copy takes no part.
+unset RATTLE_COPY
 mkdir "$work/plain"
 
 # project NAME TEXT: an AnTT project at $work/NAME whose one module is TEXT.

@@ -72,3 +72,9 @@ docker run --rm --platform "$platform" --network none \
 manifest_of "$tree" >"$copy/manifest"
 trap - EXIT
 cat "$copy/manifest"
+pin="$platform  $(sed -n 's/^after-generate //p' "$copy/manifest")"
+if grep -q -x -F "$pin" "$toolchain/copy.sha256"; then
+  printf 'toolchain/copy.sha256 pins this copy: %s\n' "$pin"
+else
+  printf 'toolchain/copy.sha256 does not pin this copy, so run-antt refuses it until it holds this line: %s\n' "$pin"
+fi

@@ -10,6 +10,9 @@ toolchain=$(cd "$(dirname "$0")" && pwd -P)
 . "$toolchain/host.sh"
 repository=$(cd "$toolchain/.." && pwd -P)
 run_antt=$toolchain/run-antt
+# The cases mount nothing that only the patched copy of Rattle holds, so they run on the checkout, whatever a caller's
+# RATTLE_COPY names, until a case needs the copy.
+unset RATTLE_COPY
 known=$repository/verify/vectors/known-refusals
 golden=$repository/verify/vectors/tests/golden/stable-vm-serialization.txt
 # The native extensions that the cases' project file names (docs/seams/cases.md): the slow kernel reads no project

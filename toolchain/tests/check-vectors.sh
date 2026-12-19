@@ -66,6 +66,7 @@ fi
 program=$2
 shift 2
 printf '%s %s %s\n' "$mounted" "$program" "$*" >>"$SCENARIO/calls"
+[ -z "${RATTLE_COPY:-}" ] || printf 'RATTLE_COPY %s\n' "$RATTLE_COPY" >>"$SCENARIO/calls"
 if [ "$program" = antt ]; then
   printf 'cache files before: %s\n' "$(ls -A "$ANTT_CACHE_DIR" | wc -l | tr -d ' ')" >>"$SCENARIO/calls"
   while IFS= read -r module; do
@@ -157,7 +158,19 @@ rechecks_2001_claims_in_two_calls() {
     called many '^judge-cases recheck .*claims-to-recheck\.aa\.out [^ ]*claims-to-recheck\.ab\.out$' 1
 }
 
+# runs_on_the_checkout_though_a_copy_is_named: with RATTLE_COPY exported, the run passes, and no call of run-antt sees
+# it, so every call runs on the checkout.
+runs_on_the_checkout_though_a_copy_is_named() {
+  (
+    RATTLE_COPY=$work/a-copy
+    export RATTLE_COPY
+    passes with-copy
+  ) || return 1
+  called with-copy '^RATTLE_COPY ' 0
+}
+
 scenario good
+scenario with-copy
 scenario many && awk 'BEGIN { for (i = 1; i <= 2001; i++) printf "claim Cases.Case_a_1.c%d\n", i }' >"$work/many/plan"
 scenario in-part && echo Cases.Case_a_1 >"$work/in-part/in-part" &&
   printf 'module-in-part Cases.Case_a_1\nclaim Cases.Case_b_2.allowed\n' >"$work/in-part/plan"
@@ -175,6 +188,8 @@ check "every step that agrees passes, prints the commit and the verdict, and lea
 check "each program runs once, with the arguments it must have" runs_each_program_with_its_arguments
 # Verifies RQ-VER-062.
 check "2,001 claims take two calls of the slow kernel, both of whose outputs are judged" rechecks_2001_claims_in_two_calls
+check "a RATTLE_COPY that the caller exports is not followed: the cases run on the checkout" \
+  runs_on_the_checkout_though_a_copy_is_named
 # Verifies RQ-VER-060.
 check "the recheck reads no file of a module that the plan leaves out" passes in-part
 # Verifies RQ-VER-060.

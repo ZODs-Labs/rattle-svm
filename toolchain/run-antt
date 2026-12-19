@@ -1,6 +1,6 @@
 #!/bin/sh
-# run-antt [--mount-repository] FOLDER antt|antt-core [ARGUMENT...]: verifies the checkout, runs the built program in
-# FOLDER in the build's image and exits with its status; toolchain/README.md gives the paths and /repo's option.
+# run-antt [--mount-repository] FOLDER antt|antt-core [ARGUMENT...]: verifies the checkout, or the copy in RATTLE_COPY,
+# then runs the program in FOLDER in the build's image and exits with its status; toolchain/README.md gives the paths.
 # shellcheck source-path=SCRIPTDIR
 set -eu
 set -o pipefail
@@ -8,6 +8,8 @@ set -o pipefail
 toolchain=$(cd "$(dirname "$0")" && pwd -P)
 # shellcheck source=host.sh
 . "$toolchain/host.sh"
+# shellcheck source=copy.sh
+. "$toolchain/copy.sh"
 
 repository=
 if [ "${1:-}" = --mount-repository ]; then
@@ -25,9 +27,12 @@ case $program in
   *) refuse "PROGRAM must be antt or antt-core, not $program." ;;
 esac
 
-# A test of this folder that runs many checks verifies the checkout once, and sets RATTLE_CHECKED to what check-rattle
-# printed for its own calls alone; anyone can set it, so nothing else should.
-if [ -n "${RATTLE_CHECKED:-}" ] && [ -d "${RATTLE_DIR:-}" ] &&
+# The tree mounted at /rattle is the patched copy, verified by its manifest, when RATTLE_COPY names one, and else the
+# checkout. A test of this folder that runs many checks verifies the checkout once, and sets RATTLE_CHECKED to what
+# check-rattle printed for its own calls alone; anyone can set it, so nothing else should.
+if [ -n "${RATTLE_COPY:-}" ]; then
+  rattle=$(verified_copy "$RATTLE_COPY") || exit 1
+elif [ -n "${RATTLE_CHECKED:-}" ] && [ -d "${RATTLE_DIR:-}" ] &&
   [ "$(cd "$RATTLE_DIR" && pwd -P)" = "$RATTLE_CHECKED" ]; then
   rattle=$RATTLE_CHECKED
 else
