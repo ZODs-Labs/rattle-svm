@@ -7,12 +7,13 @@ from RattleDenotation.Context use type_layout
 from RattleLanguage.Bytes use Range, end_of, range
 from RattleLanguage.Layout use Layout
 from RattleLanguage.Layout.Scalars use int_layout, pointer_layout
-from RattleLanguage.Layout.Shapes use Shape as Arranged, aggregate_layout, array_shape
-from RattleLanguage.Options use all, any, bind, only_if, repeat
+from RattleLanguage.Layout.Shapes use aggregate_layout, array_shape
+from RattleLanguage.Options use all, any, only_if, repeat
 from RattleLanguage.Syntax use Static, StaticId, Ty, u64, u8
-from RattleLanguage.Target use address_space
+from RattleLanguage.Target use Target, address_space, max_type_size, word_bytes
 from RattleLanguage.Types use Declarations, array_of, instantiate, scalar
 from RattleLanguage.Value use Pointer, uninit
+from RattleLinuxHost.Statics {0} use array_laid_out
 from RattleMachine.Statics use Placement
 from RattleMemory.Memory use Block, Memory, allocate, is_clear_of, new_block, pointer_into, static
 from RattleMemory.Result use Result, assume, done, required, ◌>>=◌, ◌>>◌
@@ -438,42 +439,50 @@ span_bound input given =
 
 -- ---- Rattle's layout of each static's type
 
--- On the Solana target Rattle lays out an array of n bytes at n bytes aligned to 1, and an array of n 64-bit words or
--- pointers at 8n bytes aligned to 8 (rattle/logic/semantics/language/src/Layout.antt, lines 101 to 111; its
--- Layout/Shapes.antt, lines 116 to 126; Layout/Scalars.antt, lines 75 to 78 and 125 to 130).
-part_laid_out : (declarations : Declarations) (depth : ℕ) (one : Part) → length one.cells < 2 ^ 62
+-- The alignment of a static's elements on a target: a byte's, a 64-bit word's or a pointer's.
+abbrev element_align : Target → Shape → ℕ
+element_align target bytes_shape = (int_layout target u8).align
+element_align target words_shape = (int_layout target u64).align
+element_align target pointers_shape = target.pointer_align
+
+-- On a target with 8-byte words, in declarations whose types may nest, Rattle lays out an array of n `u8`s at n bytes
+-- and an array of n `u64`s or raw pointers at 8n bytes, each aligned as its element (rattle/logic/linux/host/src/
+-- Statics.antt, lines 213 to 227; rattle/logic/semantics/language/src/Layout/Shapes.antt, lines 116 to 126).
+part_laid_out : (D : Declarations) (one : Part) → 0 < D.limits.max_type_depth → word_bytes D.target ≡ 8
+    → length one.cells ≤ max_type_size D.target
     → length one.cells % align_of one ≡ 0
     → (layout : Layout)
-      × (type_layout (record { declarations = on_solana declarations depth; environment = [] }) (type_of one)
-        ≡ some layout)
-      × (layout.size ≡ length one.cells) × (layout.align ≡ align_of one)
-part_laid_out declarations depth (record { cells = c; shape = bytes_shape; .. }) small divides =
+      × (type_layout (record { declarations = D; environment = [] }) (type_of one) ≡ some layout)
+      × (layout.size ≡ length one.cells) × (layout.align ≡ element_align D.target one.shape)
+part_laid_out D (record { cells = c; shape = bytes_shape; .. }) deep wide small divides =
     let n = length c in
-    let element = int_layout solana u8 in
-    let ty = array_of (scalar (Ty.int u8)) n in
-    let fits : leb (n * 1) 9223372036854775807 ≡ true = (leb-eq-true_iff (n * 1) 9223372036854775807).1 (omega) in
-    (aggregate_layout solana ty (array_shape element n),
-      ap (λ (o : Option Arranged). bind o λ (shape : Arranged). some (aggregate_layout solana ty shape))
-        (only_if_true (array_shape element n) (leb (n * 1) 9223372036854775807) fits),
+    let fits : leb (n * 1) (max_type_size D.target) ≡ true =
+      (leb-eq-true_iff (n * 1) (max_type_size D.target)).1 (omega) in
+    (aggregate_layout D.target (array_of (scalar (Ty.int u8)) n) (array_shape (int_layout D.target u8) n),
+      array_laid_out ⦃D = D⦄ (Ty.int u8) (int_layout D.target u8) n refl deep fits,
       omega, refl)
-part_laid_out declarations depth (record { cells = c; shape = words_shape; .. }) small divides =
+part_laid_out D (record { cells = c; shape = words_shape; .. }) deep wide small divides =
     let n = length c / 8 in
-    let element = int_layout solana u64 in
-    let ty = array_of (scalar (Ty.int u64)) n in
-    let fits : leb (n * 8) 9223372036854775807 ≡ true = (leb-eq-true_iff (n * 8) 9223372036854775807).1 (omega) in
-    (aggregate_layout solana ty (array_shape element n),
-      ap (λ (o : Option Arranged). bind o λ (shape : Arranged). some (aggregate_layout solana ty shape))
-        (only_if_true (array_shape element n) (leb (n * 8) 9223372036854775807) fits),
+    let fits : leb (n * 8) (max_type_size D.target) ≡ true =
+      (leb-eq-true_iff (n * 8) (max_type_size D.target)).1 (omega) in
+    (aggregate_layout D.target (array_of (scalar (Ty.int u64)) n) (array_shape (int_layout D.target u64) n),
+      array_laid_out ⦃D = D⦄ (Ty.int u64) (int_layout D.target u64) n refl deep fits,
       omega, refl)
-part_laid_out declarations depth (record { cells = c; shape = pointers_shape; .. }) small divides =
+part_laid_out D (record { cells = c; shape = pointers_shape; .. }) deep wide small divides =
     let n = length c / 8 in
-    let element = pointer_layout solana 0 in
-    let ty = array_of (scalar Ty.raw_pointer) n in
-    let fits : leb (n * 8) 9223372036854775807 ≡ true = (leb-eq-true_iff (n * 8) 9223372036854775807).1 (omega) in
-    (aggregate_layout solana ty (array_shape element n),
-      ap (λ (o : Option Arranged). bind o λ (shape : Arranged). some (aggregate_layout solana ty shape))
-        (only_if_true (array_shape element n) (leb (n * 8) 9223372036854775807) fits),
-      omega, refl)
+    let in_words : n * word_bytes D.target ≡ n * 8 = ap (λ (w : ℕ). n * w) wide in
+    let fits : leb (n * word_bytes D.target) (max_type_size D.target) ≡ true =
+      ap (λ (bytes : ℕ). leb bytes (max_type_size D.target)) in_words
+      ∙ (leb-eq-true_iff (n * 8) (max_type_size D.target)).1 (omega) in
+    (aggregate_layout D.target (array_of (scalar Ty.raw_pointer) n) (array_shape (pointer_layout D.target 0) n),
+      array_laid_out ⦃D = D⦄ Ty.raw_pointer (pointer_layout D.target 0) n refl deep fits,
+      in_words ∙ omega, refl)
+
+-- On Solana, bytes are aligned to 1, and words and pointers to 8.
+solana_aligns : (shape : Shape) → element_align solana shape ≡ align_of_shape shape
+solana_aligns bytes_shape = refl
+solana_aligns words_shape = refl
+solana_aligns pointers_shape = refl
 
 -- ---- Placing the statics
 
@@ -489,10 +498,11 @@ places_each declarations depth placement input held id floor ceiling [] memory _
 places_each declarations depth placement input held id floor ceiling (one ∷ rest) memory bounded below h at =
     let next = one.address + length one.cells in
     let fits = floor_le_ceiling next ceiling rest h.4 in
-    let laid = part_laid_out declarations depth one (omega) h.3 in
+    let roomy : length one.cells ≤ 9223372036854775807 = omega in
+    let laid = part_laid_out (on_solana declarations depth) one (omega) refl roomy h.3 in
     let layout = laid.0 in
     let size_is = laid.2 in
-    let align_is = laid.3 in
+    let align_is = laid.3 ∙ solana_aligns one.shape in
     let placed_is = at.0 in
     let new : Block =
       record (new_block (static id) (range (placement.of_static id) layout.size) λ _. uninit) {

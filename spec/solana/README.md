@@ -222,8 +222,9 @@ and any memory whose blocks all end by 2^34, it places each static of the input,
 type by Rattle's `type_layout`, and allocates a block at `placement.of_static` of its id with that layout's size and
 alignment. Its parts:
 
-- Rattle's layout of each static's type, `part_laid_out`: on the Solana target an array of n `u8`s has size n and
-  alignment 1, and an array of n `u64`s or n raw pointers size 8n and alignment 8, for any n below 2^62.
+- Rattle's layout of each static's type, `part_laid_out`: on any target with 8-byte words whose types may nest, an
+  array of n `u8`s has size n and an array of n `u64`s or n raw pointers size 8n, if no larger than the target's
+  largest type, each aligned as its element; on Solana, that is to 1 and to 8.
 - The statics ascend: each piece starts after the gap that follows the one before it and is cut into statics that
   tile it, and a static typed as words or pointers starts at a multiple of 8, since the cut types it so only there.
 - The whole input spans at most 2^32 addresses, which `may_give`'s bounds on keys, data, places and instruction data
