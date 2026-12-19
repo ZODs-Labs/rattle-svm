@@ -64,24 +64,39 @@ behaving stray-twin && answers stray-twin other/twin/src 0 "src/Lib.antt: 1 decl
 behaving empty-reason && printf '\n' >"$work/empty-reason/broken/wrong/reason"
 mkdir "$work/empty"
 
+# Verifies RQ-VER-059.
 check "a project, its tests and a case that all behave pass" passes_every_check good
+# Verifies RQ-VER-059.
 check "a refused project that prints other words than its reason fails" \
   refuses "FAIL broken/wrong: the refused project is refused" "$check_cases" "$work/other-words"
+# Verifies RQ-VER-059.
 check "a refused project that antt accepts fails" \
   refuses "FAIL broken/wrong: the refused project is refused" "$check_cases" "$work/accepted"
+# Verifies RQ-VER-059.
 check "a refused project that meets a limit, status 3, fails, as a limit is no refusal" \
   refuses "FAIL broken/wrong: the refused project is refused" "$check_cases" "$work/at-a-limit"
+# Verifies RQ-VER-059.
 check "a harmless twin that antt refuses fails" \
   refuses "FAIL broken/wrong: its harmless twin is accepted" "$check_cases" "$work/twin-refused"
+# Verifies RQ-VER-059.
 check "a case with no twin fails" refuses "FAIL broken/wrong: its harmless twin is accepted" "$check_cases" "$work/no-twin"
+# Verifies RQ-VER-059.
 check "a project that antt refuses fails" refuses "FAIL the project is accepted" "$check_cases" "$work/project-refused"
+# Verifies RQ-VER-059.
 check "tests that antt refuses fail" refuses "FAIL its tests are accepted" "$check_cases" "$work/tests-refused"
+# Verifies RQ-VER-059.
 check "a refused/ and twin/ with no reason beside them are refused" \
   refuses "no file reason stands beside" "$check_cases" "$work/no-reason"
+# Verifies RQ-VER-059.
 check "a twin/ with no reason beside it is refused" refuses "beside other/twin," "$check_cases" "$work/stray-twin"
+# Verifies RQ-VER-059.
 check "an empty reason is refused" refuses "broken/wrong/reason is empty" "$check_cases" "$work/empty-reason"
+# Verifies RQ-VER-059.
 check "it prints how many cases it found" prints_its_count good 1
+# Verifies RQ-VER-059.
 check "a folder with nothing to check is refused" refuses "nothing to check" "$check_cases" "$work/empty"
+# Verifies RQ-VER-059.
 check "a folder that does not exist is refused" refuses "is not a folder" "$check_cases" "$work/absent"
+# Verifies RQ-VER-059.
 check "no FOLDER is a usage error" refuses "usage: check-cases FOLDER" "$check_cases"
 finish
