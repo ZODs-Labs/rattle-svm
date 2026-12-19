@@ -1,0 +1,22 @@
+-- A compiling that demotes the program's own account but keeps each place's own flags, merging no repeats. The
+-- predicate that pins the OR, which the facts state of `as_compiled`, must refuse it.
+
+from Solana.Compiled use has_upgradeable_loader, is_program
+from Solana.Input use Input, InstructionAccount
+from SolanaTests.Rules use OrsRepeats
+from std.Bool use not, ◌&&◌, ◌||◌
+from std.List use map
+from std.Path use refl
+
+abbrev without_merging : Input → Input
+without_merging input = record input {
+  instruction_accounts =
+      map
+        (λ (place : InstructionAccount). record place {
+          is_writable = place.is_writable && (not (is_program input place) || has_upgradeable_loader input);
+        })
+        input.instruction_accounts;
+}
+
+ors_repeats : OrsRepeats without_merging
+ors_repeats = (refl, refl)

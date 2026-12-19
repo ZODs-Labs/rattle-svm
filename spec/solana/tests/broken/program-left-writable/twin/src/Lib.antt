@@ -1,0 +1,25 @@
+-- The compiling of `as_compiled`, with its demotion written as a `cond`, which gives the same flags. The predicate
+-- that pins the demotion must accept it.
+
+from Solana.Compiled use has_upgradeable_loader, is_program, signs_anywhere, writes_anywhere
+from Solana.Input use Input, InstructionAccount
+from SolanaTests.Rules use DemotesTheProgram
+from std.Bool use cond, true, ◌&&◌
+from std.List use map
+from std.Path use refl
+
+abbrev with_demotion : Input → Input
+with_demotion input = record input {
+  instruction_accounts =
+      map
+        (λ (place : InstructionAccount). record place {
+          is_signer = signs_anywhere input.instruction_accounts place.account_index;
+          is_writable =
+              writes_anywhere input.instruction_accounts place.account_index
+              && cond (is_program input place) (has_upgradeable_loader input) true;
+        })
+        input.instruction_accounts;
+}
+
+demotes_the_program : DemotesTheProgram with_demotion
+demotes_the_program = refl

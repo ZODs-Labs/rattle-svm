@@ -193,12 +193,28 @@ the statics give: their addresses come from the one running sum of `parts`, whic
 | `gives_recorded_addresses` | `account_addresses`: for each place, the addresses of its key, owner, lamports and data, read from where the statics of its entry end, and its original data length |
 | `gives_data_region_bytes` | `data_region_bytes`: for each place, the bytes of the static that holds its account's data |
 
+## The broken twins
+
+Each case in `tests/broken/` edits one thing and states of it the predicate that a fact states of the model, from
+`tests/src/Pins.antt` or `tests/src/Rules.antt`, which the twins mount: integers aligned to 16, threads on, a compiling
+that leaves the program's own account writable, and one that merges no repeated flags. AnTT refuses each for its own
+reason, a type mismatch at the pinned value. Beside each, a harmless twin writes the same thing another way that gives
+the same value, and is accepted.
+
 ## What the facts do not show
 
-They show that the record holds these values, and AnTT checks them. That the values are Solana's rests on reading
-the sources, which is tier T0: nothing compares them with a running validator yet. `has_threads` and `has_mapping`
-being false make Rattle's type checker refuse a program that starts a thread or maps memory; `has_fetch` refuses
-nothing by itself.
+They show that the records and functions hold these values, and AnTT checks them. That they are Solana's rests on
+reading the sources, which is tier T0, but for the three hand-checked shapes of `docs/vectors.md`, whose regions and
+addresses the model gives as recorded there and whose whole buffer as worked out by hand from Agave's source; the
+conformance run judges the rest against every vector. The admission of the placement is proved (T2) of this model and
+Rattle's `add_static`, not of Agave. `has_threads` and `has_mapping` being false make
+Rattle's type checker refuse a program that starts a thread or maps memory; `has_fetch` refuses nothing by itself.
+
+The model is stricter than Agave where a program grows an account's data: a store past the data is undefined, so a
+program that reallocates cannot be proved, and a callee that grows an account leaves bytes past its static that no
+static holds (ADR-0011). The bound on a top-level instruction's data rests on `Bank::verify_transaction`'s bound on a
+transaction's size. `may_give` allows inputs that no validator gives too, such as flags that no message or caller could give;
+that makes proofs harder, not guarantees false.
 
 ## Sources
 

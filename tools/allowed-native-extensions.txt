@@ -22,3 +22,15 @@ spec/solana/tests/broken/has-threads/refused/antt-project.json string
 spec/solana/tests/broken/has-threads/twin/antt-project.json nat
 spec/solana/tests/broken/has-threads/twin/antt-project.json char
 spec/solana/tests/broken/has-threads/twin/antt-project.json string
+spec/solana/tests/broken/program-left-writable/refused/antt-project.json nat
+spec/solana/tests/broken/program-left-writable/refused/antt-project.json char
+spec/solana/tests/broken/program-left-writable/refused/antt-project.json string
+spec/solana/tests/broken/program-left-writable/twin/antt-project.json nat
+spec/solana/tests/broken/program-left-writable/twin/antt-project.json char
+spec/solana/tests/broken/program-left-writable/twin/antt-project.json string
+spec/solana/tests/broken/repeats-not-merged/refused/antt-project.json nat
+spec/solana/tests/broken/repeats-not-merged/refused/antt-project.json char
+spec/solana/tests/broken/repeats-not-merged/refused/antt-project.json string
+spec/solana/tests/broken/repeats-not-merged/twin/antt-project.json nat
+spec/solana/tests/broken/repeats-not-merged/twin/antt-project.json char
+spec/solana/tests/broken/repeats-not-merged/twin/antt-project.json string

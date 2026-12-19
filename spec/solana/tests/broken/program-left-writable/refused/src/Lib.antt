@@ -1,0 +1,22 @@
+-- A compiling that merges a repeated account's flags but leaves the program's own account writable. The predicate
+-- that pins the demotion, which the facts state of `as_compiled`, must refuse it.
+
+from Solana.Compiled use signs_anywhere, writes_anywhere
+from Solana.Input use Input, InstructionAccount
+from SolanaTests.Rules use DemotesTheProgram
+from std.List use map
+from std.Path use refl
+
+abbrev without_demotion : Input → Input
+without_demotion input = record input {
+  instruction_accounts =
+      map
+        (λ (place : InstructionAccount). record place {
+          is_signer = signs_anywhere input.instruction_accounts place.account_index;
+          is_writable = writes_anywhere input.instruction_accounts place.account_index;
+        })
+        input.instruction_accounts;
+}
+
+demotes_the_program : DemotesTheProgram without_demotion
+demotes_the_program = refl

@@ -1,0 +1,30 @@
+-- The compiling of `as_compiled`, with each OR written as `any` over the places, which gives the same flags. The
+-- predicate that pins the OR must accept it.
+
+from RattleLanguage.Options use any
+from Solana.Compiled use has_upgradeable_loader, is_program
+from Solana.Input use Input, InstructionAccount
+from SolanaTests.Rules use OrsRepeats
+from native.Bool use eqb
+from std.Bool use not, ◌&&◌, ◌||◌
+from std.List use map
+from std.Path use refl
+
+abbrev with_merging : Input → Input
+with_merging input = record input {
+  instruction_accounts =
+      map
+        (λ (place : InstructionAccount). record place {
+          is_signer =
+              any (λ (other : InstructionAccount). eqb other.account_index place.account_index && other.is_signer)
+                input.instruction_accounts;
+          is_writable =
+              any (λ (other : InstructionAccount). eqb other.account_index place.account_index && other.is_writable)
+                input.instruction_accounts
+              && (not (is_program input place) || has_upgradeable_loader input);
+        })
+        input.instruction_accounts;
+}
+
+ors_repeats : OrsRepeats with_merging
+ors_repeats = (refl, refl)
