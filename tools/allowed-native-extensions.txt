@@ -7,3 +7,6 @@ toolchain/tests/false-proofs/native-wraparound/twin/antt-project.json nat
 spec/solana/antt-project.json nat
 spec/solana/antt-project.json char
 spec/solana/antt-project.json string
+spec/solana/tests/antt-project.json nat
+spec/solana/tests/antt-project.json char
+spec/solana/tests/antt-project.json string

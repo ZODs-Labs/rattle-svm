@@ -1,0 +1,57 @@
+-- What each fact about the Solana target pins, stated once for any target, so that the facts state it of `solana`
+-- and each broken twin in tests/broken states the same of its edited target.
+
+from Prim.Native.Nat use ℕ
+from RattleLanguage.Syntax use BinaryOp
+from RattleLanguage.Target use Target, bits64, int_align, little_endian
+from std.Bool use false, true
+from std.Path use ◌≡◌
+
+-- A pointer is 64 bits.
+abbrev pub PointersAre64Bits : Target → Type 0
+PointersAre64Bits target = target.pointer_size ≡ bits64
+
+-- A pointer is aligned to 8 bytes.
+abbrev pub AlignsPointersTo8 : Target → Type 0
+AlignsPointersTo8 target = target.pointer_align ≡ 8
+
+-- The largest alignment of an integer is 8 bytes.
+abbrev pub AlignsIntegersTo8 : Target → Type 0
+AlignsIntegersTo8 target = target.int_max_align ≡ 8
+
+-- A u128, of 16 bytes, is aligned to 8 bytes, by Rattle's `int_align`, which lays out every integer.
+abbrev pub AlignsAU128To8 : Target → Type 0
+AlignsAU128To8 target = int_align target 16 ≡ 8
+
+-- Bytes are in little-endian order.
+abbrev pub IsLittleEndian : Target → Type 0
+IsLittleEndian target = target.endianness ≡ little_endian
+
+-- The widest atomic that has to be one instruction is 8 bytes.
+abbrev pub Has8ByteAtomics : Target → Type 0
+Has8ByteAtomics target = target.max_atomic_size ≡ 8
+
+-- The target counts no fetch, of any operation or size, as one atomic instruction. Rattle still counts adding and
+-- subtracting as one on every target.
+abbrev pub FetchesNothing : Target → Type 0
+FetchesNothing target = (operation : BinaryOp) (size : ℕ) → target.has_fetch operation size ≡ false
+
+-- A page is 4096 bytes.
+abbrev pub Has4096BytePages : Target → Type 0
+Has4096BytePages target = target.page_size ≡ 4096
+
+-- A program has system calls.
+abbrev pub AllowsSystemCalls : Target → Type 0
+AllowsSystemCalls target = target.has_system_calls ≡ true
+
+-- A program cannot map memory.
+abbrev pub HasNoMapping : Target → Type 0
+HasNoMapping target = target.has_mapping ≡ false
+
+-- A program has no threads.
+abbrev pub HasNoThreads : Target → Type 0
+HasNoThreads target = target.has_threads ≡ false
+
+-- A program has no thread locals.
+abbrev pub HasNoThreadLocals : Target → Type 0
+HasNoThreadLocals target = target.has_thread_locals ≡ false

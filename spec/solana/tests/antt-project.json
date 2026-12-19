@@ -1,0 +1,12 @@
+{
+  "name": "SolanaTests",
+  "mounts": {
+    "RattleDenotation": "/rattle/rattle/logic/semantics/denotation",
+    "RattleDescriptions": "/rattle/rattle/logic/descriptions",
+    "RattleLanguage": "/rattle/rattle/logic/semantics/language",
+    "RattleOwnership": "/rattle/rattle/logic/ownership",
+    "Solana": "..",
+    "std": "/rattle/antt/lib"
+  },
+  "native-extensions": ["nat", "char", "string"]
+}

@@ -1,0 +1,185 @@
+-- Each value of the Solana target, pinned by evaluation as `Pins` states it, and the conditions that Rattle's logic
+-- asks of a target and of a host's target, shown to hold of it.
+
+from Prim.Native.Nat use ℕ
+from Prim.Native.String use String
+from RattleDenotation.Platform use SystemCall
+from RattleDescriptions.Linking.HostFacts {0} use Supports, SupportsAtomicPointers
+from RattleLanguage.Limits use CompilationConfig
+from RattleLanguage.Syntax use BinaryOp, add, wrapping
+from RattleLanguage.Target use Endianness, PointerSize, big_endian, bits32, bits64, little_endian
+from RattleOwnership.Values use IsValidTarget
+from Solana.Target use solana
+from SolanaTests.Pins use
+    AlignsAU128To8, AlignsIntegersTo8, AlignsPointersTo8, AllowsSystemCalls, FetchesNothing, Has4096BytePages,
+    Has8ByteAtomics, HasNoMapping, HasNoThreadLocals, HasNoThreads, IsLittleEndian, PointersAre64Bits
+from std.Bool use Bool, false, false≢true, true, true≢false
+from std.Option use Option
+from std.Path use refl, subst, ◌≡◌
+
+-- Beside each fact, a negative fact shows that its pin refuses a target with that one value changed, so a pin
+-- weakened to read another field, or nothing, makes the negative fact fail.
+
+-- Holds of 32-bit pointers alone, to tell the two sizes apart.
+abbrev holds_of_32_bits : PointerSize → Type 0
+holds_of_32_bits bits32 = Unit {0}
+holds_of_32_bits bits64 = ⊥
+
+-- Holds of big-endian order alone, to tell the two orders apart.
+abbrev holds_of_big_endian : Endianness → Type 0
+holds_of_big_endian big_endian = Unit {0}
+holds_of_big_endian little_endian = ⊥
+
+-- The Solana target has 64-bit pointers.
+-- Verifies RQ-PLAT-002.
+has_64_bit_pointers : PointersAre64Bits solana
+has_64_bit_pointers = refl
+
+-- The pin refuses a target with 32-bit pointers.
+-- Verifies RQ-PLAT-002.
+pointers_of_32_bits_are_refused : PointersAre64Bits (record solana { pointer_size = bits32 }) → ⊥
+pointers_of_32_bits_are_refused h =
+    let same : ◌≡◌ {A = PointerSize} bits32 bits64 = h in subst holds_of_32_bits same tt
+
+-- The Solana target aligns a pointer to 8 bytes.
+-- Verifies RQ-PLAT-019.
+aligns_pointers_to_8 : AlignsPointersTo8 solana
+aligns_pointers_to_8 = refl
+
+-- The pin refuses a target that aligns a pointer to 4 bytes.
+-- Verifies RQ-PLAT-019.
+pointers_aligned_to_4_are_refused : AlignsPointersTo8
+    (record solana { pointer_align = 4; are_powers = (2, 3, refl, refl) }) → ⊥
+pointers_aligned_to_4_are_refused h = let same : ◌≡◌ {A = ℕ} 4 8 = h in omega
+
+-- The Solana target aligns no integer to more than 8 bytes.
+-- Verifies RQ-PLAT-019.
+aligns_integers_to_8 : AlignsIntegersTo8 solana
+aligns_integers_to_8 = refl
+
+-- The pin refuses a target that aligns integers to 16 bytes, as Rattle's x86-64 target does.
+-- Verifies RQ-PLAT-019.
+integers_aligned_to_16_are_refused : AlignsIntegersTo8
+    (record solana { int_max_align = 16; are_powers = (3, 4, refl, refl) }) → ⊥
+integers_aligned_to_16_are_refused h = let same : ◌≡◌ {A = ℕ} 16 8 = h in omega
+
+-- The Solana target aligns a u128 to 8 bytes.
+-- Verifies RQ-PLAT-019.
+aligns_a_u128_to_8 : AlignsAU128To8 solana
+aligns_a_u128_to_8 = refl
+
+-- The pin refuses a target on which a u128 is aligned to 16 bytes.
+-- Verifies RQ-PLAT-019.
+a_u128_aligned_to_16_is_refused : AlignsAU128To8
+    (record solana { int_max_align = 16; are_powers = (3, 4, refl, refl) }) → ⊥
+a_u128_aligned_to_16_is_refused h = let same : ◌≡◌ {A = ℕ} 16 8 = h in omega
+
+-- The Solana target is little-endian.
+-- Verifies RQ-PLAT-002.
+is_little_endian : IsLittleEndian solana
+is_little_endian = refl
+
+-- The pin refuses a big-endian target.
+-- Verifies RQ-PLAT-002.
+big_endian_is_refused : IsLittleEndian (record solana { endianness = big_endian }) → ⊥
+big_endian_is_refused h =
+    let same : ◌≡◌ {A = Endianness} big_endian little_endian = h in subst holds_of_big_endian same tt
+
+-- The Solana target's widest atomic that has to be one instruction is 8 bytes.
+-- Verifies RQ-PLAT-020.
+has_8_byte_atomics : Has8ByteAtomics solana
+has_8_byte_atomics = refl
+
+-- The pin refuses a target whose widest atomic is 4 bytes.
+-- Verifies RQ-PLAT-020.
+atomics_of_4_bytes_are_refused : Has8ByteAtomics (record solana { max_atomic_size = 4 }) → ⊥
+atomics_of_4_bytes_are_refused h = let same : ◌≡◌ {A = ℕ} 4 8 = h in omega
+
+-- The Solana target counts no fetch as one atomic instruction.
+-- Verifies RQ-PLAT-020.
+fetches_nothing : FetchesNothing solana
+fetches_nothing = λ _ _. refl
+
+-- The pin refuses a target that counts every fetch as one atomic instruction.
+-- Verifies RQ-PLAT-020.
+a_fetch_is_refused : FetchesNothing (record solana { has_fetch = λ _ _. true }) → ⊥
+a_fetch_is_refused h =
+    let each : (operation : BinaryOp) (size : ℕ) → ◌≡◌ {A = Bool} true false = h in
+    true≢false (each (add wrapping) 8)
+
+-- The Solana target's pages are 4096 bytes.
+-- Verifies RQ-PLAT-021.
+has_4096_byte_pages : Has4096BytePages solana
+has_4096_byte_pages = refl
+
+-- The pin refuses a target with pages of 16384 bytes.
+-- Verifies RQ-PLAT-021.
+pages_of_16384_bytes_are_refused : Has4096BytePages (record solana { page_size = 16384 }) → ⊥
+pages_of_16384_bytes_are_refused h = let same : ◌≡◌ {A = ℕ} 16384 4096 = h in omega
+
+-- A program on the Solana target has system calls.
+-- Verifies RQ-PLAT-002.
+allows_system_calls : AllowsSystemCalls solana
+allows_system_calls = refl
+
+-- The pin refuses a target with no system calls.
+-- Verifies RQ-PLAT-002.
+no_system_calls_is_refused : AllowsSystemCalls (record solana { has_system_calls = false }) → ⊥
+no_system_calls_is_refused h = false≢true h
+
+-- A program on the Solana target cannot map memory.
+-- Verifies RQ-PLAT-002.
+has_no_mapping : HasNoMapping solana
+has_no_mapping = refl
+
+-- The pin refuses a target with mapping.
+-- Verifies RQ-PLAT-002.
+mapping_is_refused : HasNoMapping (record solana { has_mapping = true }) → ⊥
+mapping_is_refused h = true≢false h
+
+-- A program on the Solana target has no threads.
+-- Verifies RQ-PLAT-002.
+has_no_threads : HasNoThreads solana
+has_no_threads = refl
+
+-- The pin refuses a target with threads.
+-- Verifies RQ-PLAT-002.
+threads_are_refused : HasNoThreads (record solana { has_threads = true }) → ⊥
+threads_are_refused h = true≢false h
+
+-- A program on the Solana target has no thread locals.
+-- Verifies RQ-PLAT-002.
+has_no_thread_locals : HasNoThreadLocals solana
+has_no_thread_locals = refl
+
+-- The pin refuses a target with thread locals.
+-- Verifies RQ-PLAT-002.
+thread_locals_are_refused : HasNoThreadLocals (record solana { has_thread_locals = true }) → ⊥
+thread_locals_are_refused h = true≢false h
+
+-- The target is one that Rattle's logic is proved for: each alignment, the widest atomic and the page size
+-- are powers of two, a pointer's alignment is at most its size, and the widest atomic is at least 4 bytes.
+-- Verifies RQ-PLAT-022.
+is_a_valid_target : IsValidTarget solana
+is_a_valid_target = record {
+  pointer_align = (3, refl);
+  int_max_align = (3, refl);
+  max_atomic_size = (3, refl);
+  page_size = (12, refl);
+  pointers_fit = omega;
+  has_futexes = omega;
+}
+
+-- Every host on the Solana target, whatever its limits and system calls, meets fact 0, which every
+-- function asks of its host: a 4-byte integer is aligned to its size, and a page is a multiple of 4096 bytes.
+-- Verifies RQ-PLAT-022.
+supports_every_function : (limits : CompilationConfig) (calls : (name : String) → Option SystemCall)
+    → Supports (record { target = solana; limits = limits; system_calls = calls })
+supports_every_function _ _ = record { aligns_atomics = omega; aligns_pages = refl }
+
+-- Every host on the Solana target meets fact 1, which every function asks too: a pointer is aligned to
+-- its size, and is no wider than the widest atomic or than the largest alignment of an integer.
+-- Verifies RQ-PLAT-022.
+supports_atomic_pointers : (limits : CompilationConfig) (calls : (name : String) → Option SystemCall)
+    → SupportsAtomicPointers (record { target = solana; limits = limits; system_calls = calls })
+supports_atomic_pointers _ _ = record { aligned = refl; wide = omega; aligns_words = omega }

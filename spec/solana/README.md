@@ -11,11 +11,17 @@ From the repository's root, with `RATTLE_DIR` and `TOOLCHAIN_OUT` set as for `to
 | What it does | Command |
 |---|---|
 | Checks the model | `toolchain/run-antt spec/solana antt check --no-cache src` |
+| Checks its facts, in `tests/` | `toolchain/run-antt spec/solana antt check --no-cache tests/src` |
+
+The facts are checked from `spec/solana`, since `tests/` mounts it by a relative path, and `run-antt` mounts only
+the folder that it is given.
 
 ## The target
 
 Each row gives a field of Rattle's `Target` (`rattle/logic/semantics/language/src/Target.antt`), our value, why,
-and where that is defined, from the sources below.
+and where that is defined, from the sources below. `tests/src/Pins.antt` states once, for any target, what pins
+each value. A fact in `tests/src/Target.antt` states it of `solana`, and a negative fact beside it shows that
+it refuses a target with that value changed.
 
 | Field | Value | Why | Source |
 |---|---|---|---|
@@ -31,11 +37,15 @@ and where that is defined, from the sources below.
 | `has_threads` | false | A program runs on one thread, sBPF has no atomic instruction, and no system call starts a thread | [3] line 116, `singlethread: true`. [2] `doc/bytecode.md`. [1] `syscalls/src/lib.rs`, `create_program_runtime_environment` |
 | `has_thread_locals` | false | sBPF has no register for a thread pointer, and its loader for version 3 maps only read-only data and code | [2] `doc/bytecode.md`, Registers; `src/elf.rs`, lines 495 to 567, `load_with_strict_parser` |
 
-## What this does not show
+The facts also show that `solana` meets what Rattle's logic asks of a target, `IsValidTarget`, and that every host
+on it meets facts 0 and 1, which every function asks of its host ([5]).
 
-That the values are Solana's rests on reading the sources, which is tier T0: nothing compares them with a running
-validator yet. `has_threads` and `has_mapping` being false make Rattle's type checker refuse a program that starts a
-thread or maps memory; `has_fetch` refuses nothing by itself.
+## What the facts do not show
+
+They show that the record holds these values, and AnTT checks them. That the values are Solana's rests on reading
+the sources, which is tier T0: nothing compares them with a running validator yet. `has_threads` and `has_mapping`
+being false make Rattle's type checker refuse a program that starts a thread or maps memory; `has_fetch` refuses
+nothing by itself.
 
 ## Sources
 
